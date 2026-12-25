@@ -23,6 +23,8 @@ Seluruh endpoint publik diakses melalui `eeaao-gateway` dengan prefix `/api/v1`.
 |---|---|---|---|
 | `GET` | `/healthz` | public | Liveness check gateway |
 | `GET` | `/api/v1/system/services` | `admin` / `ai:read` | Status kesehatan semua microservice |
+| `GET` | `/api/v1/system/connections` | `admin` / `accounts:read` / `ai:read` | Daftar koneksi WebSocket live, sesi login JWT aktif, dan aktivitas `device_tokens` |
+| `POST` | `/api/v1/system/connections/:id/revoke` | `admin` | Putuskan / revoke sesi login aktif atau device token secara paksa (langsung menutup WS) |
 | `GET` | `/metrics` | `admin` / loopback | Ringkasan metrik gateway (uptime, requests, WS clients) |
 | `POST` | `/api/v1/auth/login` | public | Login master, mengembalikan JWT access token |
 | `POST` | `/api/v1/auth/tokens` | `admin` | Buat scoped device token baru |

@@ -16,6 +16,8 @@ pub const HEADER_AUTH_SCOPES: &str = "x-auth-scopes";
 pub struct Claims {
     pub sub: String,
     pub scopes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jti: Option<String>,
     pub iat: usize,
     pub exp: usize,
 }
@@ -24,6 +26,7 @@ pub struct Claims {
 pub struct AuthContext {
     pub subject: String,
     pub scopes: Vec<String>,
+    pub session_id: Option<String>,
 }
 
 impl AuthContext {
@@ -43,10 +46,21 @@ impl AuthContext {
 }
 
 pub fn issue_jwt(subject: &str, scopes: Vec<String>, secret: &str, ttl_secs: u64) -> AppResult<String> {
+    issue_jwt_with_jti(subject, scopes, secret, ttl_secs, None)
+}
+
+pub fn issue_jwt_with_jti(
+    subject: &str,
+    scopes: Vec<String>,
+    secret: &str,
+    ttl_secs: u64,
+    jti: Option<String>,
+) -> AppResult<String> {
     let now = Utc::now().timestamp().max(0) as usize;
     let claims = Claims {
         sub: subject.to_string(),
         scopes,
+        jti,
         iat: now,
         exp: now + ttl_secs as usize,
     };
@@ -115,7 +129,11 @@ pub fn verify_internal_request(
         })
         .unwrap_or_default();
 
-    Ok(AuthContext { subject, scopes })
+    Ok(AuthContext {
+        subject,
+        scopes,
+        session_id: None,
+    })
 }
 
 pub fn load_jwt_secret() -> String {

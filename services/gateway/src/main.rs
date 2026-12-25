@@ -22,7 +22,7 @@ use axum::{
 use chrono::Utc;
 use eeaao_common::{
     auth::{
-        issue_jwt, load_internal_token, load_jwt_secret, verify_jwt, AuthContext,
+        issue_jwt_with_jti, load_internal_token, load_jwt_secret, verify_jwt, AuthContext,
         HEADER_AUTH_SCOPES, HEADER_AUTH_SUBJECT, HEADER_INTERNAL_TOKEN,
     },
     config::EeaaoConfig,
@@ -40,6 +40,17 @@ use tokio::sync::{broadcast, Mutex};
 use tower_http::cors::CorsLayer;
 use uuid::Uuid;
 
+#[derive(Debug, Clone, Serialize)]
+struct LiveWsClient {
+    conn_id: String,
+    subject: String,
+    session_id: Option<String>,
+    auth_kind: String,
+    ip: String,
+    user_agent: String,
+    connected_at: String,
+}
+
 #[derive(Clone)]
 struct AppState {
     config: EeaaoConfig,
@@ -49,6 +60,8 @@ struct AppState {
     internal_token: String,
     admin_password: String,
     ws_tx: broadcast::Sender<String>,
+    ws_kick_tx: broadcast::Sender<String>,
+    live_ws: Arc<Mutex<HashMap<String, LiveWsClient>>>,
     rate_limiter: Arc<Mutex<HashMap<String, (u32, Instant)>>>,
     metrics: Arc<GatewayMetrics>,
 }
@@ -85,6 +98,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build()?;
 
     let (ws_tx, _) = broadcast::channel::<String>(128);
+    let (ws_kick_tx, _) = broadcast::channel::<String>(64);
     let bind_addr: SocketAddr = config.services.gateway_bind.parse()?;
 
     let state = AppState {
@@ -95,6 +109,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         internal_token,
         admin_password,
         ws_tx,
+        ws_kick_tx,
+        live_ws: Arc::new(Mutex::new(HashMap::new())),
         rate_limiter: Arc::new(Mutex::new(HashMap::new())),
         metrics: Arc::new(GatewayMetrics {
             started_at: Instant::now(),
@@ -113,7 +129,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 async fn init_schema(pool: &SqlitePool) -> AppResult<()> {
-    sqlx::query(
+    sqlx::raw_sql(
         r#"
         CREATE TABLE IF NOT EXISTS device_tokens (
             id TEXT PRIMARY KEY,
@@ -121,12 +137,36 @@ async fn init_schema(pool: &SqlitePool) -> AppResult<()> {
             scopes TEXT NOT NULL,
             token_hash TEXT NOT NULL UNIQUE,
             created_at TEXT NOT NULL,
+            revoked_at TEXT,
+            last_used_at TEXT,
+            last_ip TEXT,
+            last_user_agent TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS active_sessions (
+            id TEXT PRIMARY KEY,
+            subject TEXT NOT NULL,
+            ip TEXT NOT NULL DEFAULT 'local',
+            user_agent TEXT NOT NULL DEFAULT 'unknown',
+            created_at TEXT NOT NULL,
+            last_seen_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
             revoked_at TEXT
         );
+        CREATE INDEX IF NOT EXISTS idx_active_sessions_seen ON active_sessions(last_seen_at DESC);
         "#,
     )
     .execute(pool)
     .await?;
+
+    // Safe idempotent column additions for pre-existing gateway.db files
+    for stmt in [
+        "ALTER TABLE device_tokens ADD COLUMN last_used_at TEXT",
+        "ALTER TABLE device_tokens ADD COLUMN last_ip TEXT",
+        "ALTER TABLE device_tokens ADD COLUMN last_user_agent TEXT",
+    ] {
+        let _ = sqlx::query(stmt).execute(pool).await;
+    }
     Ok(())
 }
 
@@ -142,8 +182,12 @@ fn build_router(state: AppState) -> Router {
         .route("/api/v1/auth/tokens", get(list_tokens).post(create_token))
         .route("/api/v1/auth/tokens/:id", delete(revoke_token))
         .route("/api/v1/system/services", get(system_services))
+        .route("/api/v1/system/connections", get(system_connections))
+        .route("/api/v1/system/connections/:id/revoke", post(revoke_connection))
         .route("/api/v1/ws", get(ws_upgrade))
         .route("/internal/events", post(internal_publish_event))
+        .route("/internal/connections", get(internal_connections))
+        .route("/internal/connections/:id/revoke", post(internal_revoke_connection))
         .route("/api/v1/mcp", post(proxy_mcp))
         .route("/api/v1/:service", axum::routing::any(proxy_root))
         .route("/api/v1/:service/*rest", axum::routing::any(proxy_nested))
@@ -183,6 +227,7 @@ struct LoginResponse {
     expires_in: u64,
     subject: String,
     scopes: Vec<String>,
+    session_id: String,
 }
 
 async fn auth_login(
@@ -200,18 +245,44 @@ async fn auth_login(
     }
 
     let scopes = vec!["admin".to_string()];
-    let token = issue_jwt(
+    let session_id = Uuid::new_v4().to_string();
+    let token = issue_jwt_with_jti(
         &req.username,
         scopes.clone(),
         &state.jwt_secret,
         state.config.auth.jwt_ttl_secs,
+        Some(session_id.clone()),
     )?;
+
+    let now = Utc::now();
+    let expires_at = (now + chrono::Duration::seconds(state.config.auth.jwt_ttl_secs as i64)).to_rfc3339();
+    let (ip, ua) = extract_client_meta(&headers);
+    let _ = sqlx::query(
+        "INSERT INTO active_sessions (id, subject, ip, user_agent, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(&session_id)
+    .bind(&req.username)
+    .bind(&ip)
+    .bind(&ua)
+    .bind(now.to_rfc3339())
+    .bind(now.to_rfc3339())
+    .bind(&expires_at)
+    .execute(&state.pool)
+    .await;
+
+    emit_connection_event(
+        &state,
+        "server.login",
+        serde_json::json!({ "session_id": session_id, "subject": req.username, "ip": ip, "user_agent": ua }),
+    );
+
     Ok(Json(LoginResponse {
         access_token: token,
         token_type: "Bearer",
         expires_in: state.config.auth.jwt_ttl_secs,
         subject: req.username,
         scopes,
+        session_id,
     }))
 }
 
@@ -237,6 +308,9 @@ struct TokenSummary {
     scopes: Vec<String>,
     created_at: String,
     revoked_at: Option<String>,
+    last_used_at: Option<String>,
+    last_ip: Option<String>,
+    last_user_agent: Option<String>,
 }
 
 async fn create_token(
@@ -290,7 +364,7 @@ async fn list_tokens(
     auth.require_scope("admin")?;
 
     let rows = sqlx::query(
-        "SELECT id, name, scopes, created_at, revoked_at FROM device_tokens ORDER BY created_at DESC",
+        "SELECT id, name, scopes, created_at, revoked_at, last_used_at, last_ip, last_user_agent FROM device_tokens ORDER BY created_at DESC",
     )
     .fetch_all(&state.pool)
     .await?;
@@ -309,6 +383,9 @@ async fn list_tokens(
                     .collect(),
                 created_at: r.get("created_at"),
                 revoked_at: r.get("revoked_at"),
+                last_used_at: r.get("last_used_at"),
+                last_ip: r.get("last_ip"),
+                last_user_agent: r.get("last_user_agent"),
             }
         })
         .collect();
@@ -335,6 +412,7 @@ async fn revoke_token(
     if res.rows_affected() == 0 {
         return Err(AppError::NotFound("token not found or already revoked".into()));
     }
+    let _ = state.ws_kick_tx.send(id.clone());
     Ok(Json(serde_json::json!({ "id": id, "revoked_at": now })))
 }
 
@@ -382,6 +460,212 @@ async fn system_services(
     })))
 }
 
+fn extract_client_meta(headers: &HeaderMap) -> (String, String) {
+    let ip = headers
+        .get("cf-connecting-ip")
+        .or_else(|| headers.get("x-forwarded-for"))
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.split(',').next().unwrap_or(s).trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "local".to_string());
+    let ua = headers
+        .get(axum::http::header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.chars().take(120).collect::<String>())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "unknown".to_string());
+    (ip, ua)
+}
+
+fn emit_connection_event(state: &AppState, event_kind: &str, payload: serde_json::Value) {
+    let env = EventEnvelope {
+        id: Uuid::new_v4().to_string(),
+        topic: "server".into(),
+        source: "eeaao-gateway".into(),
+        timestamp: Utc::now(),
+        payload: serde_json::json!({ "kind": event_kind, "data": payload }),
+    };
+    if let Ok(text) = serde_json::to_string(&env) {
+        let _ = state.ws_tx.send(text);
+    }
+}
+
+async fn build_connections_snapshot(
+    state: &AppState,
+    current_session_id: Option<&str>,
+) -> AppResult<serde_json::Value> {
+    let live_ws: Vec<LiveWsClient> = {
+        let map = state.live_ws.lock().await;
+        map.values().cloned().collect()
+    };
+    let live_sessions: std::collections::HashSet<String> = live_ws
+        .iter()
+        .filter_map(|c| c.session_id.clone())
+        .collect();
+
+    let sess_rows = sqlx::query(
+        "SELECT id, subject, ip, user_agent, created_at, last_seen_at, expires_at, revoked_at FROM active_sessions ORDER BY last_seen_at DESC LIMIT 50",
+    )
+    .fetch_all(&state.pool)
+    .await?;
+
+    let now = Utc::now().to_rfc3339();
+    let mut active_sessions_count = 0usize;
+    let sessions: Vec<serde_json::Value> = sess_rows
+        .into_iter()
+        .map(|r| {
+            let id: String = r.get("id");
+            let revoked_at: Option<String> = r.get("revoked_at");
+            let expires_at: String = r.get("expires_at");
+            let active = revoked_at.is_none() && expires_at > now;
+            if active {
+                active_sessions_count += 1;
+            }
+            serde_json::json!({
+                "id": id,
+                "subject": r.get::<String, _>("subject"),
+                "ip": r.get::<String, _>("ip"),
+                "user_agent": r.get::<String, _>("user_agent"),
+                "created_at": r.get::<String, _>("created_at"),
+                "last_seen_at": r.get::<String, _>("last_seen_at"),
+                "expires_at": expires_at,
+                "revoked_at": revoked_at,
+                "active": active,
+                "online_ws": live_sessions.contains(&id),
+                "is_current": current_session_id == Some(id.as_str()),
+            })
+        })
+        .collect();
+
+    let tok_rows = sqlx::query(
+        "SELECT id, name, scopes, created_at, revoked_at, last_used_at, last_ip, last_user_agent FROM device_tokens ORDER BY COALESCE(last_used_at, created_at) DESC LIMIT 50",
+    )
+    .fetch_all(&state.pool)
+    .await?;
+
+    let mut active_tokens_count = 0usize;
+    let tokens: Vec<serde_json::Value> = tok_rows
+        .into_iter()
+        .map(|r| {
+            let id: String = r.get("id");
+            let revoked_at: Option<String> = r.get("revoked_at");
+            if revoked_at.is_none() {
+                active_tokens_count += 1;
+            }
+            let scopes_raw: String = r.get("scopes");
+            serde_json::json!({
+                "id": id,
+                "name": r.get::<String, _>("name"),
+                "scopes": scopes_raw.split(',').filter(|s| !s.is_empty()).collect::<Vec<_>>(),
+                "created_at": r.get::<String, _>("created_at"),
+                "revoked_at": revoked_at,
+                "last_used_at": r.get::<Option<String>, _>("last_used_at"),
+                "last_ip": r.get::<Option<String>, _>("last_ip"),
+                "last_user_agent": r.get::<Option<String>, _>("last_user_agent"),
+                "online_ws": live_sessions.contains(&id),
+            })
+        })
+        .collect();
+
+    Ok(serde_json::json!({
+        "summary": {
+            "live_ws_count": live_ws.len(),
+            "active_sessions_count": active_sessions_count,
+            "active_tokens_count": active_tokens_count,
+        },
+        "live_ws": live_ws,
+        "sessions": sessions,
+        "device_tokens": tokens,
+    }))
+}
+
+async fn system_connections(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> AppResult<Json<serde_json::Value>> {
+    let auth = authenticate(&state, &headers, None).await?;
+    if !auth.has_scope("admin") && !auth.has_scope("accounts:read") && !auth.has_scope("ai:read") {
+        return Err(AppError::Forbidden(
+            "missing required scope: admin, accounts:read, or ai:read".into(),
+        ));
+    }
+    Ok(Json(
+        build_connections_snapshot(&state, auth.session_id.as_deref()).await?,
+    ))
+}
+
+async fn internal_connections(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> AppResult<Json<serde_json::Value>> {
+    let provided = headers
+        .get(HEADER_INTERNAL_TOKEN)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    if !constant_time_eq(provided, &state.internal_token) {
+        return Err(AppError::Unauthorized("invalid internal service token".into()));
+    }
+    Ok(Json(build_connections_snapshot(&state, None).await?))
+}
+
+async fn perform_revoke_connection(state: &AppState, id: &str) -> AppResult<serde_json::Value> {
+    let now = Utc::now().to_rfc3339();
+    let s_res = sqlx::query(
+        "UPDATE active_sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
+    )
+    .bind(&now)
+    .bind(id)
+    .execute(&state.pool)
+    .await?;
+
+    let t_res = sqlx::query(
+        "UPDATE device_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
+    )
+    .bind(&now)
+    .bind(id)
+    .execute(&state.pool)
+    .await?;
+
+    if s_res.rows_affected() == 0 && t_res.rows_affected() == 0 {
+        return Err(AppError::NotFound(
+            "active session or device token not found".into(),
+        ));
+    }
+
+    let _ = state.ws_kick_tx.send(id.to_string());
+    emit_connection_event(
+        state,
+        "server.connection_revoked",
+        serde_json::json!({ "id": id }),
+    );
+    Ok(serde_json::json!({ "id": id, "revoked_at": now }))
+}
+
+async fn revoke_connection(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> AppResult<Json<serde_json::Value>> {
+    let auth = authenticate(&state, &headers, None).await?;
+    auth.require_scope("admin")?;
+    Ok(Json(perform_revoke_connection(&state, &id).await?))
+}
+
+async fn internal_revoke_connection(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> AppResult<Json<serde_json::Value>> {
+    let provided = headers
+        .get(HEADER_INTERNAL_TOKEN)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    if !constant_time_eq(provided, &state.internal_token) {
+        return Err(AppError::Unauthorized("invalid internal service token".into()));
+    }
+    Ok(Json(perform_revoke_connection(&state, &id).await?))
+}
+
 #[derive(Debug, Deserialize)]
 struct WsQuery {
     token: Option<String>,
@@ -393,19 +677,68 @@ async fn ws_upgrade(
     Query(query): Query<WsQuery>,
     ws: WebSocketUpgrade,
 ) -> AppResult<Response> {
-    let _auth = authenticate(&state, &headers, query.token.as_deref()).await?;
-    Ok(ws.on_upgrade(move |socket| handle_ws(socket, state)))
+    let auth = authenticate(&state, &headers, query.token.as_deref()).await?;
+    let (ip, user_agent) = extract_client_meta(&headers);
+    let auth_kind = if auth.subject.starts_with("device:") {
+        "device_token".to_string()
+    } else {
+        "jwt".to_string()
+    };
+    Ok(ws.on_upgrade(move |socket| handle_ws(socket, state, auth, auth_kind, ip, user_agent)))
 }
 
-async fn handle_ws(socket: WebSocket, state: AppState) {
+async fn handle_ws(
+    socket: WebSocket,
+    state: AppState,
+    auth: AuthContext,
+    auth_kind: String,
+    ip: String,
+    user_agent: String,
+) {
+    let conn_id = Uuid::new_v4().to_string();
+    let client = LiveWsClient {
+        conn_id: conn_id.clone(),
+        subject: auth.subject.clone(),
+        session_id: auth.session_id.clone(),
+        auth_kind,
+        ip: ip.clone(),
+        user_agent: user_agent.clone(),
+        connected_at: Utc::now().to_rfc3339(),
+    };
+    state.live_ws.lock().await.insert(conn_id.clone(), client);
     state.metrics.ws_clients.fetch_add(1, Ordering::Relaxed);
+    emit_connection_event(
+        &state,
+        "server.client_connected",
+        serde_json::json!({ "conn_id": conn_id, "subject": auth.subject, "ip": ip }),
+    );
+
     let mut rx = state.ws_tx.subscribe();
+    let mut kick_rx = state.ws_kick_tx.subscribe();
+    let my_session_id = auth.session_id.clone();
     let (mut sender, mut receiver) = socket.split();
 
     let send_task = tokio::spawn(async move {
-        while let Ok(msg) = rx.recv().await {
-            if sender.send(Message::Text(msg)).await.is_err() {
-                break;
+        loop {
+            tokio::select! {
+                msg = rx.recv() => {
+                    match msg {
+                        Ok(text) => {
+                            if sender.send(Message::Text(text)).await.is_err() {
+                                break;
+                            }
+                        }
+                        Err(_) => break,
+                    }
+                }
+                kicked = kick_rx.recv() => {
+                    if let Ok(revoked_id) = kicked {
+                        if my_session_id.as_deref() == Some(revoked_id.as_str()) {
+                            let _ = sender.send(Message::Close(None)).await;
+                            break;
+                        }
+                    }
+                }
             }
         }
     });
@@ -417,7 +750,13 @@ async fn handle_ws(socket: WebSocket, state: AppState) {
     }
 
     send_task.abort();
+    state.live_ws.lock().await.remove(&conn_id);
     state.metrics.ws_clients.fetch_sub(1, Ordering::Relaxed);
+    emit_connection_event(
+        &state,
+        "server.client_disconnected",
+        serde_json::json!({ "conn_id": conn_id, "subject": auth.subject }),
+    );
 }
 
 async fn internal_publish_event(
@@ -571,18 +910,32 @@ async fn authenticate(
         .or(query_token)
         .ok_or_else(|| AppError::Unauthorized("missing authentication token".into()))?;
 
+    let (client_ip, user_agent) = extract_client_meta(headers);
+    let now = Utc::now().to_rfc3339();
+
     if raw_token.starts_with("eeaao_dev_") {
         let token_hash = sha256_hex(raw_token);
         let row = sqlx::query(
-            "SELECT name, scopes FROM device_tokens WHERE token_hash = ? AND revoked_at IS NULL",
+            "SELECT id, name, scopes FROM device_tokens WHERE token_hash = ? AND revoked_at IS NULL",
         )
         .bind(&token_hash)
         .fetch_optional(&state.pool)
         .await?
         .ok_or_else(|| AppError::Unauthorized("invalid or revoked device token".into()))?;
 
+        let id: String = row.get("id");
         let name: String = row.get("name");
         let scopes_raw: String = row.get("scopes");
+        let _ = sqlx::query(
+            "UPDATE device_tokens SET last_used_at = ?, last_ip = ?, last_user_agent = ? WHERE id = ?",
+        )
+        .bind(&now)
+        .bind(&client_ip)
+        .bind(&user_agent)
+        .bind(&id)
+        .execute(&state.pool)
+        .await;
+
         let scopes = scopes_raw
             .split(',')
             .map(|s| s.trim().to_string())
@@ -591,13 +944,35 @@ async fn authenticate(
         return Ok(AuthContext {
             subject: format!("device:{name}"),
             scopes,
+            session_id: Some(id),
         });
     }
 
     let claims = verify_jwt(raw_token, &state.jwt_secret)?;
+    if let Some(jti) = claims.jti.as_deref() {
+        let revoked: Option<Option<String>> =
+            sqlx::query_scalar("SELECT revoked_at FROM active_sessions WHERE id = ?")
+                .bind(jti)
+                .fetch_optional(&state.pool)
+                .await?;
+        if let Some(Some(_)) = revoked {
+            return Err(AppError::Unauthorized("session has been revoked".into()));
+        }
+        let _ = sqlx::query(
+            "UPDATE active_sessions SET last_seen_at = ?, ip = ?, user_agent = ? WHERE id = ?",
+        )
+        .bind(&now)
+        .bind(&client_ip)
+        .bind(&user_agent)
+        .bind(jti)
+        .execute(&state.pool)
+        .await;
+    }
+
     Ok(AuthContext {
         subject: claims.sub,
         scopes: claims.scopes,
+        session_id: claims.jti,
     })
 }
 
@@ -660,6 +1035,7 @@ mod tests {
         .unwrap();
 
         let (ws_tx, _) = broadcast::channel(8);
+        let (ws_kick_tx, _) = broadcast::channel(8);
         let state = AppState {
             config: EeaaoConfig::default(),
             pool: pool.clone(),
@@ -668,6 +1044,8 @@ mod tests {
             internal_token: "internal".into(),
             admin_password: "pw".into(),
             ws_tx,
+            ws_kick_tx,
+            live_ws: Arc::new(Mutex::new(HashMap::new())),
             rate_limiter: Arc::new(Mutex::new(HashMap::new())),
             metrics: Arc::new(GatewayMetrics {
                 started_at: Instant::now(),
@@ -692,6 +1070,61 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
+        assert!(authenticate(&state, &headers, None).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn jwt_session_tracking_and_revoke_blocks_reuse() {
+        let pool = init_sqlite_pool(":memory:", 2000, 5000).await.unwrap();
+        init_schema(&pool).await.unwrap();
+        let (ws_tx, _) = broadcast::channel(8);
+        let (ws_kick_tx, _) = broadcast::channel(8);
+        let state = AppState {
+            config: EeaaoConfig::default(),
+            pool: pool.clone(),
+            http: reqwest::Client::new(),
+            jwt_secret: "secret".into(),
+            internal_token: "internal".into(),
+            admin_password: "pw".into(),
+            ws_tx,
+            ws_kick_tx,
+            live_ws: Arc::new(Mutex::new(HashMap::new())),
+            rate_limiter: Arc::new(Mutex::new(HashMap::new())),
+            metrics: Arc::new(GatewayMetrics {
+                started_at: Instant::now(),
+                requests_total: AtomicU64::new(0),
+                ws_clients: AtomicUsize::new(0),
+            }),
+        };
+
+        let sid = "sess-123".to_string();
+        let now = Utc::now();
+        sqlx::query(
+            "INSERT INTO active_sessions (id, subject, ip, user_agent, created_at, last_seen_at, expires_at) VALUES (?, 'admin', '10.0.0.2', 'Mozilla/Test', ?, ?, ?)",
+        )
+        .bind(&sid)
+        .bind(now.to_rfc3339())
+        .bind(now.to_rfc3339())
+        .bind((now + chrono::Duration::hours(1)).to_rfc3339())
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let jwt = issue_jwt_with_jti("admin", vec!["admin".into()], "secret", 3600, Some(sid.clone())).unwrap();
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            axum::http::header::AUTHORIZATION,
+            HeaderValue::from_str(&format!("Bearer {jwt}")).unwrap(),
+        );
+
+        let auth = authenticate(&state, &headers, None).await.unwrap();
+        assert_eq!(auth.session_id.as_deref(), Some("sess-123"));
+
+        let snap = build_connections_snapshot(&state, Some(&sid)).await.unwrap();
+        assert_eq!(snap["summary"]["active_sessions_count"], 1);
+        assert_eq!(snap["sessions"][0]["is_current"], true);
+
+        perform_revoke_connection(&state, &sid).await.unwrap();
         assert!(authenticate(&state, &headers, None).await.is_err());
     }
 }

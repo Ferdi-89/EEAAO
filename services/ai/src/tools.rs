@@ -19,6 +19,14 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
             json!({ "type": "object", "properties": {} }),
         ),
         tool(
+            "system.list_connections",
+            "gateway",
+            "List devices and sessions currently logged in or connected to the EEAAO server (live WebSocket clients, JWT sessions, device token activity).",
+            AiRiskTier::Read,
+            "accounts:read",
+            json!({ "type": "object", "properties": {} }),
+        ),
+        tool(
             "planner.list_alarms",
             "planner",
             "List configured alarms.",
@@ -344,6 +352,18 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
             }),
         ),
         tool(
+            "system.revoke_session",
+            "gateway",
+            "Force-disconnect and revoke an active login session or device token by ID.",
+            AiRiskTier::HighRisk,
+            "admin",
+            json!({
+                "type": "object",
+                "properties": { "session_id": { "type": "string" } },
+                "required": ["session_id"]
+            }),
+        ),
+        tool(
             "fmp.send_command",
             "telemetry",
             "Send remote Find My Phone command (locate, ring, lost_mode, clear_lost_mode).",
@@ -434,6 +454,19 @@ pub async fn dispatch_http_tool(
             format!("http://{}/healthz", s.gateway_bind),
             None,
         ),
+        "system.list_connections" => (
+            Method::GET,
+            format!("http://{}/internal/connections", s.gateway_bind),
+            None,
+        ),
+        "system.revoke_session" => {
+            let sid = args["session_id"].as_str().unwrap_or("");
+            (
+                Method::POST,
+                format!("http://{}/internal/connections/{}/revoke", s.gateway_bind, urlencoding_minimal(sid)),
+                Some(json!({})),
+            )
+        }
         "planner.list_alarms" => (Method::GET, format!("http://{}/alarms", s.planner_bind), None),
         "planner.list_schedules" => (Method::GET, format!("http://{}/schedules", s.planner_bind), None),
         "planner.list_tasks" => (Method::GET, format!("http://{}/tasks", s.planner_bind), None),

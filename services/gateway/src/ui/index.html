@@ -651,6 +651,26 @@
 
       <!-- ACCOUNTS & TOKENS -->
       <section class="tab" id="tab-accounts">
+        <div class="card" style="margin-bottom:18px">
+          <h3>
+            <span>Perangkat Login &amp; Terhubung ke Server (Real-Time)</span>
+            <span class="row">
+              <span class="badge ok" id="connWsBadge">0 WS online</span>
+              <span class="badge info" id="connSessBadge">0 sesi aktif</span>
+              <span class="badge" id="connTokBadge">0 token aktif</span>
+            </span>
+          </h3>
+          <div class="grid cols-2" style="gap:14px">
+            <div>
+              <div class="kpi-label" style="margin-bottom:6px">Koneksi WebSocket Live</div>
+              <div class="list" id="liveWsList" style="margin-top:0;max-height:220px"></div>
+            </div>
+            <div>
+              <div class="kpi-label" style="margin-bottom:6px">Sesi Login Aktif (JWT / Browser / CLI)</div>
+              <div class="list" id="activeSessionsList" style="margin-top:0;max-height:220px"></div>
+            </div>
+          </div>
+        </div>
         <div class="grid cols-2">
           <div class="card">
             <h3>Device API Tokens</h3>
@@ -939,6 +959,10 @@ function connectWs() {
     box.textContent = line + box.textContent;
     toast('Event real-time diterima', 'ok');
     if (state.activeTab === 'ai') loadAi();
+    if (ev.data && ev.data.includes('"topic":"server"')) {
+      if (state.activeTab === 'accounts') loadAccounts();
+      if (state.activeTab === 'overview') loadOverview();
+    }
   };
   state.ws = ws;
 }
@@ -1257,14 +1281,47 @@ document.querySelectorAll('[data-fmp]').forEach((b) => {
 
 // ACCOUNTS & TOKENS
 async function loadAccounts() {
-  const [tokens, oauth, devs, alerts] = await Promise.all([
+  const [conns, tokens, oauth, devs, alerts] = await Promise.all([
+    api('/api/v1/system/connections').catch(() => ({ summary: {}, live_ws: [], sessions: [], device_tokens: [] })),
     api('/api/v1/auth/tokens'),
     api('/api/v1/accounts/oauth'),
     api('/api/v1/accounts/devices'),
     api('/api/v1/accounts/alerts')
   ]);
+
+  const sum = conns.summary || {};
+  $('connWsBadge').textContent = `${sum.live_ws_count ?? 0} WS online`;
+  $('connSessBadge').textContent = `${sum.active_sessions_count ?? 0} sesi aktif`;
+  $('connTokBadge').textContent = `${sum.active_tokens_count ?? 0} token aktif`;
+
+  $('liveWsList').innerHTML = (conns.live_ws || []).map((c) => `<div class="item">
+    <div class="item-main">
+      <div class="item-title" style="display:flex;align-items:center;gap:6px"><span class="svc-dot up"></span>${esc(c.subject)} <span class="badge info" style="font-size:10px">${esc(c.auth_kind)}</span></div>
+      <div class="item-sub">IP: ${esc(c.ip)} · ${esc(c.user_agent)}</div>
+      <div class="item-sub">Terhubung: ${esc(c.connected_at)}</div>
+    </div>
+    ${c.session_id ? `<button class="btn-sm btn-danger" onclick="revokeConn('${c.session_id}')">Putuskan</button>` : ''}
+  </div>`).join('') || '<div class="empty">Tidak ada koneksi WebSocket saat ini.</div>';
+
+  $('activeSessionsList').innerHTML = (conns.sessions || []).map((s) => `<div class="item">
+    <div class="item-main">
+      <div class="item-title" style="display:flex;align-items:center;gap:6px">
+        ${esc(s.subject)}
+        ${s.is_current ? '<span class="badge ok" style="font-size:10px">Anda</span>' : ''}
+        ${s.online_ws ? '<span class="badge info" style="font-size:10px">WS Online</span>' : ''}
+      </div>
+      <div class="item-sub">IP: ${esc(s.ip)} · ${esc(s.user_agent)}</div>
+      <div class="item-sub">Aktivitas terakhir: ${esc(s.last_seen_at)}</div>
+    </div>
+    ${s.active ? `<button class="btn-sm btn-danger" onclick="revokeConn('${s.id}')">Putuskan</button>` : '<span class="badge err">revoked</span>'}
+  </div>`).join('') || '<div class="empty">Belum ada sesi login tercatat.</div>';
+
   $('tokensList').innerHTML = tokens.map((t) => `<div class="item">
-    <div class="item-main"><div class="item-title">${esc(t.name)}</div><div class="item-sub">${esc((t.scopes||[]).join(', '))}</div></div>
+    <div class="item-main">
+      <div class="item-title">${esc(t.name)}</div>
+      <div class="item-sub">${esc((t.scopes||[]).join(', '))}</div>
+      <div class="item-sub">${t.last_used_at ? `Dipakai: ${esc(t.last_used_at)} · IP: ${esc(t.last_ip || '-')}` : 'Belum pernah digunakan'}</div>
+    </div>
     ${t.revoked_at ? '<span class="badge err">revoked</span>' : `<button class="btn-sm btn-danger" onclick="delItem('/api/v1/auth/tokens/${t.id}', loadAccounts)">Revoke</button>`}
   </div>`).join('') || '<div class="empty">Belum ada device token.</div>';
 
@@ -1287,6 +1344,13 @@ async function loadAccounts() {
   </div>`).join('') || '<div class="empty">Belum ada alert keamanan.</div>';
 }
 window.ackAlert = async (id) => { await api(`/api/v1/accounts/alerts/${id}/ack`, { method: 'POST' }); loadAccounts(); };
+window.revokeConn = async (id) => {
+  try {
+    await api(`/api/v1/system/connections/${id}/revoke`, { method: 'POST', body: '{}' });
+    toast('Sesi/perangkat diputuskan', 'ok');
+    loadAccounts();
+  } catch (e) { toast(e.message, 'err'); }
+};
 
 $('createTokBtn').onclick = async () => {
   const name = $('tokName').value.trim();
