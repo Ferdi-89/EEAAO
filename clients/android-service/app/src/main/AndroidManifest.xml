@@ -50,10 +50,9 @@
             </intent-filter>
         </receiver>
 
-        <!-- Provision config via ADB:
-             adb shell am broadcast -n com.eeaao.service/.ConfigProvisionReceiver \
-               -a com.eeaao.service.ACTION_PROVISION \
-               --es config_json '{"server_url":"https://...","device_id":"pixel","device_token":"eeaao_dev_..."}' -->
+        <!-- Provision config via ADB: send broadcast to com.eeaao.service/.ConfigProvisionReceiver
+             with action com.eeaao.service.ACTION_PROVISION and string extra config_json
+             containing server_url, device_id, and device_token (see docs/ANDROID_SERVICE.md). -->
         <receiver
             android:name=".ConfigProvisionReceiver"
             android:enabled="true"

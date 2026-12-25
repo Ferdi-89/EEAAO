@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -288,7 +290,7 @@ fun OsmLiteMapCard(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text("Buka Peta", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = p.textPrimary)
-                Icon(Icons.Outlined.OpenInNew, null, modifier = Modifier.size(13.dp), tint = p.textMuted)
+                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, modifier = Modifier.size(13.dp), tint = p.textMuted)
             }
         }
     }
@@ -313,7 +315,7 @@ enum class AppTab(val label: String, val icon: ImageVector) {
     Home("Home", Icons.Outlined.Home),
     Planner("Planner", Icons.Outlined.CalendarMonth),
     AI("AI", Icons.Outlined.AutoAwesome),
-    Monitor("Monitor", Icons.Outlined.ShowChart),
+    Monitor("Monitor", Icons.AutoMirrored.Outlined.ShowChart),
     Hub("Hub", Icons.Outlined.Hub),
 }
 

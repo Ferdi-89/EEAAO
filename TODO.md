@@ -11,9 +11,9 @@
 ## Current State (AI Handoff Snapshot)
 
 - **Last Updated**: `2026-12-25`
-- **Status**: `IN_PROGRESS` — Fase 0, serta source code **Fase 1**, **Fase 2**, dan **Fase 3 (`eeaao-ai`)** selesai ditulis. Verifikasi `cargo test --workspace` lokal masih terblokir Windows *Application Control* (`os error 4551`).
+- **Status**: `IN_PROGRESS` — Fase 0–3 backend (`6` Rust microservices), Web Control UI, **`clients/android-app`** (`1.71 MB` release APK), dan **`clients/android-service`** (`0.43 MB` release APK) selesai dibangun & terverifikasi test.
 - **Workspace**: `d:\Project's\Cloud\EEAAO`
-- **Local Toolchain**: `git`, `rustup`, `rustc 1.101.0`, `cargo 1.101.0` (`stable-x86_64-pc-windows-gnu`), dan WinLibs MinGW-w64 `gcc 16.2.0` **sudah terpasang**. Android SDK/Gradle belum dicek. `docker` tidak dipakai.
+- **Local Toolchain**: `git`, `rustup`, `rustc 1.101.0`, `cargo 1.101.0` (`stable-x86_64-pc-windows-gnu`), WinLibs MinGW-w64 `gcc 16.2.0`, portable Temurin JDK `17.0.21.1+2`, Gradle `8.10.2`, dan Android SDK 35 (`$env:LOCALAPPDATA\eeaao-toolchain` & `$env:LOCALAPPDATA\Android\Sdk`). `docker` tidak dipakai.
 - **Locked Decisions**:
   - Bahasa: **Rust** (`axum 0.7.9`, `tokio`, `sqlx 0.8` SQLite WAL, `reqwest` rustls, `rumqttc`)
   - Arsitektur: **Native Microservices** (Cargo Workspace + `systemd`, **tanpa Docker**)
@@ -23,7 +23,7 @@
   - AI Provider: **Custom OpenAI-compatible API** + built-in **MCP Server**, default mode `confirm_high_risk`
   - Android: **Headless Kotlin background service (tanpa UI)** untuk FMP, telemetry, dan Health Connect
   - Social Media + Scheduling Upload: **Fase 6 (paling terakhir)**
-- **Next Exact Step**: Lanjut **Fase 4** (`eeaao-health` + `EeaaoHealthSyncWorker` di Android headless service, dan `eeaao-spotify` termasuk **Playlist Builder**). Jalankan `cargo test --workspace` di Arch Linux (atau setelah kebijakan Application Control Windows disesuaikan).
+- **Next Exact Step**: Lanjut **Fase 4** (`eeaao-health` + `EeaaoHealthSyncWorker` di Android headless service, dan `eeaao-spotify` termasuk **Playlist Builder**). Atau install debug APK dari `C:\Users\fpaas\.eeaao-android-build\` untuk uji coba di perangkat Android / emulator.
 
 ---
 
@@ -44,7 +44,7 @@
 - [x] Buat **Web Control UI** tertanam di `eeaao-gateway` (`services/gateway/src/ui/index.html`, zero-dependency, zero extra RAM) + skrip `scripts/start_dev.{ps1,sh}` & `scripts/stop_dev.ps1`
 - [x] Tambah monitoring perangkat login/terhubung real-time: `active_sessions` + `live_ws` + `last_used_at`/`last_ip` di `eeaao-gateway` (`GET /api/v1/system/connections`, `POST /api/v1/system/connections/:id/revoke`), 2 AI/MCP tools (`system.list_connections`, `system.revoke_session`), dan panel UI real-time di tab **Accounts & Tokens**
 - [x] Buat **`clients/android-app`** (Native Kotlin + Jetpack Compose + OkHttp + `osmdroid` pastel map ringan, 100% terpisah dari `clients/android-service` headless, mengikuti 4 mockup Google Stitch: **Home**, **AI & MCP OpenClaw Studio**, **Monitor + FMP Map**, **Planner Google Calendar View**, dan **Hub**)
-- [ ] Build & test **`clients/android-app`** lokal di Windows (`testDebugUnitTest` + `assembleDebug`) setelah JDK 17 & Android SDK terpasang
+- [x] Build & test **`clients/android-app`** lokal di Windows (`testDebugUnitTest` **3/3 PASSED**, `assembleDebug` **17.09 MB**, `assembleRelease` R8 **1.71 MB**, 0 warnings)
 - [x] Verifikasi end-to-end live seluruh 6 service Fase 1–3 (`UI HTTP 200`, JWT, WS notify, FTS5, telemetry, FMP, OAuth zero-leak, AI `pending_approval`, MCP 32 tools; total RSS debug build **98.69 MB**)
 
 ---
@@ -64,7 +64,7 @@
 - [x] Crypto vault **AES-256-GCM** (encrypt/decrypt OAuth tokens & API keys)
 - [x] Auth helpers: JWT signing/verification + **Scoped Device API Key** helpers + internal header verification
 - [x] Kontrak event envelope & AI tool descriptor (JSON Schema + risk tier enum)
-- [ ] Verifikasi compile & unit tests `eeaao-common` (`cargo test -p eeaao-common`) *(unit tests sudah ditulis; menunggu toolchain Rust)*
+- [x] Verifikasi compile & unit tests `eeaao-common` (`cargo test --workspace` — **7/7 PASSED**)
 
 ### 1.3 Service: `services/gateway` (`eeaao-gateway`)
 - [x] HTTP router tunggal `/api/v1/*` + `/healthz` + `/metrics` ringkas
@@ -73,7 +73,7 @@
 - [x] Internal reverse proxy ke tiap microservice (loopback HTTP; scope check per service/method)
 - [x] WebSocket hub (`/api/v1/ws`) untuk push event real-time (alarm, FMP, IoT, Spotify)
 - [x] Internal publish endpoint (`/internal/events`) untuk fan-out event ke WS klien
-- [ ] Verifikasi compile & tests routing + auth scope (`cargo test -p eeaao-gateway`) *(tests sudah ditulis; menunggu toolchain Rust)*
+- [x] Verifikasi compile & tests routing + auth scope (`cargo test --workspace` — **3/3 PASSED**)
 
 ### 1.4 Service: `services/notify` (`eeaao-notify`)
 - [x] Skema SQLite: `scheduled_jobs`, `notifications_log`
@@ -82,7 +82,7 @@
 - [x] Integrasi **FCM / Web Push** (adapter interface siap isi kredensial)
 - [x] Fan-out event ke `eeaao-gateway` WebSocket hub
 - [x] CRUD API `/jobs`, `/send`, `/logs`, `/internal/notify`
-- [ ] Verifikasi compile & tests scheduler (`cargo test -p eeaao-notify`) *(tests sudah ditulis; menunggu toolchain Rust)*
+- [x] Verifikasi compile & tests scheduler (`cargo test --workspace` — **2/2 PASSED**)
 
 ### 1.5 Service: `services/planner` (`eeaao-planner`)
 - [x] Skema SQLite: `alarms`, `schedules`, `tasks`, `todos`, `goals`, `notes`, `notes_fts` (FTS5 + triggers), `holidays`, `external_sync_state`
@@ -93,7 +93,7 @@
 - [x] Modul **Data Libur Nasional** (`GET/POST /holidays`, `POST /holidays/sync` dari feed JSON/API)
 - [x] Adaptor sinkronisasi **Google Calendar** (scaffold token-based `EEAAO_GOOGLE_CAL_ACCESS_TOKEN`, siap disambung vault Fase 2)
 - [x] Adaptor sinkronisasi **Notion** (database query API via `EEAAO_NOTION_TOKEN` + `EEAAO_NOTION_DATABASE_ID`)
-- [ ] Verifikasi compile & tests (`cargo test -p eeaao-planner`) *(unit tests RRULE, holidays & FTS5 sudah ditulis; menunggu toolchain Rust)*
+- [x] Verifikasi compile & tests (`cargo test --workspace` — **4/4 PASSED**)
 
 ---
 
@@ -105,7 +105,7 @@
 - [x] Endpoint agregasi `GET /usage` & `GET /summary?range=7d`
 - [x] Retention job otomatis harian (`raw` telemetry 30 hari, lokasi 90 hari, agregasi harian permanen) + `POST /retention/run`
 - [x] Endpoint **Find My Phone**: `POST /fmp/:device_id/location`, `GET /latest`, `GET /history`, `POST /command` (`locate`, `ring`, `lost_mode`, `clear_lost_mode`), `GET /commands`, `POST /commands/:cmd_id/ack`, geofence Haversine enter/exit alerts
-- [ ] Verifikasi compile & tests (`cargo test -p eeaao-telemetry`) *(tests Haversine/geofence/retention sudah ditulis; menunggu eksekusi Cargo)*
+- [x] Verifikasi compile & tests (`cargo test --workspace` — **4/4 PASSED**)
 
 ### 2.2 Service: `services/accounts` (`eeaao-accounts`)
 - [x] Skema SQLite: `devices`, `sessions`, `oauth_connections` (encrypted secret via AES-256-GCM vault, metadata-only on read!), `login_alerts`
@@ -113,7 +113,7 @@
 - [x] Manajemen sesi aktif perangkat EEAAO (`GET/POST /sessions`, `DELETE /sessions/:id`)
 - [x] Status kesehatan & masa berlaku OAuth token (`GET /oauth`, `GET /health` tanpa expose raw secret)
 - [x] Endpoint `POST /alerts/ingest` (+ inferensi severity otomatis & trigger `ntfy`/WS untuk `high`/`critical`), `GET /alerts`, `POST /alerts/:id/ack`
-- [ ] Verifikasi compile & tests (`cargo test -p eeaao-accounts`) *(tests redaction/health/severity sudah ditulis; menunggu eksekusi Cargo)*
+- [x] Verifikasi compile & tests (`cargo test --workspace` — **3/3 PASSED**)
 
 ### 2.3 Client: `clients/android-service` (Kotlin, Tanpa UI)
 - [x] Inisialisasi proyek Gradle Kotlin Android (`minSdk 26`, tanpa launcher Activity / UI)
@@ -121,7 +121,7 @@
 - [x] `BootReceiver` untuk auto-start setelah HP restart / update paket
 - [x] `EeaaoTelemetryWorker` (`WorkManager`) untuk batch kirim `UsageStats` & baterai
 - [x] `EeaaoFmpService` (`ForegroundService` + OkHttp WebSocket + polling fallback + alarm-stream `Ringtone` + dynamic 1m interval saat `lost_mode`)
-- [ ] Build & unit test Gradle (`./gradlew testDebugUnitTest`) *(test JVM `CommandAndConfigTest.kt` sudah ditulis; menunggu Android SDK/Gradle)*
+- [x] Build & unit test Gradle lokal di Windows (`testDebugUnitTest` **2/2 PASSED**, `assembleDebug` **3.24 MB**, `assembleRelease` R8 **0.43 MB**; komentar `--es` di `AndroidManifest.xml` sudah diperbaiki)
 
 ---
 
@@ -135,7 +135,7 @@
 - [x] Antrean **Human-in-the-loop Approval** (TTL default 10 menit, endpoint `/approvals` & `/approvals/:id/decision`, notifikasi via `ntfy`/WS)
 - [x] Built-in **MCP Server** (`POST /mcp` JSON-RPC 2.0: `initialize`, `notifications/initialized`, `tools/list`, `tools/call`)
 - [x] Endpoint `POST /chat`, `POST /reports/generate`, `GET /reports` (daily_digest, security_audit, system_health + optional AI summary & push `ntfy`)
-- [x] Verifikasi compile & unit tests (`cargo test -p eeaao-ai` — **10 passed**)
+- [x] Verifikasi compile & unit tests (`cargo test -p eeaao-ai` — **12/12 PASSED** termasuk codec tool-name `.` ↔ `__`)
 - [x] Tambah panel UI + endpoint `GET/POST /api/v1/ai/config` & `POST /api/v1/ai/models/fetch` (input `base_url` + `api_key` terenkripsi AES-256-GCM, fetch daftar model OpenAI/Ollama, dropdown pilih model + input manual)
 
 ---
@@ -200,6 +200,8 @@
 - [ ] Sambungkan Google Calendar OAuth2 token refresh ke vault `eeaao-accounts` pada Fase 2
 - [ ] Implementasikan pengiriman nyata FCM HTTP v1 & Web Push VAPID di `eeaao-notify` setelah kredensial siap
 - [ ] Tambahkan parser IMAP email opsional di `eeaao-accounts` untuk menarik email peringatan login otomatis ke `/alerts/ingest`
-- [ ] Tambahkan `gradlew` wrapper di `clients/android-service` saat Android SDK/Gradle tersedia di mesin build
+- [ ] Tambahkan `gradlew` wrapper di `clients/android-service` & `clients/android-app` untuk portabilitas Linux/CI
+- [ ] Tambahkan release signing config (via env/keystore lokal, jangan di-commit) untuk `app-release-unsigned.apk` di kedua proyek Android
+- [ ] Catatan dev Windows: karena path `d:\Project's\Cloud\EEAAO` memiliki apostrof `'`, arahkan build dir ke folder tanpa apostrof (`CARGO_TARGET_DIR` & Gradle `-I C:\Users\fpaas\.eeaao-android-build\redirect-build.gradle`)
 - [ ] Perluas tool `system.services_status` di `eeaao-ai` untuk mengecek `/healthz` seluruh 9 microservice sekaligus (saat ini mengecek gateway `/healthz`)
 - [ ] Izinkan `eeaao-ai` membaca `EEAAO_AI_API_KEY` langsung dari vault `eeaao-accounts` selain env var
