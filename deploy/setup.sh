@@ -5,6 +5,7 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")"
 names=(gateway planner notify telemetry accounts ai)
+ports=(5555 8081 8082 8083 8084 8085)
 root=/opt/eeaao
 etc=/etc/eeaao
 tunnel=/etc/eeaao-tunnel
@@ -65,7 +66,7 @@ verify() {
     local i name port pid rss total=0 data sockets
     for i in "${!names[@]}"; do
         name=${names[i]}
-        port=$((8080+i))
+        port=${ports[i]}
         systemctl is-active --quiet "eeaao@$name.service" || return 1
         data=$(curl --noproxy '*' -fsS --max-time 3 "http://127.0.0.1:$port/healthz") || return 1
         jq -e --arg n "eeaao-$name" '.service==$n and .status=="ok"' <<<"$data" >/dev/null || return 1
@@ -78,9 +79,9 @@ verify() {
         printf '%-12s 127.0.0.1:%s  %s KiB RSS\n' "$name" "$port" "$rss"
     done
     for path in /admin /pc /assets/identity.css /assets/orbit.svg; do
-        curl --noproxy '*' -fsS --max-time 5 "http://127.0.0.1:8080$path" >/dev/null || return 1
+        curl --noproxy '*' -fsS --max-time 5 "http://127.0.0.1:5555$path" >/dev/null || return 1
     done
-    data=$(curl --noproxy '*' -fsS --max-time 3 http://127.0.0.1:8080/api/v1/auth/registration-status) || return 1
+    data=$(curl --noproxy '*' -fsS --max-time 3 http://127.0.0.1:5555/api/v1/auth/registration-status) || return 1
     jq -e '.enabled==false or .invite_required==true' <<<"$data" >/dev/null || return 1
     printf 'Service RSS: %s KiB / 471040 KiB\n' "$total"
     (( total < 460*1024 ))
@@ -98,7 +99,7 @@ install_app() {
     dest="$root/releases/$(sha256sum SHA256SUMS | cut -c1-16)"
     previous=$(readlink "$root/current" || true)
     if [[ -z $previous ]]; then
-        [[ -z $(ss -H -ltn 'sport >= :8080 and sport <= :8085') ]] || fail 'Ports 8080–8085 already in use.'
+        [[ -z $(ss -H -ltn 'sport = :5555 or ( sport >= :8081 and sport <= :8085 )') ]] || fail 'Ports 5555 or 8081–8085 already in use.'
     else
         [[ $previous == "$root/releases/"* && -x $previous/backup.sh ]] || fail 'Unknown previous installation.'
         if [[ $previous == "$dest" ]]; then
@@ -173,7 +174,7 @@ host=${2:-}
 case ${1:-} in
     plan)
         validate_host
-        printf 'Arch Linux x86_64 | https://%s -> 127.0.0.1:8080\n' "$host"
+        printf 'Arch Linux x86_64 | https://%s -> 127.0.0.1:5555\n' "$host"
         echo 'Six services, SQLite WAL, systemd slice 400M/460M, registration closed, daily backup.'
         echo 'No changes made.'
         ;;

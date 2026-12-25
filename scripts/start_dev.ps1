@@ -35,6 +35,6 @@ foreach ($svc in $services) {
 
 Start-Sleep -Seconds 2
 Write-Host ""
-Write-Host "EEAAO Web Control UI: http://127.0.0.1:8080" -ForegroundColor Green
+Write-Host "EEAAO Web Control UI: http://127.0.0.1:5555" -ForegroundColor Green
 Write-Host "Login: admin / $env:EEAAO_ADMIN_PASSWORD" -ForegroundColor Yellow
 Write-Host "Stop all: .\scripts\stop_dev.ps1" -ForegroundColor DarkGray

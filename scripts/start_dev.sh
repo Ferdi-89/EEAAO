@@ -16,5 +16,5 @@ for svc in eeaao-gateway eeaao-notify eeaao-planner eeaao-telemetry eeaao-accoun
 done
 
 sleep 1
-echo "EEAAO Web Control UI: http://127.0.0.1:8080"
+echo "EEAAO Web Control UI: http://127.0.0.1:5555"
 echo "Login: admin / $EEAAO_ADMIN_PASSWORD"

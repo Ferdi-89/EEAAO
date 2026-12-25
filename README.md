@@ -35,7 +35,7 @@ Mulai dari **[AGENTS.md](AGENTS.md)** → lanjut baca **[TODO.md](TODO.md)** (**
 
 ## Layanan (Microservices)
 
-1. `eeaao-gateway` (`:8080`) — Entry point publik tunggal, Auth/JWT/Device Scope, Rate Limit, WebSocket Hub, Proxy
+1. `eeaao-gateway` (`:5555`) — Entry point publik tunggal, Auth/JWT/Device Scope, Rate Limit, WebSocket Hub, Proxy
 2. `eeaao-planner` (`:8081`) — Alarm, jadwal (RRULE), tugas, todo, target, catatan (FTS5), libur nasional, Google Calendar, Notion
 3. `eeaao-notify` (`:8082`) — Persistent scheduler, **ntfy**, FCM/Web Push (tanpa Telegram)
 4. `eeaao-telemetry` (`:8083`) — Device telemetry & Find My Phone *(Fase 2)*

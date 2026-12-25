@@ -31,7 +31,7 @@ flowchart TB
     CF["Cloudflare Tunnel (cloudflared)"]
 
     subgraph Arch["Arch Linux (2 GB RAM) — systemd eeaao.target"]
-        GW["eeaao-gateway (:8080)\nAuth, Rate Limit, Proxy, WS Hub"]
+        GW["eeaao-gateway (:5555)\nAuth, Rate Limit, Proxy, WS Hub"]
         PLAN["eeaao-planner (:8081)\nAlarm, RRULE, Google Cal, Notion, Holidays, Notes"]
         NOTIF["eeaao-notify (:8082)\nScheduler, ntfy, FCM/WebPush"]
         TELEM["eeaao-telemetry (:8083)\nUsage Logs, Find My Phone, Geofence"]

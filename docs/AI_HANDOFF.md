@@ -39,7 +39,7 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
   - Simpan OAuth token / API key pihak ketiga terenkripsi memakai `eeaao_common::crypto::SecretVault` (AES-256-GCM).
   - Tool AI hanya boleh membaca metadata (`connected`, `scopes`, `expires_at`, `last_error`).
 - **Port Default Internal (Loopback Dev / Arch Linux)**:
-  - `eeaao-gateway`: `127.0.0.1:8080` (publik via `cloudflared`)
+  - `eeaao-gateway`: `127.0.0.1:5555` (publik via `cloudflared`)
   - `eeaao-planner`: `127.0.0.1:8081`
   - `eeaao-notify`: `127.0.0.1:8082`
   - `eeaao-telemetry`: `127.0.0.1:8083`

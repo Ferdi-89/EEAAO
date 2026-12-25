@@ -106,7 +106,7 @@ impl Default for AuthConfig {
 impl Default for ServicesConfig {
     fn default() -> Self {
         Self {
-            gateway_bind: "127.0.0.1:8080".to_string(),
+            gateway_bind: "127.0.0.1:5555".to_string(),
             planner_bind: "127.0.0.1:8081".to_string(),
             notify_bind: "127.0.0.1:8082".to_string(),
             telemetry_bind: "127.0.0.1:8083".to_string(),
@@ -294,7 +294,7 @@ mod tests {
         assert!(config.validate_production().is_err());
         config.auth.allow_registration = false;
         assert!(config.validate_production().is_ok());
-        config.services.gateway_bind = "0.0.0.0:8080".into();
+        config.services.gateway_bind = "0.0.0.0:5555".into();
         assert!(config.validate_production().is_err());
     }
 
@@ -317,7 +317,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(cfg.data_dir, "/var/lib/eeaao");
-        assert_eq!(cfg.services.gateway_bind, "127.0.0.1:8080");
+        assert_eq!(cfg.services.gateway_bind, "127.0.0.1:5555");
         assert_eq!(cfg.planner.holiday_country, "ID");
     }
 }

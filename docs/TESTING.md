@@ -42,7 +42,7 @@ Yang diuji otomatis:
 ### Windows (PowerShell)
 ```powershell
 .\scripts\start_dev.ps1
-# Buka http://127.0.0.1:8080 — login default: admin / change-me-dev
+# Buka http://127.0.0.1:5555 — login default: admin / change-me-dev
 # Untuk menghentikan semua service:
 .\scripts\stop_dev.ps1
 ```
@@ -50,7 +50,7 @@ Yang diuji otomatis:
 ### Arch Linux / Linux
 ```bash
 ./scripts/start_dev.sh
-# Buka http://127.0.0.1:8080 — login default: admin / change-me-dev
+# Buka http://127.0.0.1:5555 — login default: admin / change-me-dev
 ```
 
 *(Manual export env vars bila tidak memakai skrip:)*
@@ -87,7 +87,7 @@ pkill -f 'target/debug/eeaao-'
 
 1. Cek status semua service:
    ```bash
-   curl -s http://127.0.0.1:8080/api/v1/system/services \
+   curl -s http://127.0.0.1:5555/api/v1/system/services \
      -H "Authorization: Bearer $TOKEN" | jq
    ```
 2. Cek pemakaian RAM tiap binary (release build lebih kecil lagi):
@@ -97,7 +97,7 @@ pkill -f 'target/debug/eeaao-'
    ```
 3. Uji MCP Server (`POST /api/v1/mcp`) memakai scoped device token dengan scope `mcp:access`:
    ```bash
-   curl -s -X POST http://127.0.0.1:8080/api/v1/mcp \
+   curl -s -X POST http://127.0.0.1:5555/api/v1/mcp \
      -H "Authorization: Bearer $MCP_TOKEN" \
      -H "Content-Type: application/json" \
      -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | jq

@@ -32,7 +32,7 @@ Pilih hostname huruf kecil tanpa skema, port, garis miring atau path. `plan` mem
 sudo pacman -S --needed curl jq sqlite zstd openssl iproute2 util-linux shadow cloudflared
 ```
 
-Sediakan akses keluar DNS, HTTPS dan TCP/UDP port 7844 sesuai [panduan firewall Cloudflare](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/). Jangan buka inbound 8080–8089. Pertahankan akses administrasi server.
+Sediakan akses keluar DNS, HTTPS dan TCP/UDP port 7844 sesuai [panduan firewall Cloudflare](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/). Jangan buka inbound 5555 maupun 8081–8089. Pertahankan akses administrasi server.
 
 ## 2. Instalasi lokal
 
@@ -48,7 +48,7 @@ systemctl list-timers eeaao-backup.timer
 
 | Unit | Port lokal | Database |
 |---|---|---|
-| gateway | 8080 | /var/lib/eeaao-gateway/gateway.db |
+| gateway | 5555 | /var/lib/eeaao-gateway/gateway.db |
 | planner | 8081 | /var/lib/eeaao-planner/planner.db |
 | notify | 8082 | /var/lib/eeaao-notify/notify.db |
 | telemetry | 8083 | /var/lib/eeaao-telemetry/telemetry.db |
@@ -75,7 +75,7 @@ sudo bash setup.sh tunnel "$HOST" "$UUID" "$HOME/.cloudflared/$UUID.json"
 
 Perintah terakhir hanya menyiapkan kredensial tunnel dan memvalidasi konfigurasi untuk pengguna sistem `eeaao-tunnel`. Sertifikat akun `cert.pem` tetap pada operator. Tidak perlu menjalankan `cloudflared service install`. Jangan mengganti layanan Cloudflare lain. Untuk tunnel yang dikelola dari dasbor Cloudflare, pakai aturan yang sama di sana dan lewati unit tunnel lokal agar tidak ada dua konektor yang dikonfigurasi berbeda.
 
-Periksa [aturan ingress](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/configuration-file/). Hanya hostname yang dipilih dan path publik dari template yang boleh menuju `http://127.0.0.1:8080`. Aturan terakhir harus memberikan 404 untuk semua permintaan lain.
+Periksa [aturan ingress](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/configuration-file/). Hanya hostname yang dipilih dan path publik dari template yang boleh menuju `http://127.0.0.1:5555`. Aturan terakhir harus memberikan 404 untuk semua permintaan lain.
 
 ```bash
 for path in / /pc /admin /api/v1/ws /assets/identity.css /internal/events; do

@@ -12,7 +12,7 @@ done
 for name in gateway planner notify telemetry accounts ai; do
     grep -Fq "eeaao@$name.service" deploy/systemd/eeaao.target
 done
-grep -Fq '127.0.0.1:8080' config/cloudflared.yml.example
+grep -Fq '127.0.0.1:5555' config/cloudflared.yml.example
 grep -Fq 'service: http_status:404' config/cloudflared.yml.example
 [[ $(grep -c 'service: http://' config/cloudflared.yml.example) == 1 ]]
 if command -v systemd-analyze >/dev/null; then

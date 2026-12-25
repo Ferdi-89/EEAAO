@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BASE_URL="${EEAAO_BASE_URL:-http://127.0.0.1:8080}"
+BASE_URL="${EEAAO_BASE_URL:-http://127.0.0.1:5555}"
 ADMIN_USER="${EEAAO_ADMIN_USER:-admin}"
 ADMIN_PASS="${EEAAO_ADMIN_PASSWORD:-dev-admin-password}"
 

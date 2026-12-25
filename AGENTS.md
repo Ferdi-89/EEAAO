@@ -20,7 +20,7 @@
 - **Infrastructure**: **Native Microservices** via Arch Linux `systemd` (`eeaao.target`). **NO Docker**.
 - **Hardware Budget**: **Arch Linux, Intel CPU, 2 GB RAM**. Keep total active RSS under ~460 MB.
 - **Databases**: **SQLite WAL mode per-service** (`sqlx 0.8`, `PRAGMA cache_size = -4000;`). **NO** Postgres, Redis, Kafka, RabbitMQ, or Elasticsearch.
-- **External Exposure**: **Cloudflare Tunnel (`cloudflared`)** → only `eeaao-gateway` (`127.0.0.1:8080`).
+- **External Exposure**: **Cloudflare Tunnel (`cloudflared`)** → only `eeaao-gateway` (`127.0.0.1:5555`).
 - **Notifications**: **ntfy + FCM / Web Push + WebSocket**. **NO Telegram Bot**.
 - **AI Control Plane**: **Custom OpenAI-compatible API** + built-in **MCP Server** (`POST /api/v1/mcp`). Default mode: `confirm_high_risk`.
   - **Never** expose raw secrets/tokens/API keys to LLM context or audit logs (always pass through `guardrails::redact_secrets`).
@@ -31,7 +31,7 @@
 ## 3. Repository Map
 
 - `crates/eeaao-common` — shared config, SQLite WAL pool, AES-256-GCM vault, JWT/device-token auth, errors, events.
-- `services/gateway` (`:8080`) — single public router, auth, rate limit, WS hub, reverse proxy.
+- `services/gateway` (`:5555`) — single public router, auth, rate limit, WS hub, reverse proxy.
 - `services/planner` (`:8081`) — alarms, RRULE schedules, tasks, todos, goals, FTS5 notes, national holidays, Google Calendar & Notion sync.
 - `services/notify` (`:8082`) — persistent scheduler with exponential backoff, ntfy, FCM/WebPush adapters, WS fan-out.
 - `services/telemetry` (`:8083`) — device telemetry batch/summary/retention + Find My Phone + Haversine geofences.

@@ -20,7 +20,7 @@ allow_registration = true
 registration_invite_code = ""
 
 [services]
-gateway_bind = "127.0.0.1:8080"
+gateway_bind = "127.0.0.1:5555"
 planner_bind = "127.0.0.1:8081"
 notify_bind = "127.0.0.1:8082"
 telemetry_bind = "127.0.0.1:8083"

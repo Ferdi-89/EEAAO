@@ -13,7 +13,7 @@ ingress:
   # WebSocket (/api/v1/ws) otomatis diteruskan sebagai wss:// oleh Cloudflare Tunnel.
   - hostname: eeaao.domain-anda.com
     path: ^/(admin|pc|ui|metrics|healthz|assets/.*|api/v1/.*)?$
-    service: http://127.0.0.1:8080
+    service: http://127.0.0.1:5555
     originRequest:
       noTLSVerify: false
       connectTimeout: 10s
