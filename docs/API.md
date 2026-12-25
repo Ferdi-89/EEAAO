@@ -50,8 +50,8 @@ Aset antarmuka berasal dari gateway sendiri melalui `GET /assets/identity.css` d
 | `PATCH/DELETE` | `/api/v1/planner/tasks/:id` | `planner:write` | Update / hapus tugas |
 | `GET/POST` | `/api/v1/planner/todos` | `planner:*` | Checklist todo cepat |
 | `PATCH/DELETE` | `/api/v1/planner/todos/:id` | `planner:write` | Toggle / hapus todo |
-| `GET/POST` | `/api/v1/planner/goals` | `planner:*` | Target & milestone |
-| `PATCH/DELETE` | `/api/v1/planner/goals/:id` | `planner:write` | Update progres / hapus target |
+| `GET/POST` | `/api/v1/planner/goals` | `planner:*` | Target relasional bergaya Notion (properti `status`, `priority`, `category`, `progress_mode`, `cover_color`, `deadline`, live rollup todo/tugas/jadwal/alarm/catatan) |
+| `GET/PATCH/DELETE` | `/api/v1/planner/goals/:id` | `planner:*` | Detail 5 grup item tertaut (`{ goal, todos, tasks, schedules, alarms, notes }`), update properti/progres, hapus (`?cascade=true` hapus anak; default lepas `goal_id = NULL`) |
 | `GET/POST` | `/api/v1/planner/notes` | `planner:*` | Catatan dengan tag |
 | `GET` | `/api/v1/planner/notes/search?q=` | `planner:read` | Pencarian teks penuh SQLite **FTS5** |
 | `GET/POST` | `/api/v1/planner/holidays` | `planner:*` | Daftar / tambah libur nasional & kustom |

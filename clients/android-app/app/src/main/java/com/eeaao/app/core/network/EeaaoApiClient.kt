@@ -140,10 +140,12 @@ class EeaaoApiClient {
         dueAt: String? = null,
         description: String = "",
         tags: String = "",
+        goalId: String? = null,
     ) {
         val body = buildJsonObject {
             put("title", title); put("priority", priority); put("description", description); put("tags", tags)
             if (dueAt != null) put("due_at", dueAt)
+            if (!goalId.isNullOrBlank()) put("goal_id", goalId)
         }.toString()
         sendJson("POST", "/api/v1/planner/tasks", body)
     }
@@ -158,19 +160,28 @@ class EeaaoApiClient {
         dueAt: String? = null,
         description: String = "",
         tags: String = "",
+        goalId: String? = null,
     ) {
         val body = buildJsonObject {
             put("title", title); put("priority", priority); put("status", status)
             put("description", description); put("tags", tags)
             if (dueAt != null) put("due_at", dueAt)
+            if (goalId != null) put("goal_id", goalId)
         }.toString()
         sendJson("PATCH", "/api/v1/planner/tasks/$id", body)
+    }
+    suspend fun setItemGoalLink(resource: String, id: String, goalId: String) {
+        sendJson("PATCH", "/api/v1/planner/$resource/$id", buildJsonObject { put("goal_id", goalId) }.toString())
     }
     suspend fun deleteTask(id: String) { sendJson("DELETE", "/api/v1/planner/tasks/$id", null) }
 
     suspend fun listTodos(): List<TodoItem> = getJson("/api/v1/planner/todos")
-    suspend fun createTodo(title: String, dueAt: String? = null) {
-        val body = buildJsonObject { put("title", title); if (dueAt != null) put("due_at", dueAt) }.toString()
+    suspend fun createTodo(title: String, dueAt: String? = null, goalId: String? = null) {
+        val body = buildJsonObject {
+            put("title", title)
+            if (dueAt != null) put("due_at", dueAt)
+            if (!goalId.isNullOrBlank()) put("goal_id", goalId)
+        }.toString()
         sendJson("POST", "/api/v1/planner/todos", body)
     }
     suspend fun toggleTodo(id: String, done: Boolean) { sendJson("PATCH", "/api/v1/planner/todos/$id", buildJsonObject { put("done", done) }.toString()) }
@@ -178,17 +189,19 @@ class EeaaoApiClient {
     suspend fun deleteTodo(id: String) { sendJson("DELETE", "/api/v1/planner/todos/$id", null) }
 
     suspend fun listAlarms(): List<AlarmItem> = getJson("/api/v1/planner/alarms")
-    suspend fun createAlarm(title: String, triggerAtIso: String, rrule: String? = null) {
+    suspend fun createAlarm(title: String, triggerAtIso: String, rrule: String? = null, goalId: String? = null) {
         val body = buildJsonObject {
             put("title", title); put("trigger_at", triggerAtIso)
             if (!rrule.isNullOrBlank()) put("rrule", rrule)
+            if (!goalId.isNullOrBlank()) put("goal_id", goalId)
         }.toString()
         sendJson("POST", "/api/v1/planner/alarms", body)
     }
-    suspend fun updateAlarm(id: String, title: String, triggerAtIso: String, rrule: String?, enabled: Boolean) {
+    suspend fun updateAlarm(id: String, title: String, triggerAtIso: String, rrule: String?, enabled: Boolean, goalId: String? = null) {
         val body = buildJsonObject {
             put("title", title); put("trigger_at", triggerAtIso); put("enabled", enabled)
             put("rrule", rrule ?: "")
+            if (goalId != null) put("goal_id", goalId)
         }.toString()
         sendJson("PATCH", "/api/v1/planner/alarms/$id", body)
     }
@@ -210,11 +223,13 @@ class EeaaoApiClient {
         endAtIso: String? = null,
         rrule: String? = null,
         description: String = "",
+        goalId: String? = null,
     ) {
         val body = buildJsonObject {
             put("title", title); put("start_at", startAtIso); put("description", description)
             if (!endAtIso.isNullOrBlank()) put("end_at", endAtIso)
             if (!rrule.isNullOrBlank()) put("rrule", rrule)
+            if (!goalId.isNullOrBlank()) put("goal_id", goalId)
         }.toString()
         sendJson("POST", "/api/v1/planner/schedules", body)
     }
@@ -225,19 +240,32 @@ class EeaaoApiClient {
         endAtIso: String? = null,
         rrule: String? = null,
         description: String = "",
+        goalId: String? = null,
     ) {
         val body = buildJsonObject {
             put("title", title); put("start_at", startAtIso); put("description", description)
             if (!endAtIso.isNullOrBlank()) put("end_at", endAtIso)
             put("rrule", rrule ?: "")
+            if (goalId != null) put("goal_id", goalId)
         }.toString()
         sendJson("PATCH", "/api/v1/planner/schedules/$id", body)
     }
 
     suspend fun listGoals(): List<GoalItem> = getJson("/api/v1/planner/goals")
-    suspend fun createGoal(title: String, target: Double, unit: String, description: String = "", deadline: String? = null) {
+    suspend fun createGoal(
+        title: String,
+        target: Double = 10.0,
+        unit: String = "item",
+        description: String = "",
+        deadline: String? = null,
+        status: String = "active",
+        priority: String = "medium",
+        category: String = "umum",
+        progressMode: String = "auto",
+    ) {
         val body = buildJsonObject {
             put("title", title); put("target_value", target); put("unit", unit); put("description", description)
+            put("status", status); put("priority", priority); put("category", category); put("progress_mode", progressMode)
             if (!deadline.isNullOrBlank()) put("deadline", deadline)
         }.toString()
         sendJson("POST", "/api/v1/planner/goals", body)
@@ -253,31 +281,40 @@ class EeaaoApiClient {
         targetValue: Double,
         unit: String,
         deadline: String? = null,
+        status: String = "active",
+        priority: String = "medium",
+        category: String = "umum",
+        progressMode: String = "auto",
     ) {
         val body = buildJsonObject {
             put("title", title); put("description", description); put("current_value", currentValue)
             put("target_value", targetValue); put("unit", unit)
-            if (!deadline.isNullOrBlank()) put("deadline", deadline)
+            put("status", status); put("priority", priority); put("category", category); put("progress_mode", progressMode)
+            put("deadline", deadline ?: "")
         }.toString()
         sendJson("PATCH", "/api/v1/planner/goals/$id", body)
     }
 
-    suspend fun deleteGoal(id: String) { sendJson("DELETE", "/api/v1/planner/goals/$id", null) }
+    suspend fun deleteGoal(id: String, cascade: Boolean = false) {
+        sendJson("DELETE", "/api/v1/planner/goals/$id${if (cascade) "?cascade=true" else ""}", null)
+    }
     suspend fun deleteSchedule(id: String) { sendJson("DELETE", "/api/v1/planner/schedules/$id", null) }
     suspend fun deleteGeofence(id: String) { sendJson("DELETE", "/api/v1/fmp/geofences/$id", null) }
     suspend fun listNotes(): List<NoteItem> = getJson("/api/v1/planner/notes")
     suspend fun searchNotes(query: String): List<NoteItem> =
         getJson("/api/v1/planner/notes/search?q=${URLEncoder.encode(query, "UTF-8")}")
-    suspend fun createNote(title: String, bodyText: String, tags: String, pinned: Boolean = false) {
+    suspend fun createNote(title: String, bodyText: String, tags: String, pinned: Boolean = false, goalId: String? = null) {
         val body = buildJsonObject {
             put("title", title); put("body", bodyText); put("tags", tags); put("pinned", pinned)
+            if (!goalId.isNullOrBlank()) put("goal_id", goalId)
         }.toString()
         sendJson("POST", "/api/v1/planner/notes", body)
     }
-    suspend fun updateNote(id: String, title: String, bodyText: String, tags: String, pinned: Boolean? = null) {
+    suspend fun updateNote(id: String, title: String, bodyText: String, tags: String, pinned: Boolean? = null, goalId: String? = null) {
         val body = buildJsonObject {
             put("title", title); put("body", bodyText); put("tags", tags)
             if (pinned != null) put("pinned", pinned)
+            if (goalId != null) put("goal_id", goalId)
         }.toString()
         sendJson("PATCH", "/api/v1/planner/notes/$id", body)
     }

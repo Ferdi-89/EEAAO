@@ -89,9 +89,9 @@ fn build_router(state: AppState) -> Router {
         // Todos
         .route("/todos", get(list_todos).post(create_todo))
         .route("/todos/:id", patch(update_todo).delete(delete_todo))
-        // Goals
+        // Goals (Notion-grade Target hubs grouping alarms, schedules, tasks, todos, notes)
         .route("/goals", get(list_goals).post(create_goal))
-        .route("/goals/:id", patch(update_goal).delete(delete_goal))
+        .route("/goals/:id", get(get_goal_detail).patch(update_goal).delete(delete_goal))
         // Notes + FTS5 Search
         .route("/notes", get(list_notes).post(create_note))
         .route("/notes/search", get(search_notes))
@@ -222,6 +222,79 @@ pub(crate) async fn init_schema(pool: &SqlitePool) -> AppResult<()> {
     )
     .execute(pool)
     .await?;
+
+    // Safe idempotent migrations for existing SQLite databases (zero data loss)
+    for (col, def) in [
+        ("status", "TEXT NOT NULL DEFAULT 'active'"),
+        ("priority", "TEXT NOT NULL DEFAULT 'medium'"),
+        ("category", "TEXT NOT NULL DEFAULT 'umum'"),
+        ("progress_mode", "TEXT NOT NULL DEFAULT 'auto'"),
+        ("cover_color", "TEXT NOT NULL DEFAULT '#3E46C9'"),
+    ] {
+        ensure_column(pool, "goals", col, def).await?;
+    }
+    for tbl in ["alarms", "schedules", "tasks", "todos", "notes"] {
+        ensure_column(pool, tbl, "goal_id", "TEXT").await?;
+        let idx_sql = format!("CREATE INDEX IF NOT EXISTS idx_{tbl}_goal_id ON {tbl}(goal_id)");
+        sqlx::query(&idx_sql).execute(pool).await?;
+    }
+    Ok(())
+}
+
+async fn ensure_column(pool: &SqlitePool, table: &str, column: &str, definition: &str) -> AppResult<()> {
+    let info_sql = format!("PRAGMA table_info({table})");
+    let rows = sqlx::query(&info_sql).fetch_all(pool).await?;
+    let exists = rows.iter().any(|r| r.get::<String, _>("name") == column);
+    if !exists {
+        let alter = format!("ALTER TABLE {table} ADD COLUMN {column} {definition}");
+        sqlx::query(&alter).execute(pool).await?;
+    }
+    Ok(())
+}
+
+/// Normalizes optional `goal_id`: `None` keeps existing, `Some("")` unlinks (`None`), `Some(id)` verifies existence.
+async fn normalize_goal_id_update(
+    pool: &SqlitePool,
+    existing: Option<String>,
+    incoming: Option<String>,
+) -> AppResult<Option<String>> {
+    match incoming {
+        None => Ok(existing),
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                Ok(None)
+            } else {
+                ensure_goal_exists(pool, trimmed).await?;
+                Ok(Some(trimmed.to_string()))
+            }
+        }
+    }
+}
+
+async fn normalize_goal_id_create(pool: &SqlitePool, incoming: Option<String>) -> AppResult<Option<String>> {
+    match incoming {
+        None => Ok(None),
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                Ok(None)
+            } else {
+                ensure_goal_exists(pool, trimmed).await?;
+                Ok(Some(trimmed.to_string()))
+            }
+        }
+    }
+}
+
+async fn ensure_goal_exists(pool: &SqlitePool, goal_id: &str) -> AppResult<()> {
+    let found: Option<String> = sqlx::query_scalar("SELECT id FROM goals WHERE id = ?")
+        .bind(goal_id)
+        .fetch_optional(pool)
+        .await?;
+    if found.is_none() {
+        return Err(AppError::NotFound(format!("goal '{goal_id}' not found")));
+    }
     Ok(())
 }
 
@@ -259,6 +332,7 @@ struct CreateAlarmRequest {
     rrule: Option<String>,
     #[serde(default = "default_true")]
     enabled: bool,
+    goal_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -267,10 +341,25 @@ struct UpdateAlarmRequest {
     trigger_at: Option<DateTime<Utc>>,
     rrule: Option<String>,
     enabled: Option<bool>,
+    goal_id: Option<String>,
 }
 
 fn default_true() -> bool {
     true
+}
+
+fn map_alarm_row(r: &sqlx::sqlite::SqliteRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": r.get::<String, _>("id"),
+        "title": r.get::<String, _>("title"),
+        "trigger_at": r.get::<String, _>("trigger_at"),
+        "rrule": r.get::<Option<String>, _>("rrule"),
+        "enabled": r.get::<i64, _>("enabled") != 0,
+        "last_triggered_at": r.get::<Option<String>, _>("last_triggered_at"),
+        "goal_id": r.get::<Option<String>, _>("goal_id"),
+        "created_at": r.get::<String, _>("created_at"),
+        "updated_at": r.get::<String, _>("updated_at"),
+    })
 }
 
 async fn list_alarms(
@@ -279,26 +368,11 @@ async fn list_alarms(
 ) -> AppResult<Json<Vec<serde_json::Value>>> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:read")?;
     let rows = sqlx::query(
-        "SELECT id, title, trigger_at, rrule, enabled, last_triggered_at, created_at, updated_at FROM alarms ORDER BY trigger_at ASC",
+        "SELECT id, title, trigger_at, rrule, enabled, last_triggered_at, goal_id, created_at, updated_at FROM alarms ORDER BY trigger_at ASC",
     )
     .fetch_all(&state.pool)
     .await?;
-    Ok(Json(
-        rows.into_iter()
-            .map(|r| {
-                serde_json::json!({
-                    "id": r.get::<String, _>("id"),
-                    "title": r.get::<String, _>("title"),
-                    "trigger_at": r.get::<String, _>("trigger_at"),
-                    "rrule": r.get::<Option<String>, _>("rrule"),
-                    "enabled": r.get::<i64, _>("enabled") != 0,
-                    "last_triggered_at": r.get::<Option<String>, _>("last_triggered_at"),
-                    "created_at": r.get::<String, _>("created_at"),
-                    "updated_at": r.get::<String, _>("updated_at"),
-                })
-            })
-            .collect(),
-    ))
+    Ok(Json(rows.iter().map(map_alarm_row).collect()))
 }
 
 async fn create_alarm(
@@ -310,17 +384,19 @@ async fn create_alarm(
     if req.title.trim().is_empty() {
         return Err(AppError::BadRequest("title is required".into()));
     }
+    let goal_id = normalize_goal_id_create(&state.pool, req.goal_id).await?;
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
     let trigger = req.trigger_at.to_rfc3339();
     sqlx::query(
-        "INSERT INTO alarms (id, title, trigger_at, rrule, enabled, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO alarms (id, title, trigger_at, rrule, enabled, goal_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
     .bind(req.title.trim())
     .bind(&trigger)
     .bind(&req.rrule)
     .bind(if req.enabled { 1_i64 } else { 0_i64 })
+    .bind(&goal_id)
     .bind(&now)
     .bind(&now)
     .execute(&state.pool)
@@ -334,6 +410,7 @@ async fn create_alarm(
             "trigger_at": trigger,
             "rrule": req.rrule,
             "enabled": req.enabled,
+            "goal_id": goal_id,
             "created_at": now
         })),
     ))
@@ -346,7 +423,7 @@ async fn update_alarm(
     Json(req): Json<UpdateAlarmRequest>,
 ) -> AppResult<Json<serde_json::Value>> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:write")?;
-    let existing = sqlx::query("SELECT title, trigger_at, rrule, enabled FROM alarms WHERE id = ?")
+    let existing = sqlx::query("SELECT title, trigger_at, rrule, enabled, goal_id FROM alarms WHERE id = ?")
         .bind(&id)
         .fetch_optional(&state.pool)
         .await?
@@ -357,18 +434,24 @@ async fn update_alarm(
         .trigger_at
         .map(|d| d.to_rfc3339())
         .unwrap_or_else(|| existing.get("trigger_at"));
-    let rrule = req.rrule.or_else(|| existing.get("rrule"));
+    let rrule = match req.rrule {
+        Some(r) if r.trim().is_empty() => None,
+        Some(r) => Some(r),
+        None => existing.get("rrule"),
+    };
     let enabled = req
         .enabled
         .map(|b| if b { 1_i64 } else { 0_i64 })
         .unwrap_or_else(|| existing.get("enabled"));
+    let goal_id = normalize_goal_id_update(&state.pool, existing.get("goal_id"), req.goal_id).await?;
     let now = Utc::now().to_rfc3339();
 
-    sqlx::query("UPDATE alarms SET title = ?, trigger_at = ?, rrule = ?, enabled = ?, updated_at = ? WHERE id = ?")
+    sqlx::query("UPDATE alarms SET title = ?, trigger_at = ?, rrule = ?, enabled = ?, goal_id = ?, updated_at = ? WHERE id = ?")
         .bind(&title)
         .bind(&trigger_at)
         .bind(&rrule)
         .bind(enabled)
+        .bind(&goal_id)
         .bind(&now)
         .bind(&id)
         .execute(&state.pool)
@@ -376,7 +459,7 @@ async fn update_alarm(
 
     publish_planner_change(&state, "alarms", "update", id.clone());
     Ok(Json(serde_json::json!({
-        "id": id, "title": title, "trigger_at": trigger_at, "rrule": rrule, "enabled": enabled != 0, "updated_at": now
+        "id": id, "title": title, "trigger_at": trigger_at, "rrule": rrule, "enabled": enabled != 0, "goal_id": goal_id, "updated_at": now
     })))
 }
 
@@ -556,6 +639,7 @@ struct CreateScheduleRequest {
     end_at: Option<DateTime<Utc>>,
     rrule: Option<String>,
     timezone: Option<String>,
+    goal_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -565,6 +649,7 @@ struct UpdateScheduleRequest {
     start_at: Option<DateTime<Utc>>,
     end_at: Option<DateTime<Utc>>,
     rrule: Option<String>,
+    goal_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -573,33 +658,32 @@ struct ExpandQuery {
     to: DateTime<Utc>,
 }
 
+fn map_schedule_row(r: &sqlx::sqlite::SqliteRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": r.get::<String, _>("id"),
+        "title": r.get::<String, _>("title"),
+        "description": r.get::<String, _>("description"),
+        "start_at": r.get::<String, _>("start_at"),
+        "end_at": r.get::<Option<String>, _>("end_at"),
+        "rrule": r.get::<Option<String>, _>("rrule"),
+        "timezone": r.get::<String, _>("timezone"),
+        "source": r.get::<String, _>("source"),
+        "external_id": r.get::<Option<String>, _>("external_id"),
+        "goal_id": r.get::<Option<String>, _>("goal_id"),
+    })
+}
+
 async fn list_schedules(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> AppResult<Json<Vec<serde_json::Value>>> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:read")?;
     let rows = sqlx::query(
-        "SELECT id, title, description, start_at, end_at, rrule, timezone, source, external_id, created_at, updated_at FROM schedules ORDER BY start_at ASC",
+        "SELECT id, title, description, start_at, end_at, rrule, timezone, source, external_id, goal_id, created_at, updated_at FROM schedules ORDER BY start_at ASC",
     )
     .fetch_all(&state.pool)
     .await?;
-    Ok(Json(
-        rows.into_iter()
-            .map(|r| {
-                serde_json::json!({
-                    "id": r.get::<String, _>("id"),
-                    "title": r.get::<String, _>("title"),
-                    "description": r.get::<String, _>("description"),
-                    "start_at": r.get::<String, _>("start_at"),
-                    "end_at": r.get::<Option<String>, _>("end_at"),
-                    "rrule": r.get::<Option<String>, _>("rrule"),
-                    "timezone": r.get::<String, _>("timezone"),
-                    "source": r.get::<String, _>("source"),
-                    "external_id": r.get::<Option<String>, _>("external_id"),
-                })
-            })
-            .collect(),
-    ))
+    Ok(Json(rows.iter().map(map_schedule_row).collect()))
 }
 
 async fn expand_schedules(
@@ -651,6 +735,7 @@ async fn create_schedule(
             return Err(AppError::BadRequest("end_at must be >= start_at".into()));
         }
     }
+    let goal_id = normalize_goal_id_create(&state.pool, req.goal_id).await?;
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
     let start_at = req.start_at.to_rfc3339();
@@ -659,7 +744,7 @@ async fn create_schedule(
         .timezone
         .unwrap_or_else(|| state.config.planner.default_timezone.clone());
     sqlx::query(
-        "INSERT INTO schedules (id, title, description, start_at, end_at, rrule, timezone, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'local', ?, ?)",
+        "INSERT INTO schedules (id, title, description, start_at, end_at, rrule, timezone, source, goal_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'local', ?, ?, ?)",
     )
     .bind(&id)
     .bind(req.title.trim())
@@ -668,6 +753,7 @@ async fn create_schedule(
     .bind(&end_at)
     .bind(&req.rrule)
     .bind(&tz)
+    .bind(&goal_id)
     .bind(&now)
     .bind(&now)
     .execute(&state.pool)
@@ -677,7 +763,7 @@ async fn create_schedule(
         StatusCode::CREATED,
         Json(serde_json::json!({
             "id": id, "title": req.title.trim(), "description": req.description,
-            "start_at": start_at, "end_at": end_at, "rrule": req.rrule, "timezone": tz, "source": "local"
+            "start_at": start_at, "end_at": end_at, "rrule": req.rrule, "timezone": tz, "source": "local", "goal_id": goal_id
         })),
     ))
 }
@@ -689,7 +775,7 @@ async fn update_schedule(
     Json(req): Json<UpdateScheduleRequest>,
 ) -> AppResult<Json<serde_json::Value>> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:write")?;
-    let existing = sqlx::query("SELECT title, description, start_at, end_at, rrule FROM schedules WHERE id = ?")
+    let existing = sqlx::query("SELECT title, description, start_at, end_at, rrule, goal_id FROM schedules WHERE id = ?")
         .bind(&id)
         .fetch_optional(&state.pool)
         .await?
@@ -704,21 +790,27 @@ async fn update_schedule(
         .end_at
         .map(|d| d.to_rfc3339())
         .or_else(|| existing.get("end_at"));
-    let rrule = req.rrule.or_else(|| existing.get("rrule"));
+    let rrule = match req.rrule {
+        Some(r) if r.trim().is_empty() => None,
+        Some(r) => Some(r),
+        None => existing.get("rrule"),
+    };
+    let goal_id = normalize_goal_id_update(&state.pool, existing.get("goal_id"), req.goal_id).await?;
     let now = Utc::now().to_rfc3339();
-    sqlx::query("UPDATE schedules SET title = ?, description = ?, start_at = ?, end_at = ?, rrule = ?, updated_at = ? WHERE id = ?")
+    sqlx::query("UPDATE schedules SET title = ?, description = ?, start_at = ?, end_at = ?, rrule = ?, goal_id = ?, updated_at = ? WHERE id = ?")
         .bind(&title)
         .bind(&description)
         .bind(&start_at)
         .bind(&end_at)
         .bind(&rrule)
+        .bind(&goal_id)
         .bind(&now)
         .bind(&id)
         .execute(&state.pool)
         .await?;
     publish_planner_change(&state, "schedules", "update", id.clone());
     Ok(Json(serde_json::json!({
-        "id": id, "title": title, "description": description, "start_at": start_at, "end_at": end_at, "rrule": rrule
+        "id": id, "title": title, "description": description, "start_at": start_at, "end_at": end_at, "rrule": rrule, "goal_id": goal_id
     })))
 }
 
@@ -751,6 +843,7 @@ struct CreateTaskRequest {
     due_at: Option<DateTime<Utc>>,
     #[serde(default)]
     tags: String,
+    goal_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -761,10 +854,25 @@ struct UpdateTaskRequest {
     status: Option<String>,
     due_at: Option<DateTime<Utc>>,
     tags: Option<String>,
+    goal_id: Option<String>,
 }
 
 fn default_medium() -> String {
     "medium".to_string()
+}
+
+fn map_task_row(r: &sqlx::sqlite::SqliteRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": r.get::<String, _>("id"),
+        "title": r.get::<String, _>("title"),
+        "description": r.get::<String, _>("description"),
+        "priority": r.get::<String, _>("priority"),
+        "status": r.get::<String, _>("status"),
+        "due_at": r.get::<Option<String>, _>("due_at"),
+        "tags": r.get::<String, _>("tags"),
+        "goal_id": r.get::<Option<String>, _>("goal_id"),
+        "source": r.get::<String, _>("source"),
+    })
 }
 
 async fn list_tasks(
@@ -773,26 +881,11 @@ async fn list_tasks(
 ) -> AppResult<Json<Vec<serde_json::Value>>> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:read")?;
     let rows = sqlx::query(
-        "SELECT id, title, description, priority, status, due_at, tags, source, created_at, updated_at FROM tasks ORDER BY created_at DESC",
+        "SELECT id, title, description, priority, status, due_at, tags, goal_id, source, created_at, updated_at FROM tasks ORDER BY created_at DESC",
     )
     .fetch_all(&state.pool)
     .await?;
-    Ok(Json(
-        rows.into_iter()
-            .map(|r| {
-                serde_json::json!({
-                    "id": r.get::<String, _>("id"),
-                    "title": r.get::<String, _>("title"),
-                    "description": r.get::<String, _>("description"),
-                    "priority": r.get::<String, _>("priority"),
-                    "status": r.get::<String, _>("status"),
-                    "due_at": r.get::<Option<String>, _>("due_at"),
-                    "tags": r.get::<String, _>("tags"),
-                    "source": r.get::<String, _>("source"),
-                })
-            })
-            .collect(),
-    ))
+    Ok(Json(rows.iter().map(map_task_row).collect()))
 }
 
 fn validate_task_priority(prio: &str) -> AppResult<&str> {
@@ -819,11 +912,12 @@ async fn create_task(
         return Err(AppError::BadRequest("title is required".into()));
     }
     let priority = validate_task_priority(req.priority.trim())?;
+    let goal_id = normalize_goal_id_create(&state.pool, req.goal_id).await?;
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
     let due_at = req.due_at.map(|d| d.to_rfc3339());
     sqlx::query(
-        "INSERT INTO tasks (id, title, description, priority, status, due_at, tags, source, created_at, updated_at) VALUES (?, ?, ?, ?, 'pending', ?, ?, 'local', ?, ?)",
+        "INSERT INTO tasks (id, title, description, priority, status, due_at, tags, goal_id, source, created_at, updated_at) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, 'local', ?, ?)",
     )
     .bind(&id)
     .bind(req.title.trim())
@@ -831,6 +925,7 @@ async fn create_task(
     .bind(priority)
     .bind(&due_at)
     .bind(&req.tags)
+    .bind(&goal_id)
     .bind(&now)
     .bind(&now)
     .execute(&state.pool)
@@ -840,7 +935,7 @@ async fn create_task(
         StatusCode::CREATED,
         Json(serde_json::json!({
             "id": id, "title": req.title.trim(), "description": req.description, "priority": priority,
-            "status": "pending", "due_at": due_at, "tags": req.tags
+            "status": "pending", "due_at": due_at, "tags": req.tags, "goal_id": goal_id
         })),
     ))
 }
@@ -852,7 +947,7 @@ async fn update_task(
     Json(req): Json<UpdateTaskRequest>,
 ) -> AppResult<Json<serde_json::Value>> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:write")?;
-    let existing = sqlx::query("SELECT title, description, priority, status, due_at, tags FROM tasks WHERE id = ?")
+    let existing = sqlx::query("SELECT title, description, priority, status, due_at, tags, goal_id FROM tasks WHERE id = ?")
         .bind(&id)
         .fetch_optional(&state.pool)
         .await?
@@ -868,21 +963,23 @@ async fn update_task(
         .map(|d| d.to_rfc3339())
         .or_else(|| existing.get("due_at"));
     let tags = req.tags.unwrap_or_else(|| existing.get("tags"));
+    let goal_id = normalize_goal_id_update(&state.pool, existing.get("goal_id"), req.goal_id).await?;
     let now = Utc::now().to_rfc3339();
-    sqlx::query("UPDATE tasks SET title = ?, description = ?, priority = ?, status = ?, due_at = ?, tags = ?, updated_at = ? WHERE id = ?")
+    sqlx::query("UPDATE tasks SET title = ?, description = ?, priority = ?, status = ?, due_at = ?, tags = ?, goal_id = ?, updated_at = ? WHERE id = ?")
         .bind(&title)
         .bind(&description)
         .bind(&priority)
         .bind(&status)
         .bind(&due_at)
         .bind(&tags)
+        .bind(&goal_id)
         .bind(&now)
         .bind(&id)
         .execute(&state.pool)
         .await?;
     publish_planner_change(&state, "tasks", "update", id.clone());
     Ok(Json(serde_json::json!({
-        "id": id, "title": title, "priority": priority, "status": status, "due_at": due_at, "tags": tags
+        "id": id, "title": title, "description": description, "priority": priority, "status": status, "due_at": due_at, "tags": tags, "goal_id": goal_id
     })))
 }
 
@@ -909,12 +1006,24 @@ async fn delete_task(
 struct CreateTodoRequest {
     title: String,
     due_at: Option<DateTime<Utc>>,
+    goal_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 struct UpdateTodoRequest {
     title: Option<String>,
     done: Option<bool>,
+    goal_id: Option<String>,
+}
+
+fn map_todo_row(r: &sqlx::sqlite::SqliteRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": r.get::<String, _>("id"),
+        "title": r.get::<String, _>("title"),
+        "done": r.get::<i64, _>("done") != 0,
+        "due_at": r.get::<Option<String>, _>("due_at"),
+        "goal_id": r.get::<Option<String>, _>("goal_id"),
+    })
 }
 
 async fn list_todos(
@@ -922,21 +1031,10 @@ async fn list_todos(
     headers: HeaderMap,
 ) -> AppResult<Json<Vec<serde_json::Value>>> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:read")?;
-    let rows = sqlx::query("SELECT id, title, done, due_at, created_at FROM todos ORDER BY done ASC, created_at DESC")
+    let rows = sqlx::query("SELECT id, title, done, due_at, goal_id, created_at FROM todos ORDER BY done ASC, created_at DESC")
         .fetch_all(&state.pool)
         .await?;
-    Ok(Json(
-        rows.into_iter()
-            .map(|r| {
-                serde_json::json!({
-                    "id": r.get::<String, _>("id"),
-                    "title": r.get::<String, _>("title"),
-                    "done": r.get::<i64, _>("done") != 0,
-                    "due_at": r.get::<Option<String>, _>("due_at"),
-                })
-            })
-            .collect(),
-    ))
+    Ok(Json(rows.iter().map(map_todo_row).collect()))
 }
 
 async fn create_todo(
@@ -945,19 +1043,24 @@ async fn create_todo(
     Json(req): Json<CreateTodoRequest>,
 ) -> AppResult<(StatusCode, Json<serde_json::Value>)> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:write")?;
+    if req.title.trim().is_empty() {
+        return Err(AppError::BadRequest("title is required".into()));
+    }
+    let goal_id = normalize_goal_id_create(&state.pool, req.goal_id).await?;
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
     let due_at = req.due_at.map(|d| d.to_rfc3339());
-    sqlx::query("INSERT INTO todos (id, title, done, due_at, created_at, updated_at) VALUES (?, ?, 0, ?, ?, ?)")
+    sqlx::query("INSERT INTO todos (id, title, done, due_at, goal_id, created_at, updated_at) VALUES (?, ?, 0, ?, ?, ?, ?)")
         .bind(&id)
         .bind(req.title.trim())
         .bind(&due_at)
+        .bind(&goal_id)
         .bind(&now)
         .bind(&now)
         .execute(&state.pool)
         .await?;
     publish_planner_change(&state, "todos", "create", id.clone());
-    Ok((StatusCode::CREATED, Json(serde_json::json!({ "id": id, "title": req.title.trim(), "done": false, "due_at": due_at }))))
+    Ok((StatusCode::CREATED, Json(serde_json::json!({ "id": id, "title": req.title.trim(), "done": false, "due_at": due_at, "goal_id": goal_id }))))
 }
 
 async fn update_todo(
@@ -967,7 +1070,7 @@ async fn update_todo(
     Json(req): Json<UpdateTodoRequest>,
 ) -> AppResult<Json<serde_json::Value>> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:write")?;
-    let existing = sqlx::query("SELECT title, done FROM todos WHERE id = ?")
+    let existing = sqlx::query("SELECT title, done, goal_id FROM todos WHERE id = ?")
         .bind(&id)
         .fetch_optional(&state.pool)
         .await?
@@ -977,16 +1080,18 @@ async fn update_todo(
         .done
         .map(|b| if b { 1_i64 } else { 0_i64 })
         .unwrap_or_else(|| existing.get("done"));
+    let goal_id = normalize_goal_id_update(&state.pool, existing.get("goal_id"), req.goal_id).await?;
     let now = Utc::now().to_rfc3339();
-    sqlx::query("UPDATE todos SET title = ?, done = ?, updated_at = ? WHERE id = ?")
+    sqlx::query("UPDATE todos SET title = ?, done = ?, goal_id = ?, updated_at = ? WHERE id = ?")
         .bind(&title)
         .bind(done)
+        .bind(&goal_id)
         .bind(&now)
         .bind(&id)
         .execute(&state.pool)
         .await?;
     publish_planner_change(&state, "todos", "update", id.clone());
-    Ok(Json(serde_json::json!({ "id": id, "title": title, "done": done != 0 })))
+    Ok(Json(serde_json::json!({ "id": id, "title": title, "done": done != 0, "goal_id": goal_id })))
 }
 
 async fn delete_todo(
@@ -1006,13 +1111,24 @@ async fn delete_todo(
     Ok(StatusCode::NO_CONTENT)
 }
 
-// --- Goals ---
+// --- Goals (Notion-style grouped workspace hubs with live rollups) ---
 
 #[derive(Debug, Deserialize)]
 struct CreateGoalRequest {
     title: String,
     #[serde(default)]
     description: String,
+    #[serde(default = "default_goal_status")]
+    status: String,
+    #[serde(default = "default_medium")]
+    priority: String,
+    #[serde(default = "default_goal_category")]
+    category: String,
+    #[serde(default = "default_progress_mode")]
+    progress_mode: String,
+    #[serde(default = "default_cover_color")]
+    cover_color: String,
+    #[serde(default = "default_target_value")]
     target_value: f64,
     #[serde(default)]
     current_value: f64,
@@ -1025,10 +1141,51 @@ struct CreateGoalRequest {
 struct UpdateGoalRequest {
     title: Option<String>,
     description: Option<String>,
+    status: Option<String>,
+    priority: Option<String>,
+    category: Option<String>,
+    progress_mode: Option<String>,
+    cover_color: Option<String>,
     current_value: Option<f64>,
     target_value: Option<f64>,
     unit: Option<String>,
     deadline: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DeleteGoalQuery {
+    #[serde(default)]
+    cascade: bool,
+}
+
+fn default_goal_status() -> String {
+    "active".to_string()
+}
+fn default_goal_category() -> String {
+    "umum".to_string()
+}
+fn default_progress_mode() -> String {
+    "auto".to_string()
+}
+fn default_cover_color() -> String {
+    "#3E46C9".to_string()
+}
+fn default_target_value() -> f64 {
+    10.0
+}
+
+fn validate_goal_status(status: &str) -> AppResult<&str> {
+    match status {
+        "not_started" | "active" | "on_track" | "at_risk" | "completed" | "archived" => Ok(status),
+        _ => Err(AppError::BadRequest("invalid goal status".into())),
+    }
+}
+
+fn validate_progress_mode(mode: &str) -> AppResult<&str> {
+    match mode {
+        "auto" | "manual" => Ok(mode),
+        _ => Err(AppError::BadRequest("progress_mode must be auto or manual".into())),
+    }
 }
 
 fn compute_progress_pct(current: f64, target: f64) -> f64 {
@@ -1037,6 +1194,96 @@ fn compute_progress_pct(current: f64, target: f64) -> f64 {
     } else {
         ((current / target) * 100.0).clamp(0.0, 100.0)
     }
+}
+
+fn compute_deadline_meta(deadline: Option<&str>, progress_pct: f64) -> (Option<i64>, bool, &'static str) {
+    let today = Utc::now().date_naive();
+    let days_remaining = deadline.and_then(|raw| {
+        let s = raw.trim();
+        let date_part = if s.len() >= 10 { &s[..10] } else { s };
+        chrono::NaiveDate::parse_from_str(date_part, "%Y-%m-%d")
+            .ok()
+            .map(|d| (d - today).num_days())
+    });
+    let is_overdue = days_remaining.is_some_and(|d| d < 0) && progress_pct < 100.0;
+    let health = if progress_pct >= 100.0 {
+        "completed"
+    } else if is_overdue {
+        "overdue"
+    } else if days_remaining.is_some_and(|d| d <= 3) && progress_pct < 70.0 {
+        "at_risk"
+    } else if progress_pct > 0.0 {
+        "on_track"
+    } else {
+        "not_started"
+    };
+    (days_remaining, is_overdue, health)
+}
+
+async fn enrich_goal_row(pool: &SqlitePool, r: &sqlx::sqlite::SqliteRow) -> AppResult<serde_json::Value> {
+    let id: String = r.get("id");
+    let target: f64 = r.get("target_value");
+    let current: f64 = r.get("current_value");
+    let progress_mode: String = r.get("progress_mode");
+    let deadline: Option<String> = r.get("deadline");
+
+    let todos_total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM todos WHERE goal_id = ?")
+        .bind(&id).fetch_one(pool).await?;
+    let todos_done: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM todos WHERE goal_id = ? AND done = 1")
+        .bind(&id).fetch_one(pool).await?;
+    let tasks_total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tasks WHERE goal_id = ?")
+        .bind(&id).fetch_one(pool).await?;
+    let tasks_done: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tasks WHERE goal_id = ? AND status = 'done'")
+        .bind(&id).fetch_one(pool).await?;
+    let tasks_in_progress: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tasks WHERE goal_id = ? AND status = 'in_progress'")
+        .bind(&id).fetch_one(pool).await?;
+    let schedules_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM schedules WHERE goal_id = ?")
+        .bind(&id).fetch_one(pool).await?;
+    let alarms_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM alarms WHERE goal_id = ?")
+        .bind(&id).fetch_one(pool).await?;
+    let alarms_active_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM alarms WHERE goal_id = ? AND enabled = 1")
+        .bind(&id).fetch_one(pool).await?;
+    let notes_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notes WHERE goal_id = ?")
+        .bind(&id).fetch_one(pool).await?;
+
+    let checklist_total = todos_total + tasks_total;
+    let checklist_done = todos_done + tasks_done;
+    let pct = if progress_mode == "auto" && checklist_total > 0 {
+        compute_progress_pct(checklist_done as f64, checklist_total as f64)
+    } else {
+        compute_progress_pct(current, target)
+    };
+    let (days_remaining, is_overdue, health) = compute_deadline_meta(deadline.as_deref(), pct);
+
+    Ok(serde_json::json!({
+        "id": id,
+        "title": r.get::<String, _>("title"),
+        "description": r.get::<String, _>("description"),
+        "status": r.get::<String, _>("status"),
+        "priority": r.get::<String, _>("priority"),
+        "category": r.get::<String, _>("category"),
+        "progress_mode": progress_mode,
+        "cover_color": r.get::<String, _>("cover_color"),
+        "target_value": target,
+        "current_value": current,
+        "progress_pct": pct,
+        "unit": r.get::<String, _>("unit"),
+        "deadline": deadline,
+        "days_remaining": days_remaining,
+        "is_overdue": is_overdue,
+        "health": health,
+        "todos_total": todos_total,
+        "todos_done": todos_done,
+        "tasks_total": tasks_total,
+        "tasks_done": tasks_done,
+        "tasks_in_progress": tasks_in_progress,
+        "checklist_total": checklist_total,
+        "checklist_done": checklist_done,
+        "schedules_count": schedules_count,
+        "alarms_count": alarms_count,
+        "alarms_active_count": alarms_active_count,
+        "notes_count": notes_count,
+    }))
 }
 
 fn default_unit() -> String {
@@ -1048,32 +1295,52 @@ async fn list_goals(
     headers: HeaderMap,
 ) -> AppResult<Json<Vec<serde_json::Value>>> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:read")?;
-    let rows = sqlx::query("SELECT id, title, description, target_value, current_value, unit, deadline FROM goals ORDER BY created_at DESC")
-        .fetch_all(&state.pool)
-        .await?;
-    Ok(Json(
-        rows.into_iter()
-            .map(|r| {
-                let target: f64 = r.get("target_value");
-                let current: f64 = r.get("current_value");
-                let pct = if target > 0.0 {
-                    ((current / target) * 100.0).clamp(0.0, 100.0)
-                } else {
-                    0.0
-                };
-                serde_json::json!({
-                    "id": r.get::<String, _>("id"),
-                    "title": r.get::<String, _>("title"),
-                    "description": r.get::<String, _>("description"),
-                    "target_value": target,
-                    "current_value": current,
-                    "progress_pct": pct,
-                    "unit": r.get::<String, _>("unit"),
-                    "deadline": r.get::<Option<String>, _>("deadline"),
-                })
-            })
-            .collect(),
-    ))
+    let rows = sqlx::query(
+        "SELECT id, title, description, status, priority, category, progress_mode, cover_color, target_value, current_value, unit, deadline FROM goals ORDER BY created_at DESC",
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    let mut out = Vec::with_capacity(rows.len());
+    for r in &rows {
+        out.push(enrich_goal_row(&state.pool, r).await?);
+    }
+    Ok(Json(out))
+}
+
+async fn get_goal_detail(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> AppResult<Json<serde_json::Value>> {
+    verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:read")?;
+    let row = sqlx::query(
+        "SELECT id, title, description, status, priority, category, progress_mode, cover_color, target_value, current_value, unit, deadline FROM goals WHERE id = ?",
+    )
+    .bind(&id)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or_else(|| AppError::NotFound("goal not found".into()))?;
+    let goal = enrich_goal_row(&state.pool, &row).await?;
+    let todos: Vec<_> = sqlx::query("SELECT id, title, done, due_at, goal_id FROM todos WHERE goal_id = ? ORDER BY done ASC, created_at DESC")
+        .bind(&id).fetch_all(&state.pool).await?.iter().map(map_todo_row).collect();
+    let tasks: Vec<_> = sqlx::query("SELECT id, title, description, priority, status, due_at, tags, goal_id, source FROM tasks WHERE goal_id = ? ORDER BY created_at DESC")
+        .bind(&id).fetch_all(&state.pool).await?.iter().map(map_task_row).collect();
+    let schedules: Vec<_> = sqlx::query("SELECT id, title, description, start_at, end_at, rrule, timezone, source, external_id, goal_id FROM schedules WHERE goal_id = ? ORDER BY start_at ASC")
+        .bind(&id).fetch_all(&state.pool).await?.iter().map(map_schedule_row).collect();
+    let alarms: Vec<_> = sqlx::query("SELECT id, title, trigger_at, rrule, enabled, last_triggered_at, goal_id, created_at, updated_at FROM alarms WHERE goal_id = ? ORDER BY trigger_at ASC")
+        .bind(&id).fetch_all(&state.pool).await?.iter().map(map_alarm_row).collect();
+    let notes = map_note_rows(
+        sqlx::query("SELECT id, title, body, tags, pinned, goal_id, created_at, updated_at FROM notes WHERE goal_id = ? ORDER BY pinned DESC, updated_at DESC")
+            .bind(&id).fetch_all(&state.pool).await?,
+    );
+    Ok(Json(serde_json::json!({
+        "goal": goal,
+        "todos": todos,
+        "tasks": tasks,
+        "schedules": schedules,
+        "alarms": alarms,
+        "notes": notes,
+    })))
 }
 
 async fn create_goal(
@@ -1085,6 +1352,9 @@ async fn create_goal(
     if req.title.trim().is_empty() {
         return Err(AppError::BadRequest("title is required".into()));
     }
+    let status = validate_goal_status(req.status.trim())?;
+    let priority = validate_task_priority(req.priority.trim())?;
+    let progress_mode = validate_progress_mode(req.progress_mode.trim())?;
     if req.target_value <= 0.0 {
         return Err(AppError::BadRequest("target_value must be > 0".into()));
     }
@@ -1093,26 +1363,38 @@ async fn create_goal(
     }
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
+    let deadline = req.deadline.and_then(|d| {
+        let t = d.trim().to_string();
+        if t.is_empty() { None } else { Some(t) }
+    });
     sqlx::query(
-        "INSERT INTO goals (id, title, description, target_value, current_value, unit, deadline, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO goals (id, title, description, status, priority, category, progress_mode, cover_color, target_value, current_value, unit, deadline, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
     .bind(req.title.trim())
     .bind(&req.description)
+    .bind(status)
+    .bind(priority)
+    .bind(req.category.trim())
+    .bind(progress_mode)
+    .bind(req.cover_color.trim())
     .bind(req.target_value)
     .bind(req.current_value)
     .bind(&req.unit)
-    .bind(&req.deadline)
+    .bind(&deadline)
     .bind(&now)
     .bind(&now)
     .execute(&state.pool)
     .await?;
-    let progress_pct = compute_progress_pct(req.current_value, req.target_value);
-    publish_planner_change(&state, "goals", "create", id.clone());
-    Ok((StatusCode::CREATED, Json(serde_json::json!({
-        "id": id, "title": req.title.trim(), "description": req.description, "target_value": req.target_value,
-        "current_value": req.current_value, "progress_pct": progress_pct, "unit": req.unit, "deadline": req.deadline
-    }))))
+    let row = sqlx::query(
+        "SELECT id, title, description, status, priority, category, progress_mode, cover_color, target_value, current_value, unit, deadline FROM goals WHERE id = ?",
+    )
+    .bind(&id)
+    .fetch_one(&state.pool)
+    .await?;
+    let enriched = enrich_goal_row(&state.pool, &row).await?;
+    publish_planner_change(&state, "goals", "create", id);
+    Ok((StatusCode::CREATED, Json(enriched)))
 }
 
 async fn update_goal(
@@ -1122,24 +1404,43 @@ async fn update_goal(
     Json(req): Json<UpdateGoalRequest>,
 ) -> AppResult<Json<serde_json::Value>> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:write")?;
-    let existing = sqlx::query("SELECT title, description, target_value, current_value, unit, deadline FROM goals WHERE id = ?")
-        .bind(&id)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or_else(|| AppError::NotFound("goal not found".into()))?;
+    let existing = sqlx::query(
+        "SELECT title, description, status, priority, category, progress_mode, cover_color, target_value, current_value, unit, deadline FROM goals WHERE id = ?",
+    )
+    .bind(&id)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or_else(|| AppError::NotFound("goal not found".into()))?;
     let title = req.title.unwrap_or_else(|| existing.get("title"));
     let description = req.description.unwrap_or_else(|| existing.get("description"));
+    let status = req.status.unwrap_or_else(|| existing.get("status"));
+    let priority = req.priority.unwrap_or_else(|| existing.get("priority"));
+    let category = req.category.unwrap_or_else(|| existing.get("category"));
+    let progress_mode = req.progress_mode.unwrap_or_else(|| existing.get("progress_mode"));
+    let cover_color = req.cover_color.unwrap_or_else(|| existing.get("cover_color"));
     let target = req.target_value.unwrap_or_else(|| existing.get("target_value"));
     let current = req.current_value.unwrap_or_else(|| existing.get("current_value"));
     let unit = req.unit.unwrap_or_else(|| existing.get("unit"));
-    let deadline = req.deadline.or_else(|| existing.get("deadline"));
+    let deadline = match req.deadline {
+        Some(d) if d.trim().is_empty() => None,
+        Some(d) => Some(d.trim().to_string()),
+        None => existing.get("deadline"),
+    };
+    validate_goal_status(&status)?;
+    validate_task_priority(&priority)?;
+    validate_progress_mode(&progress_mode)?;
     if target <= 0.0 || current < 0.0 {
         return Err(AppError::BadRequest("target_value must be > 0 and current_value >= 0".into()));
     }
     let now = Utc::now().to_rfc3339();
-    sqlx::query("UPDATE goals SET title = ?, description = ?, target_value = ?, current_value = ?, unit = ?, deadline = ?, updated_at = ? WHERE id = ?")
+    sqlx::query("UPDATE goals SET title = ?, description = ?, status = ?, priority = ?, category = ?, progress_mode = ?, cover_color = ?, target_value = ?, current_value = ?, unit = ?, deadline = ?, updated_at = ? WHERE id = ?")
         .bind(&title)
         .bind(&description)
+        .bind(&status)
+        .bind(&priority)
+        .bind(&category)
+        .bind(&progress_mode)
+        .bind(&cover_color)
         .bind(target)
         .bind(current)
         .bind(&unit)
@@ -1148,20 +1449,32 @@ async fn update_goal(
         .bind(&id)
         .execute(&state.pool)
         .await?;
-    let progress_pct = compute_progress_pct(current, target);
-    publish_planner_change(&state, "goals", "update", id.clone());
-    Ok(Json(serde_json::json!({
-        "id": id, "title": title, "description": description, "target_value": target,
-        "current_value": current, "progress_pct": progress_pct, "unit": unit, "deadline": deadline
-    })))
+    let row = sqlx::query(
+        "SELECT id, title, description, status, priority, category, progress_mode, cover_color, target_value, current_value, unit, deadline FROM goals WHERE id = ?",
+    )
+    .bind(&id)
+    .fetch_one(&state.pool)
+    .await?;
+    let enriched = enrich_goal_row(&state.pool, &row).await?;
+    publish_planner_change(&state, "goals", "update", id);
+    Ok(Json(enriched))
 }
 
 async fn delete_goal(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<String>,
+    Query(q): Query<DeleteGoalQuery>,
 ) -> AppResult<StatusCode> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:write")?;
+    for tbl in ["alarms", "schedules", "tasks", "todos", "notes"] {
+        let sql = if q.cascade {
+            format!("DELETE FROM {tbl} WHERE goal_id = ?")
+        } else {
+            format!("UPDATE {tbl} SET goal_id = NULL WHERE goal_id = ?")
+        };
+        sqlx::query(&sql).bind(&id).execute(&state.pool).await?;
+    }
     let res = sqlx::query("DELETE FROM goals WHERE id = ?")
         .bind(&id)
         .execute(&state.pool)
@@ -1184,6 +1497,7 @@ struct CreateNoteRequest {
     tags: String,
     #[serde(default)]
     pinned: bool,
+    goal_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1192,6 +1506,7 @@ struct UpdateNoteRequest {
     body: Option<String>,
     tags: Option<String>,
     pinned: Option<bool>,
+    goal_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1204,7 +1519,7 @@ async fn list_notes(
     headers: HeaderMap,
 ) -> AppResult<Json<Vec<serde_json::Value>>> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:read")?;
-    let rows = sqlx::query("SELECT id, title, body, tags, pinned, created_at, updated_at FROM notes ORDER BY pinned DESC, updated_at DESC")
+    let rows = sqlx::query("SELECT id, title, body, tags, pinned, goal_id, created_at, updated_at FROM notes ORDER BY pinned DESC, updated_at DESC")
         .fetch_all(&state.pool)
         .await?;
     Ok(Json(map_note_rows(rows)))
@@ -1236,7 +1551,7 @@ pub(crate) async fn search_notes_fts(
 
     let rows = sqlx::query(
         r#"
-        SELECT n.id, n.title, n.body, n.tags, n.pinned, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.body, n.tags, n.pinned, n.goal_id, n.created_at, n.updated_at
         FROM notes n
         JOIN notes_fts ON notes_fts.rowid = n.rowid
         WHERE notes_fts MATCH ?
@@ -1259,6 +1574,7 @@ fn map_note_rows(rows: Vec<sqlx::sqlite::SqliteRow>) -> Vec<serde_json::Value> {
                 "body": r.get::<String, _>("body"),
                 "tags": r.get::<String, _>("tags"),
                 "pinned": r.get::<i64, _>("pinned") != 0,
+                "goal_id": r.get::<Option<String>, _>("goal_id"),
                 "created_at": r.get::<String, _>("created_at"),
                 "updated_at": r.get::<String, _>("updated_at"),
             })
@@ -1272,21 +1588,26 @@ async fn create_note(
     Json(req): Json<CreateNoteRequest>,
 ) -> AppResult<(StatusCode, Json<serde_json::Value>)> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:write")?;
+    if req.title.trim().is_empty() {
+        return Err(AppError::BadRequest("title is required".into()));
+    }
+    let goal_id = normalize_goal_id_create(&state.pool, req.goal_id).await?;
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
-    sqlx::query("INSERT INTO notes (id, title, body, tags, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    sqlx::query("INSERT INTO notes (id, title, body, tags, pinned, goal_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
         .bind(&id)
         .bind(req.title.trim())
         .bind(&req.body)
         .bind(&req.tags)
         .bind(if req.pinned { 1_i64 } else { 0_i64 })
+        .bind(&goal_id)
         .bind(&now)
         .bind(&now)
         .execute(&state.pool)
         .await?;
     publish_planner_change(&state, "notes", "create", id.clone());
     Ok((StatusCode::CREATED, Json(serde_json::json!({
-        "id": id, "title": req.title.trim(), "body": req.body, "tags": req.tags, "pinned": req.pinned, "created_at": now
+        "id": id, "title": req.title.trim(), "body": req.body, "tags": req.tags, "pinned": req.pinned, "goal_id": goal_id, "created_at": now
     }))))
 }
 
@@ -1297,7 +1618,7 @@ async fn update_note(
     Json(req): Json<UpdateNoteRequest>,
 ) -> AppResult<Json<serde_json::Value>> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:write")?;
-    let existing = sqlx::query("SELECT title, body, tags, pinned FROM notes WHERE id = ?")
+    let existing = sqlx::query("SELECT title, body, tags, pinned, goal_id FROM notes WHERE id = ?")
         .bind(&id)
         .fetch_optional(&state.pool)
         .await?
@@ -1309,19 +1630,21 @@ async fn update_note(
         .pinned
         .map(|b| if b { 1_i64 } else { 0_i64 })
         .unwrap_or_else(|| existing.get("pinned"));
+    let goal_id = normalize_goal_id_update(&state.pool, existing.get("goal_id"), req.goal_id).await?;
     let now = Utc::now().to_rfc3339();
-    sqlx::query("UPDATE notes SET title = ?, body = ?, tags = ?, pinned = ?, updated_at = ? WHERE id = ?")
+    sqlx::query("UPDATE notes SET title = ?, body = ?, tags = ?, pinned = ?, goal_id = ?, updated_at = ? WHERE id = ?")
         .bind(&title)
         .bind(&body)
         .bind(&tags)
         .bind(pinned)
+        .bind(&goal_id)
         .bind(&now)
         .bind(&id)
         .execute(&state.pool)
         .await?;
     publish_planner_change(&state, "notes", "update", id.clone());
     Ok(Json(serde_json::json!({
-        "id": id, "title": title, "body": body, "tags": tags, "pinned": pinned != 0, "updated_at": now
+        "id": id, "title": title, "body": body, "tags": tags, "pinned": pinned != 0, "goal_id": goal_id, "updated_at": now
     })))
 }
 
@@ -1549,5 +1872,44 @@ mod tests {
         assert_eq!(compute_progress_pct(5.0, 10.0), 50.0);
         assert_eq!(compute_progress_pct(25.0, 10.0), 100.0);
         assert_eq!(compute_progress_pct(1.0, 0.0), 0.0);
+    }
+
+    #[tokio::test]
+    async fn goal_rollup_computes_from_linked_todos_tasks_and_deadline() {
+        let pool = init_sqlite_pool(":memory:", 2000, 5000).await.unwrap();
+        init_schema(&pool).await.unwrap();
+        // Calling init_schema a second time must be idempotent
+        init_schema(&pool).await.unwrap();
+
+        let now = Utc::now().to_rfc3339();
+        let past_deadline = (Utc::now().date_naive() - chrono::Duration::days(2)).format("%Y-%m-%d").to_string();
+        sqlx::query("INSERT INTO goals (id, title, description, status, priority, category, progress_mode, cover_color, target_value, current_value, unit, deadline, created_at, updated_at) VALUES ('g1', 'Launch VPS', 'Deploy EEAAO', 'active', 'high', 'server', 'auto', '#3E46C9', 10, 0, 'item', ?, ?, ?)")
+            .bind(&past_deadline).bind(&now).bind(&now).execute(&pool).await.unwrap();
+
+        sqlx::query("INSERT INTO todos (id, title, done, goal_id, created_at, updated_at) VALUES ('td1', 'Install Arch', 1, 'g1', ?, ?), ('td2', 'Setup Tunnel', 0, 'g1', ?, ?)")
+            .bind(&now).bind(&now).bind(&now).bind(&now).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO tasks (id, title, priority, status, goal_id, created_at, updated_at) VALUES ('tk1', 'Run Backup', 'high', 'done', 'g1', ?, ?), ('tk2', 'Smoke Test', 'medium', 'in_progress', 'g1', ?, ?)")
+            .bind(&now).bind(&now).bind(&now).bind(&now).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO notes (id, title, body, tags, pinned, goal_id, created_at, updated_at) VALUES ('n1', 'Checklist Catatan', 'Info VPS', 'vps', 1, 'g1', ?, ?)")
+            .bind(&now).bind(&now).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO alarms (id, title, trigger_at, enabled, goal_id, created_at, updated_at) VALUES ('a1', 'Cek server', ?, 1, 'g1', ?, ?)")
+            .bind(&now).bind(&now).bind(&now).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO schedules (id, title, start_at, goal_id, created_at, updated_at) VALUES ('s1', 'Deploy Window', ?, 'g1', ?, ?)")
+            .bind(&now).bind(&now).bind(&now).execute(&pool).await.unwrap();
+
+        let row = sqlx::query("SELECT id, title, description, status, priority, category, progress_mode, cover_color, target_value, current_value, unit, deadline FROM goals WHERE id = 'g1'")
+            .fetch_one(&pool).await.unwrap();
+        let enriched = enrich_goal_row(&pool, &row).await.unwrap();
+        assert_eq!(enriched["todos_total"], 2);
+        assert_eq!(enriched["todos_done"], 1);
+        assert_eq!(enriched["tasks_total"], 2);
+        assert_eq!(enriched["tasks_done"], 1);
+        assert_eq!(enriched["tasks_in_progress"], 1);
+        assert_eq!(enriched["schedules_count"], 1);
+        assert_eq!(enriched["alarms_count"], 1);
+        assert_eq!(enriched["notes_count"], 1);
+        assert_eq!(enriched["progress_pct"], 50.0);
+        assert_eq!(enriched["is_overdue"], true);
+        assert_eq!(enriched["health"], "overdue");
     }
 }

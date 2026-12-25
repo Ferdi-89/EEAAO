@@ -58,6 +58,7 @@ fun PlannerScreen(
     var showCreateSheet by remember { mutableStateOf(false) }
     var createInitialMode by remember { mutableStateOf("schedule") }
     var createInitialHour by remember { mutableStateOf((LocalTime.now().hour + 1).coerceAtMost(23)) }
+    var createGoalId by remember { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
     var selectedBlock by remember { mutableStateOf<TimelineBlock?>(null) }
 
@@ -70,8 +71,9 @@ fun PlannerScreen(
     var showNewGoalSheet by remember { mutableStateOf(false) }
     var showHolidaySheet by remember { mutableStateOf(false) }
 
-    fun openCreateFor(section: PlannerSection, hour: Int? = null) {
+    fun openCreateFor(section: PlannerSection, hour: Int? = null, goalId: String? = null) {
         if (hour != null) createInitialHour = hour
+        createGoalId = goalId
         when (section) {
             PlannerSection.Calendar -> { createInitialMode = "schedule"; showCreateSheet = true }
             PlannerSection.Alarm -> { createInitialMode = "alarm"; showCreateSheet = true }
@@ -157,11 +159,18 @@ fun PlannerScreen(
                         )
 
                         PlannerSection.Goals -> GoalsTabContent(
-                            goals = uiState.goals,
-                            onUpdateValue = { g, v -> controller.updateGoalValue(g, v) },
+                            uiState = uiState,
+                            controller = controller,
                             onEditGoal = { editingGoal = it },
-                            onDuplicateGoal = { g -> controller.addGoal("${g.title} (Salinan)", g.targetValue, g.unit, g.description, g.deadline) },
-                            onDelete = { controller.deleteGoal(it) },
+                            onEditTask = { editingTask = it },
+                            onEditSchedule = { editingSchedule = it },
+                            onEditAlarm = { editingAlarm = it },
+                            onEditNote = { editingNote = it },
+                            onCreateInGoal = { gid, kind ->
+                                createGoalId = gid
+                                if (kind == "note") showNewNoteSheet = true
+                                else { createInitialMode = kind; showCreateSheet = true }
+                            },
                             onAddGoalClick = { showNewGoalSheet = true },
                         )
                     }
@@ -302,6 +311,7 @@ fun PlannerScreen(
             var title by remember(sch) { mutableStateOf(sch.title) }
             var desc by remember(sch) { mutableStateOf(sch.description) }
             var rrule by remember(sch) { mutableStateOf(sch.rrule) }
+            var selectedGoalId by remember(sch) { mutableStateOf(sch.goalId ?: "") }
             val tStart = rememberTimePickerState(startHm.first, startHm.second, true)
             val tEnd = rememberTimePickerState(endHm.first, endHm.second, true)
             var pickWhich by remember { mutableStateOf<String?>(null) }
@@ -314,13 +324,14 @@ fun PlannerScreen(
                     OutlinedButton(onClick = { pickWhich = "end" }, modifier = Modifier.weight(1f)) { Text("Selesai %02d:%02d".format(tEnd.hour, tEnd.minute)) }
                 }
                 RruleSelector(rrule) { rrule = it }
+                GoalLinkSelector(uiState.goals, selectedGoalId) { selectedGoalId = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { controller.deleteSchedule(sch.id); editingSchedule = null }, modifier = Modifier.weight(1f)) { Text("Hapus", color = p.err) }
                     Button(onClick = {
                         if (title.isBlank()) return@Button
                         val sIso = baseDate.atTime(tStart.hour, tStart.minute).atZone(ZoneId.systemDefault()).toInstant().toString()
                         val eIso = baseDate.atTime(tEnd.hour, tEnd.minute).atZone(ZoneId.systemDefault()).toInstant().toString()
-                        controller.editSchedule(sch.id, title.trim(), sIso, eIso, rrule, desc.trim())
+                        controller.editSchedule(sch.id, title.trim(), sIso, eIso, rrule, desc.trim(), selectedGoalId)
                         editingSchedule = null
                     }, modifier = Modifier.weight(1f)) { Text("Simpan") }
                 }
@@ -344,6 +355,7 @@ fun PlannerScreen(
             var title by remember(alm) { mutableStateOf(alm.title) }
             var rrule by remember(alm) { mutableStateOf(alm.rrule) }
             var enabled by remember(alm) { mutableStateOf(alm.enabled) }
+            var selectedGoalId by remember(alm) { mutableStateOf(alm.goalId ?: "") }
             val tState = rememberTimePickerState(hm.first, hm.second, true)
             Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -353,12 +365,13 @@ fun PlannerScreen(
                 TimePicker(state = tState, modifier = Modifier.align(Alignment.CenterHorizontally))
                 OutlinedSoftField(title, { title = it }, "Label alarm...")
                 RruleSelector(rrule) { rrule = it }
+                GoalLinkSelector(uiState.goals, selectedGoalId) { selectedGoalId = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { controller.deleteAlarm(alm.id); editingAlarm = null }, modifier = Modifier.weight(1f)) { Text("Hapus", color = p.err) }
                     Button(onClick = {
                         if (title.isBlank()) return@Button
                         val iso = baseDate.atTime(tState.hour, tState.minute).atZone(ZoneId.systemDefault()).toInstant().toString()
-                        controller.editAlarm(alm.id, title.trim(), iso, rrule, enabled)
+                        controller.editAlarm(alm.id, title.trim(), iso, rrule, enabled, selectedGoalId)
                         editingAlarm = null
                     }, modifier = Modifier.weight(1f)) { Text("Simpan") }
                 }
@@ -375,11 +388,13 @@ fun PlannerScreen(
             var prio by remember(task) { mutableStateOf(task.priority) }
             var status by remember(task) { mutableStateOf(task.status) }
             var tags by remember(task) { mutableStateOf(task.tags) }
+            var selectedGoalId by remember(task) { mutableStateOf(task.goalId ?: "") }
             Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 Text("Edit Tugas", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 OutlinedSoftField(title, { title = it }, "Judul tugas...")
                 OutlinedSoftField(desc, { desc = it }, "Deskripsi detail...", singleLine = false)
                 OutlinedSoftField(tags, { tags = it }, "Tag (pisah koma, mis. kerja,vps)")
+                GoalLinkSelector(uiState.goals, selectedGoalId) { selectedGoalId = it }
                 Text("Status", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textMuted)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("pending" to "Menunggu", "in_progress" to "Proses", "done" to "Selesai").forEach { (k, lbl) ->
@@ -396,7 +411,7 @@ fun PlannerScreen(
                     OutlinedButton(onClick = { controller.deleteTask(task.id); editingTask = null }, modifier = Modifier.weight(1f)) { Text("Hapus", color = p.err) }
                     Button(onClick = {
                         if (title.isNotBlank()) {
-                            controller.editTask(task.id, title.trim(), prio, status, task.dueAt, desc.trim(), tags.trim())
+                            controller.editTask(task.id, title.trim(), prio, status, task.dueAt, desc.trim(), tags.trim(), selectedGoalId)
                             editingTask = null
                         }
                     }, modifier = Modifier.weight(1f)) { Text("Simpan") }
@@ -406,14 +421,15 @@ fun PlannerScreen(
         }
     }
 
-    // Rich Full Note Editor Sheet (Markdown toolbar + Preview + Word count + Pin)
+    // Rich Full Note Editor Sheet (Markdown toolbar + Preview + Word count + Pin + Target link)
     if (showNewNoteSheet || editingNote != null) {
         val current = editingNote
-        ModalBottomSheet(onDismissRequest = { showNewNoteSheet = false; editingNote = null }, containerColor = p.surface) {
+        ModalBottomSheet(onDismissRequest = { showNewNoteSheet = false; editingNote = null; createGoalId = null }, containerColor = p.surface) {
             var title by remember(current) { mutableStateOf(current?.title ?: "") }
             var body by remember(current) { mutableStateOf(current?.body ?: "") }
             var tags by remember(current) { mutableStateOf(current?.tags?.ifBlank { "umum" } ?: "umum") }
             var pinned by remember(current) { mutableStateOf(current?.pinned ?: false) }
+            var selectedGoalId by remember(current, createGoalId) { mutableStateOf(current?.goalId ?: createGoalId ?: "") }
             var preview by remember { mutableStateOf(false) }
             val words = remember(body) { body.trim().split(Regex("\\s+")).count { it.isNotBlank() } }
 
@@ -439,6 +455,7 @@ fun PlannerScreen(
                     }
                 }
                 OutlinedSoftField(tags, { tags = it }, "Tag (mis. kerja, ide, jurnal)")
+                GoalLinkSelector(uiState.goals, selectedGoalId) { selectedGoalId = it }
                 Text("$words kata · ${body.length} karakter", fontSize = 11.sp, color = p.textSoft)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (current != null) {
@@ -447,9 +464,9 @@ fun PlannerScreen(
                     Button(
                         onClick = {
                             if (title.isBlank()) return@Button
-                            if (current == null) controller.addNote(title.trim(), body.trim(), tags.trim(), pinned)
-                            else controller.updateNote(current.id, title.trim(), body.trim(), tags.trim(), pinned)
-                            showNewNoteSheet = false; editingNote = null
+                            if (current == null) controller.addNote(title.trim(), body.trim(), tags.trim(), pinned, selectedGoalId.ifBlank { null })
+                            else controller.updateNote(current.id, title.trim(), body.trim(), tags.trim(), pinned, selectedGoalId)
+                            showNewNoteSheet = false; editingNote = null; createGoalId = null
                         },
                         enabled = title.isNotBlank(),
                         shape = RoundedCornerShape(12.dp),
@@ -461,46 +478,66 @@ fun PlannerScreen(
         }
     }
 
-    // Goal Create / Edit Sheet
+    // Goal Create / Edit Sheet (Notion properties)
     if (showNewGoalSheet || editingGoal != null) {
         val current = editingGoal
         ModalBottomSheet(onDismissRequest = { showNewGoalSheet = false; editingGoal = null }, containerColor = p.surface) {
             var title by remember(current) { mutableStateOf(current?.title ?: "") }
             var desc by remember(current) { mutableStateOf(current?.description ?: "") }
+            var status by remember(current) { mutableStateOf(current?.status ?: "active") }
+            var prio by remember(current) { mutableStateOf(current?.priority ?: "medium") }
+            var category by remember(current) { mutableStateOf(current?.category ?: "umum") }
+            var progressMode by remember(current) { mutableStateOf(current?.progressMode ?: "auto") }
             var curVal by remember(current) { mutableStateOf(current?.currentValue?.toInt()?.toString() ?: "0") }
             var tgtVal by remember(current) { mutableStateOf(current?.targetValue?.toInt()?.toString() ?: "10") }
-            var unit by remember(current) { mutableStateOf(current?.unit ?: "kali") }
+            var unit by remember(current) { mutableStateOf(current?.unit ?: "item") }
             var deadline by remember(current) { mutableStateOf(current?.deadline ?: "") }
-            Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                Text(if (current == null) "Target Baru" else "Edit Target", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(if (current == null) "Target Baru" else "Properti Target", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 OutlinedSoftField(title, { title = it }, "Nama target...")
-                OutlinedSoftField(desc, { desc = it }, "Deskripsi / alasan...", singleLine = false)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedSoftField(curVal, { curVal = it }, "Saat ini", Modifier.weight(1f))
-                    OutlinedSoftField(tgtVal, { tgtVal = it }, "Target", Modifier.weight(1f))
-                    OutlinedSoftField(unit, { unit = it }, "Satuan", Modifier.weight(1f))
-                }
-                OutlinedSoftField(deadline, { deadline = it }, "Deadline (YYYY-MM-DD, opsional)")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (current != null) {
-                        OutlinedButton(onClick = { controller.deleteGoal(current.id); editingGoal = null }, modifier = Modifier.weight(1f)) { Text("Hapus", color = p.err) }
+                OutlinedSoftField(desc, { desc = it }, "Ringkasan / tujuan target...", singleLine = false)
+                OutlinedSoftField(category, { category = it }, "Kategori (mis. karier, server, pribadi)")
+                OutlinedSoftField(deadline, { deadline = it }, "Deadline (YYYY-MM-DD)")
+                Text("Prioritas", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textMuted)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("low" to "Rendah", "medium" to "Sedang", "high" to "Tinggi").forEach { (k, lbl) ->
+                        FilterChip(selected = prio == k, onClick = { prio = k }, label = { Text(lbl) })
                     }
-                    Button(
-                        onClick = {
-                            if (title.isBlank()) return@Button
-                            val t = tgtVal.toDoubleOrNull()?.coerceAtLeast(1.0) ?: 10.0
-                            val c = curVal.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
-                            val u = unit.trim().ifBlank { "kali" }
-                            val dl = deadline.trim().ifBlank { null }
-                            if (current == null) controller.addGoal(title.trim(), t, u, desc.trim(), dl)
-                            else controller.editGoal(current.id, title.trim(), desc.trim(), c, t, u, dl)
-                            showNewGoalSheet = false; editingGoal = null
-                        },
-                        enabled = title.isNotBlank(),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) { Text(if (current == null) "Tambah Target" else "Simpan") }
                 }
+                Text("Status", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textMuted)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("active" to "Aktif", "on_track" to "Sesuai", "at_risk" to "Berisiko", "archived" to "Arsip").forEach { (k, lbl) ->
+                        FilterChip(selected = status == k, onClick = { status = k }, label = { Text(lbl, fontSize = 11.sp) })
+                    }
+                }
+                Text("Mode Progres", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textMuted)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = progressMode == "auto", onClick = { progressMode = "auto" }, label = { Text("Otomatis (Todo+Tugas)") })
+                    FilterChip(selected = progressMode == "manual", onClick = { progressMode = "manual" }, label = { Text("Manual") })
+                }
+                if (progressMode == "manual") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedSoftField(curVal, { curVal = it }, "Saat ini", Modifier.weight(1f))
+                        OutlinedSoftField(tgtVal, { tgtVal = it }, "Target", Modifier.weight(1f))
+                        OutlinedSoftField(unit, { unit = it }, "Satuan", Modifier.weight(1f))
+                    }
+                }
+                Button(
+                    onClick = {
+                        if (title.isBlank()) return@Button
+                        val t = tgtVal.toDoubleOrNull()?.coerceAtLeast(1.0) ?: 10.0
+                        val c = curVal.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                        val u = unit.trim().ifBlank { "item" }
+                        val dl = deadline.trim().ifBlank { null }
+                        val cat = category.trim().ifBlank { "umum" }
+                        if (current == null) controller.addGoal(title.trim(), t, u, desc.trim(), dl, status, prio, cat, progressMode)
+                        else controller.editGoal(current.id, title.trim(), desc.trim(), c, t, u, dl, status, prio, cat, progressMode)
+                        showNewGoalSheet = false; editingGoal = null
+                    },
+                    enabled = title.isNotBlank(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) { Text(if (current == null) "Buat Target" else "Simpan Properti") }
                 Spacer(Modifier.height(22.dp))
             }
         }
@@ -532,32 +569,52 @@ fun PlannerScreen(
     }
 
     if (showCreateSheet) {
-        ModalBottomSheet(onDismissRequest = { showCreateSheet = false }, containerColor = p.surface) {
+        ModalBottomSheet(onDismissRequest = { showCreateSheet = false; createGoalId = null }, containerColor = p.surface) {
             PlannerCreateSheet(
                 initialMode = createInitialMode,
                 initialHour = createInitialHour,
+                initialGoalId = createGoalId ?: "",
+                goals = uiState.goals,
                 selectedDate = selectedDate,
-                onCreateSchedule = { title, desc, hour, min, rrule ->
+                onCreateSchedule = { title, desc, hour, min, rrule, gid ->
                     val start = selectedDate.atTime(hour, min).atZone(ZoneId.systemDefault()).toInstant().toString()
                     val end = selectedDate.atTime(hour, min).plusHours(1).atZone(ZoneId.systemDefault()).toInstant().toString()
-                    controller.addSchedule(title, start, end, rrule, desc)
-                    showCreateSheet = false
+                    controller.addSchedule(title, start, end, rrule, desc, gid.ifBlank { null })
+                    showCreateSheet = false; createGoalId = null
                 },
-                onCreateTask = { title, desc, prio, tags, hour, min ->
+                onCreateTask = { title, desc, prio, tags, hour, min, gid ->
                     val due = selectedDate.atTime(hour, min).atZone(ZoneId.systemDefault()).toInstant().toString()
-                    controller.addTask(title, prio, due, desc, tags)
-                    showCreateSheet = false
+                    controller.addTask(title, prio, due, desc, tags, gid.ifBlank { null })
+                    showCreateSheet = false; createGoalId = null
                 },
-                onCreateTodo = { title ->
-                    controller.addTodo(title)
-                    showCreateSheet = false
+                onCreateTodo = { title, gid ->
+                    controller.addTodo(title, goalId = gid.ifBlank { null })
+                    showCreateSheet = false; createGoalId = null
                 },
-                onCreateAlarm = { title, hour, min, rrule ->
+                onCreateAlarm = { title, hour, min, rrule, gid ->
                     val at = selectedDate.atTime(hour, min).atZone(ZoneId.systemDefault()).toInstant().toString()
-                    controller.addAlarm(title, at, rrule)
-                    showCreateSheet = false
+                    controller.addAlarm(title, at, rrule, gid.ifBlank { null })
+                    showCreateSheet = false; createGoalId = null
                 }
             )
+        }
+    }
+}
+
+@Composable
+private fun GoalLinkSelector(goals: List<GoalItem>, selectedGoalId: String, onSelect: (String) -> Unit) {
+    val p = EeaaoColors.current
+    if (goals.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Target (Opsional)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textMuted)
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            item {
+                FilterChip(selected = selectedGoalId.isBlank(), onClick = { onSelect("") }, label = { Text("Tanpa target", fontSize = 11.sp) })
+            }
+            items(goals.size) { idx ->
+                val g = goals[idx]
+                FilterChip(selected = selectedGoalId == g.id, onClick = { onSelect(g.id) }, label = { Text(g.title, fontSize = 11.sp, maxLines = 1) })
+            }
         }
     }
 }
@@ -576,11 +633,13 @@ private fun RruleSelector(selected: String?, onSelect: (String?) -> Unit) {
 private fun PlannerCreateSheet(
     initialMode: String,
     initialHour: Int,
+    initialGoalId: String,
+    goals: List<GoalItem>,
     selectedDate: LocalDate,
-    onCreateSchedule: (String, String, Int, Int, String?) -> Unit,
-    onCreateTask: (String, String, String, String, Int, Int) -> Unit,
-    onCreateTodo: (String) -> Unit,
-    onCreateAlarm: (String, Int, Int, String?) -> Unit,
+    onCreateSchedule: (String, String, Int, Int, String?, String) -> Unit,
+    onCreateTask: (String, String, String, String, Int, Int, String) -> Unit,
+    onCreateTodo: (String, String) -> Unit,
+    onCreateAlarm: (String, Int, Int, String?, String) -> Unit,
 ) {
     val p = EeaaoColors.current
     var mode by remember(initialMode) { mutableStateOf(initialMode) }
@@ -589,6 +648,7 @@ private fun PlannerCreateSheet(
     var tags by remember { mutableStateOf("") }
     var prio by remember { mutableStateOf("medium") }
     var rrule by remember { mutableStateOf<String?>(null) }
+    var selectedGoalId by remember(initialGoalId) { mutableStateOf(initialGoalId) }
     var showTimePicker by remember { mutableStateOf(false) }
     val timeState = rememberTimePickerState(initialHour = initialHour.coerceIn(0, 23), initialMinute = 0, is24Hour = true)
 
@@ -630,14 +690,15 @@ private fun PlannerCreateSheet(
         if (mode == "schedule" || mode == "alarm") {
             RruleSelector(rrule) { rrule = it }
         }
+        GoalLinkSelector(goals, selectedGoalId) { selectedGoalId = it }
         Button(
             onClick = {
                 if (title.isBlank()) return@Button
                 when (mode) {
-                    "schedule" -> onCreateSchedule(title.trim(), desc.trim(), timeState.hour, timeState.minute, rrule)
-                    "task" -> onCreateTask(title.trim(), desc.trim(), prio, tags.trim(), timeState.hour, timeState.minute)
-                    "todo" -> onCreateTodo(title.trim())
-                    "alarm" -> onCreateAlarm(title.trim(), timeState.hour, timeState.minute, rrule)
+                    "schedule" -> onCreateSchedule(title.trim(), desc.trim(), timeState.hour, timeState.minute, rrule, selectedGoalId)
+                    "task" -> onCreateTask(title.trim(), desc.trim(), prio, tags.trim(), timeState.hour, timeState.minute, selectedGoalId)
+                    "todo" -> onCreateTodo(title.trim(), selectedGoalId)
+                    "alarm" -> onCreateAlarm(title.trim(), timeState.hour, timeState.minute, rrule, selectedGoalId)
                 }
             },
             enabled = title.isNotBlank(),

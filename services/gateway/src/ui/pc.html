@@ -97,7 +97,44 @@ input:focus,textarea:focus,select:focus{border-color:var(--brand);background:#ff
 #ask{padding:12px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:end;background:#fff}
 #error:not(:empty){padding:11px 14px;background:var(--err-bg);color:var(--err);border-radius:10px;margin-bottom:14px;font-weight:550}
 #toast{position:fixed;bottom:18px;right:18px;background:#19223d;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;display:none;z-index:99}
+/* Notion-style Goals */
+.num{font-variant-numeric:tabular-nums}
+.goal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.goal-card{border:1px solid var(--line);border-top:3px solid var(--brand);border-radius:14px;padding:15px;background:#fff;display:grid;gap:10px;cursor:pointer;text-align:left;transition:border-color .15s,box-shadow .15s}
+.goal-card:hover{border-color:#b8b5ef;box-shadow:0 4px 16px #18233c0f}
+.goal-title{font-size:15px;font-weight:700;letter-spacing:-.01em;color:var(--ink);line-height:1.3}
+.goal-desc{font-size:12.5px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.goal-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;border-top:1px solid var(--line);padding-top:9px}
+.goal-metric{background:#f7f8fc;border-radius:8px;padding:5px 4px;text-align:center}
+.goal-metric strong{display:block;font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink);line-height:1.15}
+.goal-metric span{display:block;font-size:10px;color:var(--muted)}
+.goal-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:#f2f4fa;color:#3d4b66;border:1px solid var(--line);cursor:pointer;white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis}
+.goal-badge:hover{background:var(--tint);color:var(--brand);border-color:#c6c4f4}
+.goal-dot{width:7px;height:7px;border-radius:50%;flex:none}
+.prop-table{display:grid;grid-template-columns:132px minmax(0,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fafbfe}
+.prop-label{padding:9px 12px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line);border-right:1px solid var(--line);display:flex;align-items:center}
+.prop-val{padding:6px 10px;border-bottom:1px solid var(--line);background:#fff;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.prop-table>:nth-last-child(2),.prop-table>:nth-last-child(1){border-bottom:0}
+.prop-val input,.prop-val select,.prop-val textarea{padding:6px 9px;border-radius:8px;font-size:13px;background:#fafbfe}
+.swatch{width:22px;height:22px;border-radius:999px;border:2px solid transparent;padding:0;flex:none}
+.swatch[aria-pressed=true]{border-color:#18233c;box-shadow:0 0 0 2px #fff inset}
+.goal-sec{border:1px solid var(--line);border-radius:14px;padding:14px;background:#fff;display:grid;gap:10px}
+.goal-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.goal-sec-title{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:700}
+.goal-inline-form{display:flex;gap:7px;flex-wrap:wrap;align-items:center;background:#f7f8fc;border:1px solid var(--line);border-radius:10px;padding:8px}
+.goal-item-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.goal-item-row .main{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+.goal-item-row .text{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{padding:5px 7px;border-radius:8px;color:var(--muted);font-size:12px}
+.icon-btn:hover{background:#edf0f8;color:var(--ink)}
+.icon-btn.danger:hover{background:var(--err-bg);color:var(--err)}
+.modal-backdrop{position:fixed;inset:0;background:#11192e66;backdrop-filter:blur(2px);display:grid;place-items:center;padding:16px;z-index:80}
+.modal-card{background:#fff;border:1px solid var(--line);border-radius:16px;width:min(520px,100%);max-height:85vh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;box-shadow:0 20px 50px #0f172a30}
+.modal-head,.modal-foot{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.modal-foot{border-bottom:0;border-top:1px solid var(--line);justify-content:flex-end;flex-wrap:wrap}
+.modal-body{padding:14px 18px;overflow:auto;display:grid;gap:8px}
 .hidden,[hidden]{display:none!important}
+@media(max-width:740px){.prop-table{grid-template-columns:1fr}.prop-label{border-right:0;padding:7px 12px 2px;border-bottom:0;background:#fafbfe}.prop-val{padding:4px 12px 9px}}
 @media(max-width:1180px){#columns{grid-template-columns:minmax(0,1fr)}#assistant{position:static;min-height:360px}.week-cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:740px){
   #workspace{display:block;padding-bottom:74px}
@@ -186,6 +223,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--brand);background:#ff
     </div>
   </main>
 </div>
+<div id="modalHost"></div>
 <div id="toast"></div>
 
 <script>
@@ -196,7 +234,70 @@ let register = false, inviteRequired = false;
 let kind = 'calendar', calMode = 'month', calFilter = 'all', calSearch = '';
 let alarmFilter = 'all', todoFilter = 'all', todoSort = 'default', todoSearch = '', todoTag = '';
 let noteSearch = '', noteTag = '', noteGrid = true, editingNoteId = null, notePreview = false, noteResults = null;
-let goalFilter = 'all';
+let goalFilter = 'all', goalSort = 'deadline', goalCategory = '', goalSearch = '', openGoalId = null, showGoalCreate = false, goalDetailData = null;
+const goalColors = ['#3E46C9','#18745B','#0E7490','#B45309','#B33B2D','#6D28D9','#334155'];
+const goalById = id => id ? store.goals.find(g => g.id === id) : null;
+const goalBadgeHtml = id => {
+  const g = goalById(id); if (!g) return '';
+  const c = esc(g.cover_color || '#3E46C9');
+  return `<button type="button" class="goal-badge" data-open-goal="${esc(g.id)}" title="Buka target ${esc(g.title)}"><span class="goal-dot" style="background:${c}"></span><span>${esc(g.title)}</span></button>`;
+};
+const goalSelectOptions = selectedId => `<option value="">Tanpa target</option>` + store.goals.filter(g => g.status !== 'archived' || g.id === selectedId).map(g => `<option value="${esc(g.id)}" ${g.id===selectedId?'selected':''}>${esc(g.title)}</option>`).join('');
+const goalStatusLabels = { not_started:'Belum Mulai', active:'Aktif', on_track:'Sesuai Jalur', at_risk:'Berisiko', completed:'Selesai', archived:'Arsip' };
+const goalHealthMeta = h => ({
+  completed: ['Selesai','ok'],
+  overdue: ['Terlambat','err'],
+  at_risk: ['Berisiko','warn'],
+  on_track: ['Berjalan','info'],
+  not_started: ['Belum Mulai','']
+}[h] || [h || 'Aktif','']);
+const prioLabel = p => ({ high:'Tinggi', medium:'Sedang', low:'Rendah' }[p] || p || 'Sedang');
+const deadlineText = g => {
+  if (!g.deadline) return 'Tanpa tenggat';
+  if ((g.progress_pct || 0) >= 100) return g.deadline + ' (tuntas)';
+  if (typeof g.days_remaining === 'number') {
+    if (g.days_remaining < 0) return `${g.deadline} · lewat ${Math.abs(g.days_remaining)}h`;
+    if (g.days_remaining === 0) return `${g.deadline} · hari ini`;
+    return `${g.deadline} · H-${g.days_remaining}`;
+  }
+  return g.deadline;
+};
+const svgIc = d => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ic = {
+  back: svgIc('<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>'),
+  link: svgIc('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'),
+  unlink: svgIc('<path d="m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71"/><line x1="8" y1="2" x2="8" y2="5"/><line x1="2" y1="8" x2="5" y2="8"/><line x1="16" y1="19" x2="16" y2="22"/><line x1="19" y1="16" x2="22" y2="16"/>'),
+  trash: svgIc('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>'),
+  plus: svgIc('<path d="M12 5v14"/><path d="M5 12h14"/>'),
+  check: svgIc('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),
+  list: svgIc('<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>'),
+  cal: svgIc('<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>'),
+  bell: svgIc('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/>'),
+  note: svgIc('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>')
+};
+function bindGoalLinks() {
+  document.querySelectorAll('[data-open-goal]').forEach(b => b.onclick = ev => {
+    ev.stopPropagation();
+    const gid = b.dataset.openGoal;
+    if (!gid) return;
+    kind = 'goals';
+    openGoalId = gid;
+    document.querySelectorAll('nav button[data-kind]').forEach(nb => nb.setAttribute('aria-pressed', String(nb.dataset.kind === 'goals')));
+    openGoalDetail(gid);
+  });
+}
+function closeModal() { $('modalHost').innerHTML = ''; }
+async function openGoalDetail(id) {
+  openGoalId = id;
+  goalDetailData = null;
+  render();
+  try {
+    goalDetailData = await api('planner/goals/' + encodeURIComponent(id));
+    if (openGoalId === id && kind === 'goals') renderGoalsView();
+  } catch (e) {
+    $('error').textContent = e.message;
+  }
+}
 let ws = null, wsTimer = null, clockTimer = null;
 const today = new Date();
 let selectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
@@ -311,6 +412,10 @@ async function loadAll() {
     api('planner/tasks'), api('planner/notes'), api('planner/goals'), api('planner/holidays')
   ]);
   Object.assign(store, { schedules, alarms, todos, tasks, notes, goals, holidays });
+  if (openGoalId && !goals.some(g => g.id === openGoalId)) { openGoalId = null; goalDetailData = null; }
+  if (openGoalId && kind === 'goals') {
+    goalDetailData = await api('planner/goals/' + encodeURIComponent(openGoalId)).catch(() => null);
+  }
   updateBadges();
   render();
 }
@@ -421,6 +526,7 @@ function renderCalendarView() {
         <input id="schStart" type="datetime-local" required style="flex:1;min-width:170px">
         <input id="schEnd" type="datetime-local" style="flex:1;min-width:170px">
         <select id="schRrule" style="width:auto"><option value="">Sekali</option><option value="FREQ=DAILY">Harian</option><option value="FREQ=WEEKLY">Mingguan</option><option value="FREQ=MONTHLY">Bulanan</option></select>
+        <select id="schGoal" style="width:auto;max-width:170px">${goalSelectOptions('')}</select>
         <button class="primary" type="submit">+ Jadwal</button>
       </form>
       ${bodyHtml}
@@ -428,9 +534,9 @@ function renderCalendarView() {
     <div class="card stack">
       <div class="between"><h3>${selectedDate.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h3><span class="pill brand">${dSch.length+dAlm.length+dTsk.length+dHols.length} item</span></div>
       ${dHols.map(h=>`<div class="between"><span><span class="pill err">Libur</span> <strong>${esc(h.name)}</strong></span>${h.source==='manual'?`<button class="danger" data-del-hol="${h.id}">Hapus</button>`:''}</div>`).join('')}
-      ${dSch.map(s=>`<div class="between item"><div><strong>${esc(s.title)}</strong><br><small>${new Date(s.start_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}${s.end_at?'–'+new Date(s.end_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):''} · ${rruleText(s.rrule)}</small></div><button class="danger" data-del-sch="${s.id}">Hapus</button></div>`).join('')}
-      ${dAlm.map(a=>`<div class="between item"><div><strong>Alarm · ${esc(a.title)}</strong><br><small>${new Date(a.trigger_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})} · ${rruleText(a.rrule)}</small></div><button class="toggle ${a.enabled?'on':''}" data-tog-alm="${a.id}" data-en="${!a.enabled}">${a.enabled?'Aktif':'Off'}</button></div>`).join('')}
-      ${dTsk.map(t=>`<div class="between item"><div><strong>${esc(t.title)}</strong><br><small>Tugas · ${esc(t.priority)} · ${esc(t.status)}</small></div><span class="pill ${esc(t.priority)}">${esc(t.priority)}</span></div>`).join('')}
+      ${dSch.map(s=>`<div class="between item"><div><div class="row"><strong>${esc(s.title)}</strong>${goalBadgeHtml(s.goal_id)}</div><small>${new Date(s.start_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}${s.end_at?'–'+new Date(s.end_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):''} · ${rruleText(s.rrule)}</small></div><button class="danger" data-del-sch="${s.id}">Hapus</button></div>`).join('')}
+      ${dAlm.map(a=>`<div class="between item"><div><div class="row"><strong>Alarm · ${esc(a.title)}</strong>${goalBadgeHtml(a.goal_id)}</div><small>${new Date(a.trigger_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})} · ${rruleText(a.rrule)}</small></div><button class="toggle ${a.enabled?'on':''}" data-tog-alm="${a.id}" data-en="${!a.enabled}">${a.enabled?'Aktif':'Off'}</button></div>`).join('')}
+      ${dTsk.map(t=>`<div class="between item"><div><div class="row"><strong>${esc(t.title)}</strong>${goalBadgeHtml(t.goal_id)}</div><small>Tugas · ${esc(t.priority)} · ${esc(t.status)}</small></div><span class="pill ${esc(t.priority)}">${esc(t.priority)}</span></div>`).join('')}
       ${(!dHols.length&&!dSch.length&&!dAlm.length&&!dTsk.length)?'<div class="empty">Tidak ada item di tanggal ini.</div>':''}
     </div>`;
 
@@ -451,9 +557,11 @@ function renderCalendarView() {
     run(async () => {
       const body = { title: $('schTitle').value.trim(), start_at: new Date($('schStart').value).toISOString(), rrule: $('schRrule').value || null };
       if ($('schEnd').value) body.end_at = new Date($('schEnd').value).toISOString();
+      if ($('schGoal').value) body.goal_id = $('schGoal').value;
       await api('planner/schedules', body); await loadAll(); toast('Jadwal ditambahkan');
     });
   };
+  bindGoalLinks();
 }
 
 // ---------- 2. ALARM ----------
@@ -473,6 +581,7 @@ function renderAlarmsView() {
         <input id="almTitle" type="text" placeholder="Label alarm baru…" required style="flex:2;min-width:150px">
         <input id="almAt" type="datetime-local" required style="flex:1;min-width:180px">
         <select id="almRrule" style="width:auto"><option value="">Sekali</option><option value="FREQ=DAILY">Setiap hari</option><option value="FREQ=WEEKLY">Mingguan</option><option value="FREQ=MONTHLY">Bulanan</option></select>
+        <select id="almGoal" style="width:auto;max-width:170px">${goalSelectOptions('')}</select>
         <button class="primary" type="submit">+ Set Alarm</button>
       </form>
       <div class="between">
@@ -483,7 +592,7 @@ function renderAlarmsView() {
         ${filtered.map(a => `<div class="item">
           <div class="between">
             <div><span class="bigtime" style="opacity:${a.enabled?1:.45}">${new Date(a.trigger_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</span>
-            <div style="margin-top:4px"><strong>${esc(a.title)}</strong> <span class="pill ${a.enabled?'brand':''}">${rruleText(a.rrule)}</span> <small>${a.enabled?countdown(a.trigger_at):'Nonaktif'}</small></div></div>
+            <div class="row" style="margin-top:4px"><strong>${esc(a.title)}</strong> <span class="pill ${a.enabled?'brand':''}">${rruleText(a.rrule)}</span> ${goalBadgeHtml(a.goal_id)} <small>${a.enabled?countdown(a.trigger_at):'Nonaktif'}</small></div></div>
             <button class="toggle ${a.enabled?'on':''}" data-tog="${a.id}" data-en="${!a.enabled}">${a.enabled?'Aktif':'Off'}</button>
           </div>
           <div class="between" style="border-top:1px solid var(--line);padding-top:8px">
@@ -509,10 +618,12 @@ function renderAlarmsView() {
   $('almForm').onsubmit = e => {
     e.preventDefault();
     run(async () => {
-      await api('planner/alarms', { title: $('almTitle').value.trim(), trigger_at: new Date($('almAt').value).toISOString(), rrule: $('almRrule').value || null });
-      await loadAll(); toast('Alarm dibuat');
+      const payload = { title: $('almTitle').value.trim(), trigger_at: new Date($('almAt').value).toISOString(), rrule: $('almRrule').value || null };
+      if ($('almGoal').value) payload.goal_id = $('almGoal').value;
+      await api('planner/alarms', payload); await loadAll(); toast('Alarm dibuat');
     });
   };
+  bindGoalLinks();
 }
 
 // ---------- 3. TODO & TUGAS ----------
@@ -547,7 +658,8 @@ function renderTodosView() {
     </div>
     <div class="card stack">
       <form id="tdForm" class="row">
-        <input id="tdTitle" type="text" placeholder="Tambah checklist todo cepat…" required style="flex:1">
+        <input id="tdTitle" type="text" placeholder="Tambah checklist todo cepat…" required style="flex:1;min-width:170px">
+        <select id="tdGoal" style="width:auto;max-width:170px">${goalSelectOptions('')}</select>
         <button class="primary" type="submit">+ Todo</button>
       </form>
       <form id="tkForm" class="row" style="background:#f6f8fd;padding:10px;border-radius:12px;border:1px solid var(--line)">
@@ -555,6 +667,7 @@ function renderTodosView() {
         <select id="tkPrio" style="width:auto"><option value="low">Rendah</option><option value="medium" selected>Sedang</option><option value="high">Tinggi</option></select>
         <input id="tkTags" type="text" placeholder="tag (koma)" style="max-width:130px">
         <input id="tkDue" type="datetime-local" style="max-width:190px">
+        <select id="tkGoal" style="width:auto;max-width:170px">${goalSelectOptions('')}</select>
         <button class="soft" type="submit">+ Tugas</button>
       </form>
       <div class="between">
@@ -567,13 +680,13 @@ function renderTodosView() {
         </div>
       </div>
       <h3>Checklist Todo (${fTodos.length})</h3>
-      ${fTodos.map(t=>`<div class="between item"><div class="row" style="flex:1"><button class="check" data-ttog="${t.id}" data-d="${!t.done}" aria-pressed="${t.done}">${t.done?'✓':''}</button><span class="${t.done?'done-text':''}">${esc(t.title)}</span></div><button class="danger" data-tdel="${t.id}">Hapus</button></div>`).join('') || '<small>Belum ada todo.</small>'}
+      ${fTodos.map(t=>`<div class="between item"><div class="row" style="flex:1"><button class="check" data-ttog="${t.id}" data-d="${!t.done}" aria-pressed="${t.done}">${t.done?'✓':''}</button><span class="${t.done?'done-text':''}">${esc(t.title)}</span>${goalBadgeHtml(t.goal_id)}</div><button class="danger" data-tdel="${t.id}">Hapus</button></div>`).join('') || '<small>Belum ada todo.</small>'}
       <h3 style="margin-top:6px">Tugas Terstruktur (${fTasks.length})</h3>
       ${fTasks.map(t=>{
         const next = t.status==='pending'?'in_progress':t.status==='in_progress'?'done':'pending';
         return `<div class="item"><div class="between"><div class="row" style="flex:1">
           <button class="check" data-ktog="${t.id}" data-st="${t.status==='done'?'pending':'done'}" aria-pressed="${t.status==='done'}">${t.status==='done'?'✓':''}</button>
-          <div><strong class="${t.status==='done'?'done-text':''}">${esc(t.title)}</strong>${t.description?`<br><small>${esc(t.description)}</small>`:''}</div></div>
+          <div><div class="row"><strong class="${t.status==='done'?'done-text':''}">${esc(t.title)}</strong>${goalBadgeHtml(t.goal_id)}</div>${t.description?`<small>${esc(t.description)}</small>`:''}</div></div>
           <div class="row">
             <button class="pill ${t.status==='done'?'ok':t.status==='in_progress'?'warn':'info'}" data-kst="${t.id}" data-next="${next}">${t.status==='done'?'Selesai':t.status==='in_progress'?'Proses':'Menunggu'}</button>
             <span class="pill ${esc(t.priority)}">${esc(t.priority)}</span>
@@ -585,10 +698,15 @@ function renderTodosView() {
   document.querySelectorAll('[data-ttg]').forEach(b => b.onclick = () => { todoTag = todoTag===b.dataset.ttg?'':b.dataset.ttg; renderTodosView(); });
   $('tSearch').oninput = e => { todoSearch = e.target.value; renderTodosView(); };
   $('tSort').onchange = e => { todoSort = e.target.value; renderTodosView(); };
-  $('tdForm').onsubmit = e => { e.preventDefault(); run(async () => { await api('planner/todos', { title: $('tdTitle').value.trim() }); await loadAll(); }); };
+  $('tdForm').onsubmit = e => { e.preventDefault(); run(async () => {
+    const p = { title: $('tdTitle').value.trim() };
+    if ($('tdGoal').value) p.goal_id = $('tdGoal').value;
+    await api('planner/todos', p); await loadAll();
+  }); };
   $('tkForm').onsubmit = e => { e.preventDefault(); run(async () => {
     const p = { title: $('tkTitle').value.trim(), priority: $('tkPrio').value, tags: $('tkTags').value.trim() };
     if ($('tkDue').value) p.due_at = new Date($('tkDue').value).toISOString();
+    if ($('tkGoal').value) p.goal_id = $('tkGoal').value;
     await api('planner/tasks', p); await loadAll();
   }); };
   document.querySelectorAll('[data-ttog]').forEach(b => b.onclick = () => run(async () => { await api('planner/todos/'+b.dataset.ttog, {done:b.dataset.d==='true'}, 'PATCH'); await loadAll(); }));
@@ -596,6 +714,7 @@ function renderTodosView() {
   document.querySelectorAll('[data-ktog]').forEach(b => b.onclick = () => run(async () => { await api('planner/tasks/'+b.dataset.ktog, {status:b.dataset.st}, 'PATCH'); await loadAll(); }));
   document.querySelectorAll('[data-kst]').forEach(b => b.onclick = () => run(async () => { await api('planner/tasks/'+b.dataset.kst, {status:b.dataset.next}, 'PATCH'); await loadAll(); }));
   document.querySelectorAll('[data-kdel]').forEach(b => b.onclick = () => run(async () => { await api('planner/tasks/'+b.dataset.kdel, undefined, 'DELETE'); await loadAll(); }));
+  bindGoalLinks();
 }
 
 // ---------- 4. CATATAN ----------
@@ -608,7 +727,7 @@ function renderNotesView() {
   const card = n => `<div class="item">
     <div class="between"><strong style="flex:1">${esc(n.title)}</strong><button class="chip" data-pin="${n.id}" data-pv="${!n.pinned}">${n.pinned?'📌':'Pin'}</button></div>
     <small style="white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden">${esc(n.body)}</small>
-    <div class="between"><div>${(n.tags||'').split(',').filter(Boolean).slice(0,3).map(g=>`<span class="pill info">#${esc(g.trim())}</span>`).join(' ')}</div>
+    <div class="between"><div class="row">${(n.tags||'').split(',').filter(Boolean).slice(0,3).map(g=>`<span class="pill info">#${esc(g.trim())}</span>`).join(' ')}${goalBadgeHtml(n.goal_id)}</div>
     <div class="row"><button class="soft" data-edit="${n.id}">Edit</button><button class="danger" data-del="${n.id}">×</button></div></div>
   </div>`;
 
@@ -624,7 +743,10 @@ function renderNotesView() {
         <input id="nTitle" type="text" value="${esc(editing?.title||'')}" placeholder="Judul catatan…" required>
         ${notePreview ? `<div class="md-preview" id="nPrevBox">${esc((editing?.body||'').replace(/\*\*/g,''))}</div>` : `<textarea id="nBody" rows="4" placeholder="Tulis isi catatan (Markdown)…">${esc(editing?.body||'')}</textarea>`}
         <div class="between">
-          <input id="nTags" type="text" value="${esc(editing?.tags||'umum')}" placeholder="Tag (pisah koma)" style="max-width:260px">
+          <div class="row" style="flex:1">
+            <input id="nTags" type="text" value="${esc(editing?.tags||'umum')}" placeholder="Tag (pisah koma)" style="max-width:220px">
+            <select id="nGoal" style="width:auto;max-width:190px">${goalSelectOptions(editing?.goal_id || '')}</select>
+          </div>
           <div class="row">${editing?'<button type="button" class="outline" id="nCancel">Batal</button>':''}<button class="primary" type="submit">${editing?'Perbarui':'Simpan Catatan'}</button></div>
         </div>
       </form>
@@ -644,54 +766,500 @@ function renderNotesView() {
   $('noteForm').onsubmit = e => {
     e.preventDefault();
     run(async () => {
-      const payload = { title: $('nTitle').value.trim(), body: $('nBody') ? $('nBody').value : (editing?.body||''), tags: $('nTags').value.trim() };
+      const payload = { title: $('nTitle').value.trim(), body: $('nBody') ? $('nBody').value : (editing?.body||''), tags: $('nTags').value.trim(), goal_id: $('nGoal').value || '' };
+      if (!editingNoteId && !payload.goal_id) delete payload.goal_id;
       if (editingNoteId) await api('planner/notes/'+editingNoteId, payload, 'PATCH');
       else await api('planner/notes', payload);
       editingNoteId = null; noteResults = null; await loadAll(); toast('Catatan tersimpan');
     });
   };
+  bindGoalLinks();
 }
 
-// ---------- 5. TARGET / GOALS ----------
-function renderGoalsView() {
-  const avg = store.goals.length ? Math.round(store.goals.reduce((s,g)=>s+(g.progress_pct||0),0)/store.goals.length) : 0;
-  const list = store.goals.filter(g => goalFilter==='all'?true:goalFilter==='done'?(g.progress_pct||0)>=100:(g.progress_pct||0)<100);
+// ---------- 5. TARGET / GOALS (Notion-style Relational Workspace) ----------
+function openLinkModal(goal, resource) {
+  const map = {
+    todos: ['Todo Checklist', store.todos, t => t.title],
+    tasks: ['Tugas Terstruktur', store.tasks, t => t.title],
+    schedules: ['Jadwal', store.schedules, s => `${s.title} · ${new Date(s.start_at).toLocaleDateString('id-ID')}`],
+    alarms: ['Alarm', store.alarms, a => `${a.title} · ${new Date(a.trigger_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}`],
+    notes: ['Catatan', store.notes, n => n.title]
+  };
+  const [label, allItems, fmt] = map[resource];
+  const candidates = allItems.filter(it => it.goal_id !== goal.id);
+  const draw = (q = '') => {
+    const f = candidates.filter(it => fmt(it).toLowerCase().includes(q.toLowerCase()));
+    $('modalHost').innerHTML = `<div class="modal-backdrop" id="mBg">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Tautkan ${esc(label)}">
+        <div class="modal-head"><h3>Tautkan ${esc(label)}</h3><button type="button" class="icon-btn" id="mClose">Tutup</button></div>
+        <div class="modal-body">
+          <input type="search" id="mSearch" value="${esc(q)}" placeholder="Cari ${esc(label.toLowerCase())}…">
+          ${f.map(it => {
+            const other = goalById(it.goal_id);
+            return `<div class="goal-item-row">
+              <div class="text" style="flex:1"><strong style="font-size:13px">${esc(fmt(it))}</strong>${other?`<br><small>Saat ini di: ${esc(other.title)}</small>`:''}</div>
+              <button type="button" class="soft" data-link-id="${esc(it.id)}">Tautkan</button>
+            </div>`;
+          }).join('') || '<div class="empty">Tidak ada item lain untuk ditautkan.</div>'}
+        </div>
+        <div class="modal-foot"><button type="button" class="outline" id="mDone">Selesai</button></div>
+      </div></div>`;
+    $('mClose').onclick = $('mDone').onclick = closeModal;
+    $('mBg').onclick = ev => { if (ev.target.id === 'mBg') closeModal(); };
+    $('mSearch').oninput = ev => draw(ev.target.value);
+    document.querySelectorAll('[data-link-id]').forEach(b => b.onclick = () => run(async () => {
+      await api(`planner/${resource}/${encodeURIComponent(b.dataset.linkId)}`, { goal_id: goal.id }, 'PATCH');
+      closeModal(); await loadAll(); toast(`${label} ditautkan ke target`);
+    }));
+  };
+  draw('');
+}
+
+function openDeleteGoalModal(g) {
+  const totalLinked = (g.todos_total||0) + (g.tasks_total||0) + (g.schedules_count||0) + (g.alarms_count||0) + (g.notes_count||0);
+  $('modalHost').innerHTML = `<div class="modal-backdrop" id="mBg">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Hapus Target">
+      <div class="modal-head"><h3>Hapus Target</h3><button type="button" class="icon-btn" id="mClose">Tutup</button></div>
+      <div class="modal-body">
+        <p style="font-size:13.5px">Target <strong>${esc(g.title)}</strong> saat ini mengelompokkan <strong>${totalLinked}</strong> item (${g.todos_total||0} todo, ${g.tasks_total||0} tugas, ${g.schedules_count||0} jadwal, ${g.alarms_count||0} alarm, ${g.notes_count||0} catatan).</p>
+        <small>Pilih apakah item yang tertaut tetap disimpan tanpa target (lepas tautan) atau ikut dihapus permanen.</small>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="outline" id="mCancel">Batal</button>
+        <button type="button" class="soft" id="mUnlink">Lepas item saja</button>
+        <button type="button" class="danger" style="border:1px solid #f0c2bc" id="mCascade">Hapus semua</button>
+      </div>
+    </div></div>`;
+  $('mClose').onclick = $('mCancel').onclick = closeModal;
+  $('mBg').onclick = ev => { if (ev.target.id === 'mBg') closeModal(); };
+  $('mUnlink').onclick = () => run(async () => {
+    await api('planner/goals/' + encodeURIComponent(g.id), undefined, 'DELETE');
+    closeModal(); openGoalId = null; goalDetailData = null; await loadAll(); toast('Target dihapus; item dilepas');
+  });
+  $('mCascade').onclick = () => run(async () => {
+    await api('planner/goals/' + encodeURIComponent(g.id) + '?cascade=true', undefined, 'DELETE');
+    closeModal(); openGoalId = null; goalDetailData = null; await loadAll(); toast('Target dan seluruh item tertaut dihapus');
+  });
+}
+
+function renderGoalDetailView(g) {
+  const accent = esc(g.cover_color || '#3E46C9');
+  const [hLabel, hTone] = goalHealthMeta(g.health);
+  const todos = goalDetailData?.todos || store.todos.filter(t => t.goal_id === g.id);
+  const tasks = goalDetailData?.tasks || store.tasks.filter(t => t.goal_id === g.id);
+  const schedules = goalDetailData?.schedules || store.schedules.filter(s => s.goal_id === g.id);
+  const alarms = goalDetailData?.alarms || store.alarms.filter(a => a.goal_id === g.id);
+  const notes = goalDetailData?.notes || store.notes.filter(n => n.goal_id === g.id);
+  const pct = Math.round(g.progress_pct || 0);
+  const barColor = pct >= 100 ? 'var(--ok)' : g.is_overdue ? 'var(--err)' : accent;
+
   $('contentArea').innerHTML = `
-    <div class="card stack">
-      <div class="between"><div><h3>Target &amp; OKR</h3><small>${store.goals.length} target · rata-rata progres ${avg}%</small></div><span class="pill brand">${avg}%</span></div>
-      <div class="progress"><span style="width:${avg}%"></span></div>
-      <form id="gForm" class="row">
-        <input id="gTitle" type="text" placeholder="Target baru…" required style="flex:2;min-width:150px">
-        <input id="gTarget" type="number" min="1" value="10" style="max-width:90px">
-        <input id="gUnit" type="text" value="kali" style="max-width:90px">
-        <input id="gDeadline" type="date" style="max-width:160px">
-        <button class="primary" type="submit">+ Target</button>
+    <div class="card stack" style="border-top:4px solid ${accent}">
+      <div class="between">
+        <button type="button" class="outline" id="gBackBtn">${ic.back}<span>Semua Target</span></button>
+        <div class="row">
+          <span class="pill ${hTone}">${esc(hLabel)}</span>
+          <span class="pill ${esc(g.priority||'medium')}">${esc(prioLabel(g.priority))}</span>
+          <button type="button" class="danger" id="gDeleteBtn">${ic.trash}<span>Hapus Target</span></button>
+        </div>
+      </div>
+
+      <div class="stack" style="gap:8px">
+        <input id="gdTitle" type="text" value="${esc(g.title)}" style="font-size:20px;font-weight:750;border:1px solid transparent;background:transparent;padding:4px 6px;margin-left:-6px" aria-label="Judul target">
+        <textarea id="gdDesc" rows="2" placeholder="Catatan ruang lingkup, definisi selesai, atau konteks target (seperti halaman Notion)…" style="font-size:13.5px;resize:vertical">${esc(g.description || '')}</textarea>
+        <div class="between"><small>Perubahan properti tersimpan otomatis atau tekan Simpan.</small><button type="button" class="soft" id="gdSaveBtn">Simpan Properti</button></div>
+      </div>
+
+      <div class="prop-table">
+        <div class="prop-label">Status</div>
+        <div class="prop-val"><select id="gdStatus" style="max-width:200px">${Object.entries(goalStatusLabels).map(([k,l])=>`<option value="${k}" ${g.status===k?'selected':''}>${l}</option>`).join('')}</select></div>
+        <div class="prop-label">Prioritas</div>
+        <div class="prop-val"><select id="gdPrio" style="max-width:160px"><option value="high" ${g.priority==='high'?'selected':''}>Tinggi</option><option value="medium" ${g.priority==='medium'?'selected':''}>Sedang</option><option value="low" ${g.priority==='low'?'selected':''}>Rendah</option></select></div>
+        <div class="prop-label">Kategori</div>
+        <div class="prop-val"><input id="gdCat" type="text" value="${esc(g.category||'')}" placeholder="Contoh: Proyek, Karier, Pribadi" style="max-width:240px"></div>
+        <div class="prop-label">Tenggat</div>
+        <div class="prop-val"><input id="gdDeadline" type="date" value="${esc(g.deadline||'')}" style="max-width:190px"><small class="num">${esc(deadlineText(g))}</small></div>
+        <div class="prop-label">Mode Progres</div>
+        <div class="prop-val">
+          <select id="gdMode" style="max-width:230px">
+            <option value="auto" ${g.progress_mode!=='manual'?'selected':''}>Otomatis (Todo + Tugas)</option>
+            <option value="manual" ${g.progress_mode==='manual'?'selected':''}>Manual (Angka)</option>
+          </select>
+          ${g.progress_mode==='manual'?`<span class="row">
+            <button type="button" class="soft" data-gstep="${Math.max(0,(g.current_value||0)-1)}">-1</button>
+            <strong class="num">${g.current_value} / ${g.target_value} ${esc(g.unit||'')}</strong>
+            <button type="button" class="soft" data-gstep="${(g.current_value||0)+1}">+1</button>
+            <button type="button" class="soft" data-gstep="${(g.current_value||0)+5}">+5</button>
+          </span>`:`<small>Dihitung otomatis dari ${g.checklist_done||0}/${g.checklist_total||0} checklist selesai.</small>`}
+        </div>
+        ${g.progress_mode==='manual'?`
+        <div class="prop-label">Target Numerik</div>
+        <div class="prop-val"><input id="gdTargetVal" type="number" min="1" value="${g.target_value}" style="max-width:110px"><input id="gdUnit" type="text" value="${esc(g.unit||'units')}" placeholder="unit" style="max-width:120px"></div>`:''}
+        <div class="prop-label">Warna Aksen</div>
+        <div class="prop-val">${goalColors.map(c=>`<button type="button" class="swatch" data-gcol="${c}" aria-pressed="${(g.cover_color||'#3E46C9').toLowerCase()===c.toLowerCase()}" style="background:${c}" aria-label="Warna ${c}"></button>`).join('')}</div>
+      </div>
+
+      <div class="stack" style="gap:7px;background:#f7f8fc;padding:12px 14px;border-radius:12px;border:1px solid var(--line)">
+        <div class="between">
+          <strong class="num" style="font-size:16px">Progres ${pct}%</strong>
+          <small class="num">Todo ${g.todos_done||0}/${g.todos_total||0} · Tugas ${g.tasks_done||0}/${g.tasks_total||0}${g.tasks_in_progress?` (${g.tasks_in_progress} proses)`:''} · Jadwal ${g.schedules_count||0} · Alarm ${g.alarms_active_count||0}/${g.alarms_count||0} · Catatan ${g.notes_count||0}</small>
+        </div>
+        <div class="progress" style="height:9px"><span style="width:${Math.min(100,pct)}%;background:${barColor}"></span></div>
+      </div>
+    </div>
+
+    <div class="goal-sec">
+      <div class="goal-sec-head">
+        <span class="goal-sec-title">${ic.check}<span>Checklist Todo</span><span class="pill num">${g.todos_done||0}/${todos.length}</span></span>
+        <button type="button" class="outline" data-open-link="todos">${ic.link}<span>Tautkan</span></button>
+      </div>
+      <form id="gdTodoForm" class="goal-inline-form">
+        <input id="gdTodoTitle" type="text" placeholder="Tambah checklist todo untuk target ini…" required style="flex:1;min-width:180px">
+        <button class="primary" type="submit">${ic.plus}<span>Todo</span></button>
       </form>
-      <div class="row">${[['all','Semua'],['active','Berjalan'],['done','Tercapai']].map(([k,l])=>`<button class="chip" data-gf="${k}" aria-pressed="${goalFilter===k}">${l}</button>`).join('')}</div>
-      <div class="stack">
-        ${list.map(g=>`<div class="item">
-          <div class="between"><div><strong>${esc(g.title)}</strong><br><small>${g.current_value} / ${g.target_value} ${esc(g.unit)} (${Math.round(g.progress_pct||0)}%)${g.deadline?' · tenggat '+esc(g.deadline):''}</small></div>
-          <div class="row">
-            <button class="soft" data-gb="${g.id}" data-v="${Math.max(0,g.current_value-1)}">-1</button>
-            <button class="soft" data-gb="${g.id}" data-v="${g.current_value+1}">+1</button>
-            <button class="soft" data-gb="${g.id}" data-v="${g.current_value+5}">+5</button>
-            <button class="danger" data-gdel="${g.id}">Hapus</button>
-          </div></div>
-          <div class="progress"><span style="width:${Math.min(100,g.progress_pct||0)}%;background:${(g.progress_pct||0)>=100?'var(--ok)':'var(--brand)'}"></span></div>
-        </div>`).join('') || '<div class="empty">Belum ada target.</div>'}
+      <div class="stack" style="gap:6px">
+        ${todos.map(t=>`<div class="goal-item-row">
+          <div class="main"><button type="button" class="check" data-gd-ttog="${t.id}" data-d="${!t.done}" aria-pressed="${t.done}">${t.done?'✓':''}</button><span class="${t.done?'done-text':''} text">${esc(t.title)}</span></div>
+          <div class="row" style="flex-wrap:nowrap">
+            <button type="button" class="icon-btn" data-unlink-res="todos" data-unlink-id="${t.id}" title="Lepas dari target">${ic.unlink}</button>
+            <button type="button" class="icon-btn danger" data-del-res="todos" data-del-id="${t.id}" title="Hapus">${ic.trash}</button>
+          </div>
+        </div>`).join('') || '<small>Belum ada checklist todo pada target ini.</small>'}
+      </div>
+    </div>
+
+    <div class="goal-sec">
+      <div class="goal-sec-head">
+        <span class="goal-sec-title">${ic.list}<span>Tugas Terstruktur</span><span class="pill num">${g.tasks_done||0}/${tasks.length}</span></span>
+        <button type="button" class="outline" data-open-link="tasks">${ic.link}<span>Tautkan</span></button>
+      </div>
+      <form id="gdTaskForm" class="goal-inline-form">
+        <input id="gdTaskTitle" type="text" placeholder="Tugas baru…" required style="flex:2;min-width:170px">
+        <select id="gdTaskPrio" style="width:auto"><option value="low">Rendah</option><option value="medium" selected>Sedang</option><option value="high">Tinggi</option></select>
+        <input id="gdTaskDue" type="datetime-local" style="max-width:190px">
+        <button class="soft" type="submit">${ic.plus}<span>Tugas</span></button>
+      </form>
+      <div class="stack" style="gap:6px">
+        ${tasks.map(t=>{
+          const next = t.status==='pending'?'in_progress':t.status==='in_progress'?'done':'pending';
+          return `<div class="goal-item-row">
+            <div class="main">
+              <button type="button" class="check" data-gd-ktog="${t.id}" data-st="${t.status==='done'?'pending':'done'}" aria-pressed="${t.status==='done'}">${t.status==='done'?'✓':''}</button>
+              <div class="text"><strong class="${t.status==='done'?'done-text':''}" style="font-size:13.5px">${esc(t.title)}</strong>${t.due_at?`<br><small class="num">Tenggat ${new Date(t.due_at).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'})}</small>`:''}</div>
+            </div>
+            <div class="row" style="flex-wrap:nowrap">
+              <button type="button" class="pill ${t.status==='done'?'ok':t.status==='in_progress'?'warn':'info'}" data-gd-kst="${t.id}" data-next="${next}">${t.status==='done'?'Selesai':t.status==='in_progress'?'Proses':'Menunggu'}</button>
+              <span class="pill ${esc(t.priority)}">${esc(prioLabel(t.priority))}</span>
+              <button type="button" class="icon-btn" data-unlink-res="tasks" data-unlink-id="${t.id}" title="Lepas dari target">${ic.unlink}</button>
+              <button type="button" class="icon-btn danger" data-del-res="tasks" data-del-id="${t.id}" title="Hapus">${ic.trash}</button>
+            </div>
+          </div>`;
+        }).join('') || '<small>Belum ada tugas terstruktur pada target ini.</small>'}
+      </div>
+    </div>
+
+    <div class="goal-sec">
+      <div class="goal-sec-head">
+        <span class="goal-sec-title">${ic.cal}<span>Jadwal</span><span class="pill num">${schedules.length}</span></span>
+        <button type="button" class="outline" data-open-link="schedules">${ic.link}<span>Tautkan</span></button>
+      </div>
+      <form id="gdSchForm" class="goal-inline-form">
+        <input id="gdSchTitle" type="text" placeholder="Judul jadwal…" required style="flex:2;min-width:160px">
+        <input id="gdSchStart" type="datetime-local" required style="flex:1;min-width:170px">
+        <input id="gdSchEnd" type="datetime-local" style="flex:1;min-width:170px">
+        <select id="gdSchRrule" style="width:auto"><option value="">Sekali</option><option value="FREQ=DAILY">Harian</option><option value="FREQ=WEEKLY">Mingguan</option><option value="FREQ=MONTHLY">Bulanan</option></select>
+        <button class="soft" type="submit">${ic.plus}<span>Jadwal</span></button>
+      </form>
+      <div class="stack" style="gap:6px">
+        ${schedules.map(s=>`<div class="goal-item-row">
+          <div class="text" style="flex:1"><strong style="font-size:13.5px">${esc(s.title)}</strong><br><small class="num">${new Date(s.start_at).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})}${s.end_at?' – '+new Date(s.end_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):''} · ${rruleText(s.rrule)}</small></div>
+          <div class="row" style="flex-wrap:nowrap">
+            <button type="button" class="icon-btn" data-unlink-res="schedules" data-unlink-id="${s.id}" title="Lepas dari target">${ic.unlink}</button>
+            <button type="button" class="icon-btn danger" data-del-res="schedules" data-del-id="${s.id}" title="Hapus">${ic.trash}</button>
+          </div>
+        </div>`).join('') || '<small>Belum ada jadwal pada target ini.</small>'}
+      </div>
+    </div>
+
+    <div class="goal-sec">
+      <div class="goal-sec-head">
+        <span class="goal-sec-title">${ic.bell}<span>Alarm</span><span class="pill num">${g.alarms_active_count||0}/${alarms.length} aktif</span></span>
+        <button type="button" class="outline" data-open-link="alarms">${ic.link}<span>Tautkan</span></button>
+      </div>
+      <form id="gdAlmForm" class="goal-inline-form">
+        <input id="gdAlmTitle" type="text" placeholder="Label alarm…" required style="flex:2;min-width:150px">
+        <input id="gdAlmAt" type="datetime-local" required style="flex:1;min-width:180px">
+        <select id="gdAlmRrule" style="width:auto"><option value="">Sekali</option><option value="FREQ=DAILY">Harian</option><option value="FREQ=WEEKLY">Mingguan</option><option value="FREQ=MONTHLY">Bulanan</option></select>
+        <button class="soft" type="submit">${ic.plus}<span>Alarm</span></button>
+      </form>
+      <div class="stack" style="gap:6px">
+        ${alarms.map(a=>`<div class="goal-item-row">
+          <div class="main" style="flex:1">
+            <strong class="num" style="font-size:15px;opacity:${a.enabled?1:.45}">${new Date(a.trigger_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</strong>
+            <div class="text"><strong style="font-size:13.5px">${esc(a.title)}</strong><br><small>${new Date(a.trigger_at).toLocaleDateString('id-ID',{dateStyle:'medium'})} · ${rruleText(a.rrule)} · ${a.enabled?countdown(a.trigger_at):'Nonaktif'}</small></div>
+          </div>
+          <div class="row" style="flex-wrap:nowrap">
+            <button type="button" class="toggle ${a.enabled?'on':''}" data-gd-atog="${a.id}" data-en="${!a.enabled}">${a.enabled?'Aktif':'Off'}</button>
+            <button type="button" class="soft" data-gd-asnz="${a.id}" title="Tunda 10 menit">+10m</button>
+            <button type="button" class="icon-btn" data-unlink-res="alarms" data-unlink-id="${a.id}" title="Lepas dari target">${ic.unlink}</button>
+            <button type="button" class="icon-btn danger" data-del-res="alarms" data-del-id="${a.id}" title="Hapus">${ic.trash}</button>
+          </div>
+        </div>`).join('') || '<small>Belum ada alarm pada target ini.</small>'}
+      </div>
+    </div>
+
+    <div class="goal-sec">
+      <div class="goal-sec-head">
+        <span class="goal-sec-title">${ic.note}<span>Catatan Pendamping</span><span class="pill num">${notes.length}</span></span>
+        <button type="button" class="outline" data-open-link="notes">${ic.link}<span>Tautkan</span></button>
+      </div>
+      <form id="gdNoteForm" class="goal-inline-form" style="flex-direction:column;align-items:stretch">
+        <div class="row">
+          <input id="gdNoteTitle" type="text" placeholder="Judul catatan…" required style="flex:2;min-width:160px">
+          <input id="gdNoteTags" type="text" placeholder="tag (opsional)" style="max-width:160px">
+          <button class="soft" type="submit">${ic.plus}<span>Catatan</span></button>
+        </div>
+        <textarea id="gdNoteBody" rows="2" placeholder="Tulis ringkasan, referensi, atau spesifikasi…"></textarea>
+      </form>
+      <div class="stack" style="gap:6px">
+        ${notes.map(n=>`<div class="goal-item-row" style="align-items:flex-start">
+          <div class="text" style="flex:1">
+            <strong style="font-size:13.5px">${esc(n.title)}</strong>${n.pinned?' <span class="pill brand">Pinned</span>':''}
+            ${n.body?`<br><small style="white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(n.body)}</small>`:''}
+          </div>
+          <div class="row" style="flex-wrap:nowrap">
+            <button type="button" class="outline" data-gd-nedit="${n.id}">Buka</button>
+            <button type="button" class="icon-btn" data-unlink-res="notes" data-unlink-id="${n.id}" title="Lepas dari target">${ic.unlink}</button>
+            <button type="button" class="icon-btn danger" data-del-res="notes" data-del-id="${n.id}" title="Hapus">${ic.trash}</button>
+          </div>
+        </div>`).join('') || '<small>Belum ada catatan pendamping pada target ini.</small>'}
       </div>
     </div>`;
+
+  const saveProps = (extra = {}) => run(async () => {
+    const payload = {
+      title: $('gdTitle').value.trim() || g.title,
+      description: $('gdDesc').value,
+      status: $('gdStatus').value,
+      priority: $('gdPrio').value,
+      category: $('gdCat').value.trim(),
+      deadline: $('gdDeadline').value || '',
+      progress_mode: $('gdMode').value,
+      ...extra
+    };
+    if ($('gdTargetVal')) payload.target_value = Number($('gdTargetVal').value) || g.target_value;
+    if ($('gdUnit')) payload.unit = $('gdUnit').value.trim() || 'units';
+    await api('planner/goals/' + encodeURIComponent(g.id), payload, 'PATCH');
+    await loadAll();
+    toast('Properti target diperbarui');
+  });
+
+  $('gBackBtn').onclick = () => { openGoalId = null; goalDetailData = null; renderGoalsView(); };
+  $('gDeleteBtn').onclick = () => openDeleteGoalModal(g);
+  $('gdSaveBtn').onclick = () => saveProps();
+  ['gdStatus','gdPrio','gdMode','gdDeadline'].forEach(id => $(id).onchange = () => saveProps());
+  document.querySelectorAll('[data-gcol]').forEach(b => b.onclick = () => saveProps({ cover_color: b.dataset.gcol }));
+  document.querySelectorAll('[data-gstep]').forEach(b => b.onclick = () => saveProps({ current_value: Number(b.dataset.gstep) }));
+  document.querySelectorAll('[data-open-link]').forEach(b => b.onclick = () => openLinkModal(g, b.dataset.openLink));
+  document.querySelectorAll('[data-unlink-res]').forEach(b => b.onclick = () => run(async () => {
+    await api(`planner/${b.dataset.unlinkRes}/${encodeURIComponent(b.dataset.unlinkId)}`, { goal_id: '' }, 'PATCH');
+    await loadAll(); toast('Item dilepas dari target');
+  }));
+  document.querySelectorAll('[data-del-res]').forEach(b => b.onclick = () => run(async () => {
+    await api(`planner/${b.dataset.delRes}/${encodeURIComponent(b.dataset.delId)}`, undefined, 'DELETE');
+    await loadAll();
+  }));
+
+  $('gdTodoForm').onsubmit = e => { e.preventDefault(); run(async () => {
+    await api('planner/todos', { title: $('gdTodoTitle').value.trim(), goal_id: g.id }); await loadAll();
+  }); };
+  $('gdTaskForm').onsubmit = e => { e.preventDefault(); run(async () => {
+    const p = { title: $('gdTaskTitle').value.trim(), priority: $('gdTaskPrio').value, goal_id: g.id };
+    if ($('gdTaskDue').value) p.due_at = new Date($('gdTaskDue').value).toISOString();
+    await api('planner/tasks', p); await loadAll();
+  }); };
+  $('gdSchForm').onsubmit = e => { e.preventDefault(); run(async () => {
+    const p = { title: $('gdSchTitle').value.trim(), start_at: new Date($('gdSchStart').value).toISOString(), rrule: $('gdSchRrule').value || null, goal_id: g.id };
+    if ($('gdSchEnd').value) p.end_at = new Date($('gdSchEnd').value).toISOString();
+    await api('planner/schedules', p); await loadAll();
+  }); };
+  $('gdAlmForm').onsubmit = e => { e.preventDefault(); run(async () => {
+    await api('planner/alarms', { title: $('gdAlmTitle').value.trim(), trigger_at: new Date($('gdAlmAt').value).toISOString(), rrule: $('gdAlmRrule').value || null, goal_id: g.id });
+    await loadAll();
+  }); };
+  $('gdNoteForm').onsubmit = e => { e.preventDefault(); run(async () => {
+    await api('planner/notes', { title: $('gdNoteTitle').value.trim(), body: $('gdNoteBody').value, tags: $('gdNoteTags').value.trim(), goal_id: g.id });
+    await loadAll();
+  }); };
+
+  document.querySelectorAll('[data-gd-ttog]').forEach(b => b.onclick = () => run(async () => { await api('planner/todos/'+b.dataset.gdTtog, { done: b.dataset.d==='true' }, 'PATCH'); await loadAll(); }));
+  document.querySelectorAll('[data-gd-ktog]').forEach(b => b.onclick = () => run(async () => { await api('planner/tasks/'+b.dataset.gdKtog, { status: b.dataset.st }, 'PATCH'); await loadAll(); }));
+  document.querySelectorAll('[data-gd-kst]').forEach(b => b.onclick = () => run(async () => { await api('planner/tasks/'+b.dataset.gdKst, { status: b.dataset.next }, 'PATCH'); await loadAll(); }));
+  document.querySelectorAll('[data-gd-atog]').forEach(b => b.onclick = () => run(async () => { await api('planner/alarms/'+b.dataset.gdAtog, { enabled: b.dataset.en==='true' }, 'PATCH'); await loadAll(); }));
+  document.querySelectorAll('[data-gd-asnz]').forEach(b => b.onclick = () => run(async () => { await api('planner/alarms/'+b.dataset.gdAsnz+'/snooze', { minutes: 10 }); await loadAll(); toast('Alarm ditunda 10 menit'); }));
+  document.querySelectorAll('[data-gd-nedit]').forEach(b => b.onclick = () => {
+    editingNoteId = b.dataset.gdNedit; kind = 'notes';
+    document.querySelectorAll('nav button[data-kind]').forEach(nb => nb.setAttribute('aria-pressed', String(nb.dataset.kind === 'notes')));
+    render();
+  });
+}
+
+function renderGoalsView() {
+  if (openGoalId) {
+    const g = goalDetailData?.goal || goalById(openGoalId);
+    if (g) return renderGoalDetailView(g);
+    openGoalId = null;
+  }
+  const activeGoals = store.goals.filter(g => g.status !== 'archived');
+  const avg = activeGoals.length ? Math.round(activeGoals.reduce((s,g)=>s+(g.progress_pct||0),0)/activeGoals.length) : 0;
+  const overdueCount = activeGoals.filter(g => g.is_overdue).length;
+  const doneCount = store.goals.filter(g => (g.progress_pct||0) >= 100 || g.status === 'completed').length;
+  const cats = [...new Set(store.goals.map(g => (g.category||'').trim()).filter(Boolean))];
+  const q = goalSearch.toLowerCase().trim();
+  const list = store.goals.filter(g => {
+    if (goalFilter === 'active' && (g.status === 'archived' || (g.progress_pct||0) >= 100)) return false;
+    if (goalFilter === 'overdue' && !g.is_overdue) return false;
+    if (goalFilter === 'done' && (g.progress_pct||0) < 100 && g.status !== 'completed') return false;
+    if (goalFilter === 'archived' && g.status !== 'archived') return false;
+    if (goalCategory && (g.category||'').trim() !== goalCategory) return false;
+    return !q || (g.title+' '+(g.description||'')+' '+(g.category||'')).toLowerCase().includes(q);
+  }).sort((a,b) => {
+    if (goalSort === 'deadline') {
+      const da = a.deadline || '9999-12-31', db = b.deadline || '9999-12-31';
+      return da.localeCompare(db);
+    }
+    if (goalSort === 'pct_desc') return (b.progress_pct||0) - (a.progress_pct||0);
+    if (goalSort === 'pct_asc') return (a.progress_pct||0) - (b.progress_pct||0);
+    if (goalSort === 'prio') return ({high:0,medium:1,low:2}[a.priority]||1) - ({high:0,medium:1,low:2}[b.priority]||1);
+    return a.title.localeCompare(b.title);
+  });
+
+  $('contentArea').innerHTML = `
+    <div class="card stack">
+      <div class="between">
+        <div><h3>Target &amp; Ruang Proyek</h3><small>Kelompokkan checklist todo, tugas, jadwal, alarm, dan catatan dalam satu target seperti Notion.</small></div>
+        <button type="button" class="primary" id="gToggleNew">${showGoalCreate?'Tutup Form':'+ Target Baru'}</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><strong class="num">${activeGoals.length}</strong><span>Target aktif</span></div>
+        <div class="stat"><strong class="num">${avg}%</strong><span>Rata-rata progres</span></div>
+        <div class="stat"><strong class="num" style="color:${overdueCount?'var(--err)':'inherit'}">${overdueCount}</strong><span>Terlambat</span></div>
+        <div class="stat"><strong class="num" style="color:var(--ok)">${doneCount}</strong><span>Tercapai</span></div>
+      </div>
+      <div class="progress"><span style="width:${avg}%"></span></div>
+
+      ${showGoalCreate ? `<form id="gForm" class="stack" style="background:#f7f8fc;padding:14px;border-radius:12px;border:1px solid var(--line)">
+        <div class="row">
+          <input id="gTitle" type="text" placeholder="Nama target / proyek…" required style="flex:2;min-width:190px">
+          <input id="gCat" type="text" placeholder="Kategori (mis. Proyek)" style="max-width:170px">
+          <input id="gDeadline" type="date" style="max-width:165px">
+        </div>
+        <textarea id="gDesc" rows="2" placeholder="Catatan ruang lingkup atau definisi selesai…"></textarea>
+        <div class="row">
+          <select id="gPrio" style="width:auto"><option value="high">Prioritas Tinggi</option><option value="medium" selected>Prioritas Sedang</option><option value="low">Prioritas Rendah</option></select>
+          <select id="gStatus" style="width:auto">${Object.entries(goalStatusLabels).map(([k,l])=>`<option value="${k}" ${k==='active'?'selected':''}>${l}</option>`).join('')}</select>
+          <select id="gMode" style="width:auto"><option value="auto" selected>Progres Otomatis (Todo+Tugas)</option><option value="manual">Progres Manual (Angka)</option></select>
+          <input id="gTarget" type="number" min="1" value="10" style="max-width:80px" title="Target angka (mode manual)">
+          <input id="gUnit" type="text" value="kali" style="max-width:90px" title="Unit (mode manual)">
+        </div>
+        <div class="between">
+          <div class="row" id="gColorRow">${goalColors.map((c,i)=>`<button type="button" class="swatch" data-new-col="${c}" aria-pressed="${i===0}" style="background:${c}" aria-label="Warna ${c}"></button>`).join('')}</div>
+          <button class="primary" type="submit">Buat Target</button>
+        </div>
+      </form>` : ''}
+
+      <div class="between">
+        <div class="row">
+          ${[['all','Semua'],['active','Aktif'],['overdue','Terlambat'],['done','Tercapai'],['archived','Arsip']].map(([k,l])=>`<button type="button" class="chip" data-gf="${k}" aria-pressed="${goalFilter===k}">${l}</button>`).join('')}
+          ${cats.map(c=>`<button type="button" class="chip" data-gcat="${esc(c)}" aria-pressed="${goalCategory===c}">${esc(c)}</button>`).join('')}
+        </div>
+        <div class="row">
+          <input id="gSearch" type="search" value="${esc(goalSearch)}" placeholder="Cari target…" style="max-width:170px">
+          <select id="gSort" style="width:auto">
+            <option value="deadline" ${goalSort==='deadline'?'selected':''}>Tenggat terdekat</option>
+            <option value="pct_desc" ${goalSort==='pct_desc'?'selected':''}>Progres tertinggi</option>
+            <option value="pct_asc" ${goalSort==='pct_asc'?'selected':''}>Progres terendah</option>
+            <option value="prio" ${goalSort==='prio'?'selected':''}>Prioritas</option>
+            <option value="title" ${goalSort==='title'?'selected':''}>Judul A-Z</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="goal-grid">
+        ${list.map(g=>{
+          const [hl, ht] = goalHealthMeta(g.health);
+          const pct = Math.round(g.progress_pct || 0);
+          const accent = esc(g.cover_color || '#3E46C9');
+          const bar = pct >= 100 ? 'var(--ok)' : g.is_overdue ? 'var(--err)' : accent;
+          return `<div class="goal-card" role="button" tabindex="0" data-goal-card="${esc(g.id)}" style="border-top-color:${accent}">
+            <div class="between" style="align-items:flex-start;gap:6px">
+              <div style="min-width:0;flex:1">
+                <div class="row" style="gap:5px;margin-bottom:4px">
+                  <span class="pill ${ht}">${esc(hl)}</span>
+                  <span class="pill ${esc(g.priority||'medium')}">${esc(prioLabel(g.priority))}</span>
+                  ${g.category?`<span class="pill">${esc(g.category)}</span>`:''}
+                </div>
+                <div class="goal-title">${esc(g.title)}</div>
+              </div>
+              <strong class="num" style="font-size:17px;color:${pct>=100?'var(--ok)':g.is_overdue?'var(--err)':'var(--ink)'}">${pct}%</strong>
+            </div>
+            ${g.description?`<div class="goal-desc">${esc(g.description)}</div>`:''}
+            <div class="progress"><span style="width:${Math.min(100,pct)}%;background:${bar}"></span></div>
+            <div class="between">
+              <small class="num">${g.progress_mode==='manual'?`${g.current_value}/${g.target_value} ${esc(g.unit||'')}`:`${g.checklist_done||0}/${g.checklist_total||0} checklist selesai`}</small>
+              <small class="num" style="color:${g.is_overdue?'var(--err)':'var(--muted)'}">${esc(deadlineText(g))}</small>
+            </div>
+            <div class="goal-metrics">
+              <div class="goal-metric"><strong>${g.todos_done||0}/${g.todos_total||0}</strong><span>Todo</span></div>
+              <div class="goal-metric"><strong>${g.tasks_done||0}/${g.tasks_total||0}</strong><span>Tugas</span></div>
+              <div class="goal-metric"><strong>${g.schedules_count||0}</strong><span>Jadwal</span></div>
+              <div class="goal-metric"><strong>${g.alarms_active_count||0}/${g.alarms_count||0}</strong><span>Alarm</span></div>
+              <div class="goal-metric"><strong>${g.notes_count||0}</strong><span>Catatan</span></div>
+            </div>
+          </div>`;
+        }).join('') || '<div class="empty" style="grid-column:1/-1">Belum ada target yang cocok. Buat target baru lalu kelompokkan todo, tugas, jadwal, alarm, dan catatan di dalamnya.</div>'}
+      </div>
+    </div>`;
+
+  $('gToggleNew').onclick = () => { showGoalCreate = !showGoalCreate; renderGoalsView(); };
   document.querySelectorAll('[data-gf]').forEach(b => b.onclick = () => { goalFilter = b.dataset.gf; renderGoalsView(); });
-  document.querySelectorAll('[data-gb]').forEach(b => b.onclick = () => run(async () => { await api('planner/goals/'+b.dataset.gb, { current_value: Number(b.dataset.v) }, 'PATCH'); await loadAll(); }));
-  document.querySelectorAll('[data-gdel]').forEach(b => b.onclick = () => run(async () => { await api('planner/goals/'+b.dataset.gdel, undefined, 'DELETE'); await loadAll(); }));
-  $('gForm').onsubmit = e => {
-    e.preventDefault();
-    run(async () => {
-      const p = { title: $('gTitle').value.trim(), target_value: Number($('gTarget').value), unit: $('gUnit').value.trim() || 'kali' };
-      if ($('gDeadline').value) p.deadline = $('gDeadline').value;
-      await api('planner/goals', p); await loadAll(); toast('Target dibuat');
+  document.querySelectorAll('[data-gcat]').forEach(b => b.onclick = () => { goalCategory = goalCategory===b.dataset.gcat?'':b.dataset.gcat; renderGoalsView(); });
+  $('gSearch').oninput = e => { goalSearch = e.target.value; renderGoalsView(); };
+  $('gSort').onchange = e => { goalSort = e.target.value; renderGoalsView(); };
+  document.querySelectorAll('[data-goal-card]').forEach(c => {
+    const go = () => openGoalDetail(c.dataset.goalCard);
+    c.onclick = go;
+    c.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } };
+  });
+  if ($('gForm')) {
+    let pickedColor = goalColors[0];
+    document.querySelectorAll('[data-new-col]').forEach(b => b.onclick = () => {
+      pickedColor = b.dataset.newCol;
+      document.querySelectorAll('[data-new-col]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     });
-  };
+    $('gForm').onsubmit = e => {
+      e.preventDefault();
+      run(async () => {
+        const p = {
+          title: $('gTitle').value.trim(),
+          description: $('gDesc').value.trim(),
+          category: $('gCat').value.trim(),
+          priority: $('gPrio').value,
+          status: $('gStatus').value,
+          progress_mode: $('gMode').value,
+          cover_color: pickedColor,
+          target_value: Number($('gTarget').value) || 10,
+          unit: $('gUnit').value.trim() || 'kali'
+        };
+        if ($('gDeadline').value) p.deadline = $('gDeadline').value;
+        const created = await api('planner/goals', p);
+        showGoalCreate = false;
+        await loadAll();
+        toast('Target dibuat');
+        if (created?.id) openGoalDetail(created.id);
+      });
+    };
+  }
 }
 
 // ---------- AI ASSISTANT ----------

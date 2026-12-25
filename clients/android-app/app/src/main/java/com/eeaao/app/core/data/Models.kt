@@ -111,6 +111,7 @@ data class TaskItem(
     val status: String = "pending",
     @SerialName("due_at") val dueAt: String? = null,
     val tags: String = "",
+    @SerialName("goal_id") val goalId: String? = null,
     val source: String = "local",
 )
 
@@ -120,6 +121,7 @@ data class TodoItem(
     val title: String = "",
     val done: Boolean = false,
     @SerialName("due_at") val dueAt: String? = null,
+    @SerialName("goal_id") val goalId: String? = null,
 )
 
 @Serializable
@@ -129,6 +131,7 @@ data class AlarmItem(
     @SerialName("trigger_at") val triggerAt: String = "",
     val rrule: String? = null,
     val enabled: Boolean = true,
+    @SerialName("goal_id") val goalId: String? = null,
 )
 
 @Serializable
@@ -139,6 +142,7 @@ data class ScheduleItem(
     @SerialName("start_at") val startAt: String = "",
     @SerialName("end_at") val endAt: String? = null,
     val rrule: String? = null,
+    @SerialName("goal_id") val goalId: String? = null,
     val source: String = "local",
 )
 
@@ -147,11 +151,30 @@ data class GoalItem(
     val id: String = "",
     val title: String = "",
     val description: String = "",
-    @SerialName("target_value") val targetValue: Double = 1.0,
+    val status: String = "active",
+    val priority: String = "medium",
+    val category: String = "umum",
+    @SerialName("progress_mode") val progressMode: String = "auto",
+    @SerialName("cover_color") val coverColor: String = "#3E46C9",
+    @SerialName("target_value") val targetValue: Double = 10.0,
     @SerialName("current_value") val currentValue: Double = 0.0,
     @SerialName("progress_pct") val progressPct: Double = 0.0,
-    val unit: String = "units",
+    val unit: String = "item",
     val deadline: String? = null,
+    @SerialName("days_remaining") val daysRemaining: Long? = null,
+    @SerialName("is_overdue") val isOverdue: Boolean = false,
+    val health: String = "not_started",
+    @SerialName("todos_total") val todosTotal: Int = 0,
+    @SerialName("todos_done") val todosDone: Int = 0,
+    @SerialName("tasks_total") val tasksTotal: Int = 0,
+    @SerialName("tasks_done") val tasksDone: Int = 0,
+    @SerialName("tasks_in_progress") val tasksInProgress: Int = 0,
+    @SerialName("checklist_total") val checklistTotal: Int = 0,
+    @SerialName("checklist_done") val checklistDone: Int = 0,
+    @SerialName("schedules_count") val schedulesCount: Int = 0,
+    @SerialName("alarms_count") val alarmsCount: Int = 0,
+    @SerialName("alarms_active_count") val alarmsActiveCount: Int = 0,
+    @SerialName("notes_count") val notesCount: Int = 0,
 )
 
 @Serializable
@@ -161,6 +184,7 @@ data class NoteItem(
     val body: String = "",
     val tags: String = "",
     val pinned: Boolean = false,
+    @SerialName("goal_id") val goalId: String? = null,
     @SerialName("updated_at") val updatedAt: String = "",
 )
 

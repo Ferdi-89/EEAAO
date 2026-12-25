@@ -96,19 +96,21 @@ class WorkspaceController(private val container: AppContainer) {
     private fun loadFromCache(isLocalMode: Boolean) {
         val snap = container.localStore.load()
         _state.update {
-            it.copy(
-                isLoading = !isLocalMode && snap.tasks.isEmpty() && snap.notes.isEmpty(),
-                isLocalMode = isLocalMode,
-                lastSyncedLabel = if (isLocalMode) "Mode lokal" else it.lastSyncedLabel,
-                tasks = snap.tasks,
-                todos = snap.todos,
-                alarms = snap.alarms,
-                schedules = snap.schedules,
-                goals = snap.goals,
-                notes = snap.notes,
-                holidays = snap.holidays,
-                geofences = snap.geofences,
-                chatMessages = snap.chatHistory,
+            withRollups(
+                it.copy(
+                    isLoading = !isLocalMode && snap.tasks.isEmpty() && snap.notes.isEmpty(),
+                    isLocalMode = isLocalMode,
+                    lastSyncedLabel = if (isLocalMode) "Mode lokal" else it.lastSyncedLabel,
+                    tasks = snap.tasks,
+                    todos = snap.todos,
+                    alarms = snap.alarms,
+                    schedules = snap.schedules,
+                    goals = snap.goals,
+                    notes = snap.notes,
+                    holidays = snap.holidays,
+                    geofences = snap.geofences,
+                    chatMessages = snap.chatHistory,
+                )
             )
         }
     }
@@ -194,74 +196,89 @@ class WorkspaceController(private val container: AppContainer) {
     }
 
     // ---- TASKS ----
-    fun addTask(title: String, priority: String, dueAt: String? = null, description: String = "", tags: String = "") = mutate("Tugas ditambahkan") {
+    fun addTask(title: String, priority: String, dueAt: String? = null, description: String = "", tags: String = "", goalId: String? = null) = mutate("Tugas ditambahkan") {
+        val cleanGid = goalId?.takeIf { it.isNotBlank() }
         if (activeSession.isLocalMode) {
-            val item = TaskItem(LocalWorkspaceStore.newId("task"), title, description, priority, "pending", dueAt, tags, "local")
-            _state.update { it.copy(tasks = listOf(item) + it.tasks) }
+            val item = TaskItem(LocalWorkspaceStore.newId("task"), title, description, priority, "pending", dueAt, tags, cleanGid, "local")
+            _state.update { withRollups(it.copy(tasks = listOf(item) + it.tasks)) }
         } else {
-            container.api.createTask(title, priority, dueAt, description, tags)
+            container.api.createTask(title, priority, dueAt, description, tags, cleanGid)
             val list = container.api.listTasks()
-            _state.update { it.copy(tasks = list) }
+            val goals = container.api.listGoals()
+            _state.update { it.copy(tasks = list, goals = goals) }
         }
     }
 
     fun toggleTask(task: TaskItem) = mutate(if (task.status == "done") "Tugas dibuka kembali" else "Tugas selesai") {
         val next = if (task.status == "done") "pending" else "done"
-        _state.update { s -> s.copy(tasks = s.tasks.map { if (it.id == task.id) it.copy(status = next) else it }) }
+        _state.update { s -> withRollups(s.copy(tasks = s.tasks.map { if (it.id == task.id) it.copy(status = next) else it })) }
         if (!activeSession.isLocalMode) {
             container.api.updateTaskStatus(task.id, next)
+            _state.update { it.copy(goals = container.api.listGoals()) }
         }
     }
 
     fun setTaskStatus(task: TaskItem, status: String) = mutate("Status tugas diperbarui") {
-        _state.update { s -> s.copy(tasks = s.tasks.map { if (it.id == task.id) it.copy(status = status) else it }) }
-        if (!activeSession.isLocalMode) container.api.updateTaskStatus(task.id, status)
+        _state.update { s -> withRollups(s.copy(tasks = s.tasks.map { if (it.id == task.id) it.copy(status = status) else it })) }
+        if (!activeSession.isLocalMode) {
+            container.api.updateTaskStatus(task.id, status)
+            _state.update { it.copy(goals = container.api.listGoals()) }
+        }
     }
 
-    fun editTask(id: String, title: String, priority: String, status: String, dueAt: String?, description: String = "", tags: String = "") = mutate("Tugas diperbarui") {
+    fun editTask(id: String, title: String, priority: String, status: String, dueAt: String?, description: String = "", tags: String = "", goalId: String? = null) = mutate("Tugas diperbarui") {
+        val cleanGid = goalId?.takeIf { it.isNotBlank() }
         if (activeSession.isLocalMode) {
             _state.update { s ->
-                s.copy(tasks = s.tasks.map {
-                    if (it.id == id) it.copy(title = title, description = description, priority = priority, status = status, dueAt = dueAt, tags = tags) else it
-                })
+                withRollups(s.copy(tasks = s.tasks.map {
+                    if (it.id == id) it.copy(title = title, description = description, priority = priority, status = status, dueAt = dueAt, tags = tags, goalId = goalId?.let { g -> g.ifBlank { null } } ?: it.goalId) else it
+                }))
             }
         } else {
-            container.api.updateTask(id, title, priority, status, dueAt, description, tags)
-            _state.update { it.copy(tasks = container.api.listTasks()) }
+            container.api.updateTask(id, title, priority, status, dueAt, description, tags, goalId)
+            _state.update { it.copy(tasks = container.api.listTasks(), goals = container.api.listGoals()) }
         }
     }
 
     fun deleteTask(id: String) = mutate("Tugas dihapus") {
         val backup = _state.value.tasks
-        _state.update { s -> s.copy(tasks = s.tasks.filterNot { it.id == id }) }
+        _state.update { s -> withRollups(s.copy(tasks = s.tasks.filterNot { it.id == id })) }
         if (!activeSession.isLocalMode) {
             runCatching { container.api.deleteTask(id) }.onFailure {
-                _state.update { s -> s.copy(tasks = backup) }
+                _state.update { s -> withRollups(s.copy(tasks = backup)) }
                 throw it
             }
+            _state.update { it.copy(goals = container.api.listGoals()) }
         }
     }
 
     // ---- TODOS ----
-    fun addTodo(title: String) = mutate("Daftar cek ditambahkan") {
+    fun addTodo(title: String, dueAt: String? = null, goalId: String? = null) = mutate("Checklist ditambahkan") {
+        val cleanGid = goalId?.takeIf { it.isNotBlank() }
         if (activeSession.isLocalMode) {
-            val item = TodoItem(LocalWorkspaceStore.newId("todo"), title, false)
-            _state.update { it.copy(todos = listOf(item) + it.todos) }
+            val item = TodoItem(LocalWorkspaceStore.newId("todo"), title, false, dueAt, cleanGid)
+            _state.update { withRollups(it.copy(todos = listOf(item) + it.todos)) }
         } else {
-            container.api.createTodo(title)
-            _state.update { it.copy(todos = container.api.listTodos()) }
+            container.api.createTodo(title, dueAt, cleanGid)
+            _state.update { it.copy(todos = container.api.listTodos(), goals = container.api.listGoals()) }
         }
     }
 
     fun toggleTodo(todo: TodoItem) = mutate(if (todo.done) "Ditandai belum selesai" else "Selesai") {
         val next = !todo.done
-        _state.update { s -> s.copy(todos = s.todos.map { if (it.id == todo.id) it.copy(done = next) else it }) }
-        if (!activeSession.isLocalMode) container.api.toggleTodo(todo.id, next)
+        _state.update { s -> withRollups(s.copy(todos = s.todos.map { if (it.id == todo.id) it.copy(done = next) else it })) }
+        if (!activeSession.isLocalMode) {
+            container.api.toggleTodo(todo.id, next)
+            _state.update { it.copy(goals = container.api.listGoals()) }
+        }
     }
 
     fun deleteTodo(id: String) = mutate("Todo dihapus") {
-        _state.update { s -> s.copy(todos = s.todos.filterNot { it.id == id }) }
-        if (!activeSession.isLocalMode) container.api.deleteTodo(id)
+        _state.update { s -> withRollups(s.copy(todos = s.todos.filterNot { it.id == id })) }
+        if (!activeSession.isLocalMode) {
+            container.api.deleteTodo(id)
+            _state.update { it.copy(goals = container.api.listGoals()) }
+        }
     }
 
     fun editTodoTitle(id: String, title: String) = mutate("Todo diperbarui") {
@@ -271,59 +288,69 @@ class WorkspaceController(private val container: AppContainer) {
 
     fun clearDoneTodos() = mutate("Todo selesai dibersihkan") {
         val toRemove = _state.value.todos.filter { it.done }
-        _state.update { s -> s.copy(todos = s.todos.filterNot { it.done }) }
+        _state.update { s -> withRollups(s.copy(todos = s.todos.filterNot { it.done })) }
         if (!activeSession.isLocalMode) {
             toRemove.forEach { runCatching { container.api.deleteTodo(it.id) } }
+            _state.update { it.copy(goals = container.api.listGoals()) }
         }
     }
 
     fun clearDoneTasks() = mutate("Tugas selesai dibersihkan") {
         val toRemove = _state.value.tasks.filter { it.status == "done" }
-        _state.update { s -> s.copy(tasks = s.tasks.filterNot { it.status == "done" }) }
+        _state.update { s -> withRollups(s.copy(tasks = s.tasks.filterNot { it.status == "done" })) }
         if (!activeSession.isLocalMode) {
             toRemove.forEach { runCatching { container.api.deleteTask(it.id) } }
+            _state.update { it.copy(goals = container.api.listGoals()) }
         }
     }
 
     fun completeAllOpenTodos() = mutate("Semua todo ditandai selesai") {
         val open = _state.value.todos.filter { !it.done }
-        _state.update { s -> s.copy(todos = s.todos.map { it.copy(done = true) }) }
+        _state.update { s -> withRollups(s.copy(todos = s.todos.map { it.copy(done = true) })) }
         if (!activeSession.isLocalMode) {
             open.forEach { runCatching { container.api.toggleTodo(it.id, true) } }
+            _state.update { it.copy(goals = container.api.listGoals()) }
         }
     }
 
     // ---- ALARMS ----
-    fun addAlarm(title: String, triggerAtIso: String, rrule: String? = null) = mutate("Alarm dibuat") {
+    fun addAlarm(title: String, triggerAtIso: String, rrule: String? = null, goalId: String? = null) = mutate("Alarm dibuat") {
+        val cleanGid = goalId?.takeIf { it.isNotBlank() }
         if (activeSession.isLocalMode) {
-            val item = AlarmItem(LocalWorkspaceStore.newId("alm"), title, triggerAtIso, rrule, true)
-            _state.update { it.copy(alarms = (it.alarms + item).sortedBy { a -> a.triggerAt }) }
+            val item = AlarmItem(LocalWorkspaceStore.newId("alm"), title, triggerAtIso, rrule, true, cleanGid)
+            _state.update { withRollups(it.copy(alarms = (it.alarms + item).sortedBy { a -> a.triggerAt })) }
         } else {
-            container.api.createAlarm(title, triggerAtIso, rrule)
-            _state.update { it.copy(alarms = container.api.listAlarms()) }
+            container.api.createAlarm(title, triggerAtIso, rrule, cleanGid)
+            _state.update { it.copy(alarms = container.api.listAlarms(), goals = container.api.listGoals()) }
         }
     }
 
-    fun editAlarm(id: String, title: String, triggerAtIso: String, rrule: String?, enabled: Boolean) = mutate("Alarm diperbarui") {
+    fun editAlarm(id: String, title: String, triggerAtIso: String, rrule: String?, enabled: Boolean, goalId: String? = null) = mutate("Alarm diperbarui") {
         _state.update { s ->
-            s.copy(alarms = s.alarms.map {
-                if (it.id == id) it.copy(title = title, triggerAt = triggerAtIso, rrule = rrule, enabled = enabled) else it
-            }.sortedBy { it.triggerAt })
+            withRollups(s.copy(alarms = s.alarms.map {
+                if (it.id == id) it.copy(title = title, triggerAt = triggerAtIso, rrule = rrule, enabled = enabled, goalId = goalId?.let { g -> g.ifBlank { null } } ?: it.goalId) else it
+            }.sortedBy { it.triggerAt }))
         }
-        if (!activeSession.isLocalMode) container.api.updateAlarm(id, title, triggerAtIso, rrule, enabled)
+        if (!activeSession.isLocalMode) {
+            container.api.updateAlarm(id, title, triggerAtIso, rrule, enabled, goalId)
+            _state.update { it.copy(goals = container.api.listGoals()) }
+        }
     }
 
     fun toggleAlarm(alarm: AlarmItem, enabled: Boolean) = mutate(if (enabled) "Alarm aktif" else "Alarm nonaktif") {
-        _state.update { s -> s.copy(alarms = s.alarms.map { if (it.id == alarm.id) it.copy(enabled = enabled) else it }) }
-        if (!activeSession.isLocalMode) container.api.toggleAlarm(alarm.id, enabled)
+        _state.update { s -> withRollups(s.copy(alarms = s.alarms.map { if (it.id == alarm.id) it.copy(enabled = enabled) else it })) }
+        if (!activeSession.isLocalMode) {
+            container.api.toggleAlarm(alarm.id, enabled)
+            _state.update { it.copy(goals = container.api.listGoals()) }
+        }
     }
 
     fun snoozeAlarm(alarm: AlarmItem, minutes: Int = 5) = mutate("Ditunda $minutes menit") {
         val next = java.time.Instant.now().plusSeconds(minutes * 60L).toString()
         _state.update { s ->
-            s.copy(alarms = s.alarms.map {
+            withRollups(s.copy(alarms = s.alarms.map {
                 if (it.id == alarm.id) it.copy(triggerAt = next, enabled = true) else it
-            }.sortedBy { it.triggerAt })
+            }.sortedBy { it.triggerAt }))
         }
         if (!activeSession.isLocalMode) container.api.snoozeAlarm(alarm.id, minutes)
     }
@@ -338,40 +365,50 @@ class WorkspaceController(private val container: AppContainer) {
 
     fun setAllAlarmsEnabled(enabled: Boolean) = mutate(if (enabled) "Semua alarm aktif" else "Semua alarm nonaktif") {
         val targets = _state.value.alarms.filter { it.enabled != enabled }
-        _state.update { s -> s.copy(alarms = s.alarms.map { it.copy(enabled = enabled) }) }
+        _state.update { s -> withRollups(s.copy(alarms = s.alarms.map { it.copy(enabled = enabled) })) }
         if (!activeSession.isLocalMode) {
             targets.forEach { runCatching { container.api.toggleAlarm(it.id, enabled) } }
         }
     }
 
     fun deleteAlarm(id: String) = mutate("Alarm dihapus") {
-        _state.update { s -> s.copy(alarms = s.alarms.filterNot { it.id == id }) }
-        if (!activeSession.isLocalMode) container.api.deleteAlarm(id)
+        _state.update { s -> withRollups(s.copy(alarms = s.alarms.filterNot { it.id == id })) }
+        if (!activeSession.isLocalMode) {
+            container.api.deleteAlarm(id)
+            _state.update { it.copy(goals = container.api.listGoals()) }
+        }
     }
 
     // ---- SCHEDULES ----
-    fun addSchedule(title: String, startIso: String, endIso: String, rrule: String? = null, description: String = "") = mutate("Jadwal disimpan") {
+    fun addSchedule(title: String, startIso: String, endIso: String, rrule: String? = null, description: String = "", goalId: String? = null) = mutate("Jadwal disimpan") {
+        val cleanGid = goalId?.takeIf { it.isNotBlank() }
         if (activeSession.isLocalMode) {
-            val item = ScheduleItem(LocalWorkspaceStore.newId("sch"), title, description, startIso, endIso, rrule, "local")
-            _state.update { it.copy(schedules = (it.schedules + item).sortedBy { sc -> sc.startAt }) }
+            val item = ScheduleItem(LocalWorkspaceStore.newId("sch"), title, description, startIso, endIso, rrule, cleanGid, "local")
+            _state.update { withRollups(it.copy(schedules = (it.schedules + item).sortedBy { sc -> sc.startAt })) }
         } else {
-            container.api.createSchedule(title, startIso, endIso, rrule, description)
-            _state.update { it.copy(schedules = container.api.listSchedules()) }
+            container.api.createSchedule(title, startIso, endIso, rrule, description, cleanGid)
+            _state.update { it.copy(schedules = container.api.listSchedules(), goals = container.api.listGoals()) }
         }
     }
 
-    fun editSchedule(id: String, title: String, startIso: String, endIso: String?, rrule: String?, description: String = "") = mutate("Jadwal diperbarui") {
+    fun editSchedule(id: String, title: String, startIso: String, endIso: String?, rrule: String?, description: String = "", goalId: String? = null) = mutate("Jadwal diperbarui") {
         _state.update { s ->
-            s.copy(schedules = s.schedules.map {
-                if (it.id == id) it.copy(title = title, description = description, startAt = startIso, endAt = endIso, rrule = rrule) else it
-            }.sortedBy { it.startAt })
+            withRollups(s.copy(schedules = s.schedules.map {
+                if (it.id == id) it.copy(title = title, description = description, startAt = startIso, endAt = endIso, rrule = rrule, goalId = goalId?.let { g -> g.ifBlank { null } } ?: it.goalId) else it
+            }.sortedBy { it.startAt }))
         }
-        if (!activeSession.isLocalMode) container.api.updateSchedule(id, title, startIso, endIso, rrule, description)
+        if (!activeSession.isLocalMode) {
+            container.api.updateSchedule(id, title, startIso, endIso, rrule, description, goalId)
+            _state.update { it.copy(goals = container.api.listGoals()) }
+        }
     }
 
     fun deleteSchedule(id: String) = mutate("Jadwal dihapus") {
-        _state.update { s -> s.copy(schedules = s.schedules.filterNot { it.id == id }) }
-        if (!activeSession.isLocalMode) container.api.deleteSchedule(id)
+        _state.update { s -> withRollups(s.copy(schedules = s.schedules.filterNot { it.id == id })) }
+        if (!activeSession.isLocalMode) {
+            container.api.deleteSchedule(id)
+            _state.update { it.copy(goals = container.api.listGoals()) }
+        }
     }
 
     // ---- HOLIDAYS ----
@@ -390,69 +427,156 @@ class WorkspaceController(private val container: AppContainer) {
         if (!activeSession.isLocalMode) container.api.deleteHoliday(id)
     }
 
-    // ---- GOALS ----
-    fun addGoal(title: String, target: Double, unit: String, description: String = "", deadline: String? = null) = mutate("Target dibuat") {
+    // ---- GOALS (Notion-style Target hubs) ----
+    fun addGoal(
+        title: String,
+        target: Double = 10.0,
+        unit: String = "item",
+        description: String = "",
+        deadline: String? = null,
+        status: String = "active",
+        priority: String = "medium",
+        category: String = "umum",
+        progressMode: String = "auto",
+    ) = mutate("Target dibuat") {
         val safeTarget = target.coerceAtLeast(1.0)
         if (activeSession.isLocalMode) {
-            val item = GoalItem(LocalWorkspaceStore.newId("goal"), title, description, safeTarget, 0.0, 0.0, unit.ifBlank { "unit" }, deadline)
-            _state.update { it.copy(goals = listOf(item) + it.goals) }
+            val item = GoalItem(
+                id = LocalWorkspaceStore.newId("goal"),
+                title = title,
+                description = description,
+                status = status,
+                priority = priority,
+                category = category,
+                progressMode = progressMode,
+                targetValue = safeTarget,
+                unit = unit.ifBlank { "item" },
+                deadline = deadline,
+            )
+            _state.update { withRollups(it.copy(goals = listOf(item) + it.goals)) }
         } else {
-            container.api.createGoal(title, safeTarget, unit.ifBlank { "unit" }, description, deadline)
+            container.api.createGoal(title, safeTarget, unit.ifBlank { "item" }, description, deadline, status, priority, category, progressMode)
             _state.update { it.copy(goals = container.api.listGoals()) }
         }
     }
 
-    fun editGoal(id: String, title: String, description: String, currentValue: Double, targetValue: Double, unit: String, deadline: String?) = mutate("Target diperbarui") {
+    fun editGoal(
+        id: String,
+        title: String,
+        description: String,
+        currentValue: Double,
+        targetValue: Double,
+        unit: String,
+        deadline: String?,
+        status: String = "active",
+        priority: String = "medium",
+        category: String = "umum",
+        progressMode: String = "auto",
+    ) = mutate("Target diperbarui") {
         val safeTarget = targetValue.coerceAtLeast(1.0)
         val clamped = currentValue.coerceAtLeast(0.0)
-        val pct = (clamped / safeTarget * 100.0).coerceIn(0.0, 100.0)
         _state.update { s ->
-            s.copy(goals = s.goals.map {
-                if (it.id == id) it.copy(title = title, description = description, currentValue = clamped, targetValue = safeTarget, progressPct = pct, unit = unit, deadline = deadline) else it
-            })
+            withRollups(s.copy(goals = s.goals.map {
+                if (it.id == id) it.copy(
+                    title = title, description = description, status = status, priority = priority,
+                    category = category, progressMode = progressMode, currentValue = clamped,
+                    targetValue = safeTarget, unit = unit, deadline = deadline
+                ) else it
+            }))
         }
-        if (!activeSession.isLocalMode) container.api.updateGoalFull(id, title, description, clamped, safeTarget, unit, deadline)
+        if (!activeSession.isLocalMode) {
+            container.api.updateGoalFull(id, title, description, clamped, safeTarget, unit, deadline, status, priority, category, progressMode)
+            _state.update { it.copy(goals = container.api.listGoals()) }
+        }
     }
 
     fun updateGoalValue(goal: GoalItem, newValue: Double) = mutate("Progres target diperbarui") {
         val clamped = newValue.coerceAtLeast(0.0)
-        val pct = (clamped / goal.targetValue.coerceAtLeast(1.0) * 100.0).coerceIn(0.0, 100.0)
         _state.update { s ->
-            s.copy(goals = s.goals.map {
-                if (it.id == goal.id) it.copy(currentValue = clamped, progressPct = pct) else it
-            })
+            withRollups(s.copy(goals = s.goals.map {
+                if (it.id == goal.id) it.copy(currentValue = clamped) else it
+            }))
         }
-        if (!activeSession.isLocalMode) container.api.updateGoal(goal.id, clamped)
+        if (!activeSession.isLocalMode) {
+            container.api.updateGoal(goal.id, clamped)
+            _state.update { it.copy(goals = container.api.listGoals()) }
+        }
     }
 
-    fun deleteGoal(id: String) = mutate("Target dihapus") {
-        _state.update { s -> s.copy(goals = s.goals.filterNot { it.id == id }) }
-        if (!activeSession.isLocalMode) container.api.deleteGoal(id)
+    fun linkItemToGoal(resource: String, itemId: String, goalId: String) = mutate(
+        if (goalId.isBlank()) "Item dilepas dari target" else "Item ditambahkan ke target"
+    ) {
+        val clean = goalId.ifBlank { null }
+        _state.update { s ->
+            withRollups(
+                when (resource) {
+                    "todos" -> s.copy(todos = s.todos.map { if (it.id == itemId) it.copy(goalId = clean) else it })
+                    "tasks" -> s.copy(tasks = s.tasks.map { if (it.id == itemId) it.copy(goalId = clean) else it })
+                    "schedules" -> s.copy(schedules = s.schedules.map { if (it.id == itemId) it.copy(goalId = clean) else it })
+                    "alarms" -> s.copy(alarms = s.alarms.map { if (it.id == itemId) it.copy(goalId = clean) else it })
+                    "notes" -> s.copy(notes = s.notes.map { if (it.id == itemId) it.copy(goalId = clean) else it })
+                    else -> s
+                }
+            )
+        }
+        if (!activeSession.isLocalMode) {
+            container.api.setItemGoalLink(resource, itemId, goalId)
+            _state.update { it.copy(goals = container.api.listGoals()) }
+        }
+    }
+
+    fun deleteGoal(id: String, cascade: Boolean = false) = mutate(
+        if (cascade) "Target & seluruh item terkait dihapus" else "Target dihapus (item dilepas)"
+    ) {
+        _state.update { s ->
+            val nextGoals = s.goals.filterNot { it.id == id }
+            if (cascade) {
+                s.copy(
+                    goals = nextGoals,
+                    todos = s.todos.filterNot { it.goalId == id },
+                    tasks = s.tasks.filterNot { it.goalId == id },
+                    schedules = s.schedules.filterNot { it.goalId == id },
+                    alarms = s.alarms.filterNot { it.goalId == id },
+                    notes = s.notes.filterNot { it.goalId == id },
+                )
+            } else {
+                s.copy(
+                    goals = nextGoals,
+                    todos = s.todos.map { if (it.goalId == id) it.copy(goalId = null) else it },
+                    tasks = s.tasks.map { if (it.goalId == id) it.copy(goalId = null) else it },
+                    schedules = s.schedules.map { if (it.goalId == id) it.copy(goalId = null) else it },
+                    alarms = s.alarms.map { if (it.goalId == id) it.copy(goalId = null) else it },
+                    notes = s.notes.map { if (it.goalId == id) it.copy(goalId = null) else it },
+                )
+            }
+        }
+        if (!activeSession.isLocalMode) container.api.deleteGoal(id, cascade)
     }
 
     // ---- NOTES ----
-    fun addNote(title: String, body: String, tags: String, pinned: Boolean = false) = mutate("Catatan disimpan") {
+    fun addNote(title: String, body: String, tags: String, pinned: Boolean = false, goalId: String? = null) = mutate("Catatan disimpan") {
         val now = java.time.Instant.now().toString()
+        val cleanGid = goalId?.takeIf { it.isNotBlank() }
         if (activeSession.isLocalMode) {
-            val item = NoteItem(LocalWorkspaceStore.newId("note"), title, body, tags, pinned, now)
-            _state.update { it.copy(notes = (listOf(item) + it.notes).sortedByDescending { n -> n.pinned }) }
+            val item = NoteItem(LocalWorkspaceStore.newId("note"), title, body, tags, pinned, cleanGid, now)
+            _state.update { withRollups(it.copy(notes = (listOf(item) + it.notes).sortedByDescending { n -> n.pinned })) }
         } else {
-            container.api.createNote(title, body, tags, pinned)
-            _state.update { it.copy(notes = container.api.listNotes()) }
+            container.api.createNote(title, body, tags, pinned, cleanGid)
+            _state.update { it.copy(notes = container.api.listNotes(), goals = container.api.listGoals()) }
         }
     }
 
-    fun updateNote(id: String, title: String, body: String, tags: String, pinned: Boolean? = null) = mutate("Catatan diperbarui") {
+    fun updateNote(id: String, title: String, body: String, tags: String, pinned: Boolean? = null, goalId: String? = null) = mutate("Catatan diperbarui") {
         val now = java.time.Instant.now().toString()
         if (activeSession.isLocalMode) {
             _state.update { s ->
-                s.copy(notes = s.notes.map {
-                    if (it.id == id) it.copy(title = title, body = body, tags = tags, pinned = pinned ?: it.pinned, updatedAt = now) else it
-                }.sortedByDescending { it.pinned })
+                withRollups(s.copy(notes = s.notes.map {
+                    if (it.id == id) it.copy(title = title, body = body, tags = tags, pinned = pinned ?: it.pinned, goalId = goalId?.let { g -> g.ifBlank { null } } ?: it.goalId, updatedAt = now) else it
+                }.sortedByDescending { it.pinned }))
             }
         } else {
-            container.api.updateNote(id, title, body, tags, pinned)
-            _state.update { it.copy(notes = container.api.listNotes()) }
+            container.api.updateNote(id, title, body, tags, pinned, goalId)
+            _state.update { it.copy(notes = container.api.listNotes(), goals = container.api.listGoals()) }
         }
     }
 
@@ -467,8 +591,59 @@ class WorkspaceController(private val container: AppContainer) {
     }
 
     fun deleteNote(id: String) = mutate("Catatan dihapus") {
-        _state.update { s -> s.copy(notes = s.notes.filterNot { it.id == id }) }
-        if (!activeSession.isLocalMode) container.api.deleteNote(id)
+        _state.update { s -> withRollups(s.copy(notes = s.notes.filterNot { it.id == id })) }
+        if (!activeSession.isLocalMode) {
+            container.api.deleteNote(id)
+            _state.update { it.copy(goals = container.api.listGoals()) }
+        }
+    }
+
+    private fun withRollups(s: WorkspaceUiState): WorkspaceUiState {
+        val today = java.time.LocalDate.now()
+        val updatedGoals = s.goals.map { g ->
+            val gTodos = s.todos.filter { it.goalId == g.id }
+            val gTasks = s.tasks.filter { it.goalId == g.id }
+            val gSch = s.schedules.count { it.goalId == g.id }
+            val gAlm = s.alarms.filter { it.goalId == g.id }
+            val gNotes = s.notes.count { it.goalId == g.id }
+            val tdDone = gTodos.count { it.done }
+            val tkDone = gTasks.count { it.status == "done" }
+            val tkProg = gTasks.count { it.status == "in_progress" }
+            val ckTot = gTodos.size + gTasks.size
+            val ckDone = tdDone + tkDone
+            val pct = if (g.progressMode == "auto" && ckTot > 0) {
+                (ckDone.toDouble() / ckTot.toDouble() * 100.0).coerceIn(0.0, 100.0)
+            } else {
+                (g.currentValue / g.targetValue.coerceAtLeast(1.0) * 100.0).coerceIn(0.0, 100.0)
+            }
+            val daysRem = g.deadline?.take(10)?.let { runCatching { java.time.temporal.ChronoUnit.DAYS.between(today, java.time.LocalDate.parse(it)) }.getOrNull() }
+            val overdue = daysRem != null && daysRem < 0 && pct < 100.0
+            val health = when {
+                pct >= 100.0 -> "completed"
+                overdue -> "overdue"
+                daysRem != null && daysRem <= 3 && pct < 70.0 -> "at_risk"
+                pct > 0.0 -> "on_track"
+                else -> "not_started"
+            }
+            g.copy(
+                progressPct = pct,
+                daysRemaining = daysRem,
+                isOverdue = overdue,
+                health = health,
+                todosTotal = gTodos.size,
+                todosDone = tdDone,
+                tasksTotal = gTasks.size,
+                tasksDone = tkDone,
+                tasksInProgress = tkProg,
+                checklistTotal = ckTot,
+                checklistDone = ckDone,
+                schedulesCount = gSch,
+                alarmsCount = gAlm.size,
+                alarmsActiveCount = gAlm.count { it.enabled },
+                notesCount = gNotes,
+            )
+        }
+        return s.copy(goals = updatedGoals)
     }
 
     // ---- GEOFENCES ----

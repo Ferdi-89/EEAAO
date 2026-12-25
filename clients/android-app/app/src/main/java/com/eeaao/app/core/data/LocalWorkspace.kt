@@ -69,33 +69,35 @@ class LocalWorkspaceStore(private val context: Context) {
             fun at(dayOffset: Long, hour: Int, min: Int = 0): String =
                 today.plusDays(dayOffset).atTime(hour, min).atZone(zone).toInstant().toString()
 
+            val gVps = "goal-vps-launch"
+            val gHabit = "goal-daily-focus"
             return LocalWorkspaceSnapshot(
                 tasks = listOf(
-                    TaskItem(newId("task"), "Hubungkan VPS Cloudflare Tunnel", "Isi URL HTTPS server di Pengaturan atau Login", "high", "pending", at(0, 10), "vps,setup", "local"),
-                    TaskItem(newId("task"), "Tinjau jadwal mingguan", "Atur prioritas dan target minggu ini", "medium", "in_progress", at(0, 14), "rencana", "local"),
-                    TaskItem(newId("task"), "Uji aplikasi EEAAO di HP", "Coba buat tugas, alarm, catatan, dan peta", "low", "done", at(0, 9), "android", "local"),
+                    TaskItem(newId("task"), "Hubungkan VPS Cloudflare Tunnel", "Isi URL HTTPS server di Pengaturan atau Login", "high", "pending", at(0, 10), "vps,setup", gVps, "local"),
+                    TaskItem(newId("task"), "Tinjau jadwal mingguan", "Atur prioritas dan target minggu ini", "medium", "in_progress", at(0, 14), "rencana", gHabit, "local"),
+                    TaskItem(newId("task"), "Uji aplikasi EEAAO di HP", "Coba buat tugas, alarm, catatan, dan peta", "low", "done", at(0, 9), "android", gVps, "local"),
                 ),
                 todos = listOf(
-                    TodoItem(newId("todo"), "Cek backup konfigurasi /etc/eeaao", false),
-                    TodoItem(newId("todo"), "Pasang eeaao-android-service (headless)", false),
-                    TodoItem(newId("todo"), "Pilih tema Soft Light atau Soft Dark", true),
+                    TodoItem(newId("todo"), "Cek backup konfigurasi /etc/eeaao", false, null, gVps),
+                    TodoItem(newId("todo"), "Pasang eeaao-android-service (headless)", false, null, gVps),
+                    TodoItem(newId("todo"), "Pilih tema Soft Light atau Soft Dark", true, null, gHabit),
                 ),
                 alarms = listOf(
-                    AlarmItem(newId("alm"), "Mulai fokus pagi", at(0, 8, 30), "FREQ=DAILY", true),
-                    AlarmItem(newId("alm"), "Evaluasi progres harian", at(0, 20, 0), "FREQ=DAILY", true),
+                    AlarmItem(newId("alm"), "Mulai fokus pagi", at(0, 8, 30), "FREQ=DAILY", true, gHabit),
+                    AlarmItem(newId("alm"), "Evaluasi progres VPS", at(0, 20, 0), "FREQ=DAILY", true, gVps),
                 ),
                 schedules = listOf(
-                    ScheduleItem(newId("sch"), "Perencanaan Hari Ini", "Tinjau agenda & prioritas", at(0, 9, 0), at(0, 10, 0), null, "local"),
-                    ScheduleItem(newId("sch"), "Deep Work — Proyek Utama", "Sesi fokus tanpa gangguan", at(0, 13, 30), at(0, 15, 30), null, "local"),
-                    ScheduleItem(newId("sch"), "Olahraga ringan", "Target 30 menit", at(1, 7, 0), at(1, 7, 45), "FREQ=DAILY", "local"),
+                    ScheduleItem(newId("sch"), "Perencanaan Hari Ini", "Tinjau agenda & prioritas", at(0, 9, 0), at(0, 10, 0), null, gHabit, "local"),
+                    ScheduleItem(newId("sch"), "Deploy & Tunnel Check", "Pastikan 6 service aktif", at(0, 13, 30), at(0, 15, 30), null, gVps, "local"),
+                    ScheduleItem(newId("sch"), "Olahraga ringan", "Target 30 menit", at(1, 7, 0), at(1, 7, 45), "FREQ=DAILY", gHabit, "local"),
                 ),
                 goals = listOf(
-                    GoalItem(newId("goal"), "Selesaikan setup VPS EEAAO", "Deploy binary Rust & cloudflared", 5.0, 3.0, 60.0, "langkah", today.plusDays(7).toString()),
-                    GoalItem(newId("goal"), "Catatan harian konsisten", "Tulis refleksi singkat tiap malam", 7.0, 2.0, 28.6, "hari", today.plusDays(14).toString()),
+                    GoalItem(id = gVps, title = "Selesaikan setup VPS EEAAO", description = "Satukan checklist deploy, jadwal tunnel, alarm cek server, dan catatan port.", status = "active", priority = "high", category = "server", progressMode = "auto", targetValue = 4.0, currentValue = 0.0, progressPct = 25.0, unit = "item", deadline = today.plusDays(7).toString()),
+                    GoalItem(id = gHabit, title = "Ritme fokus harian", description = "Gabungan alarm pagi, jadwal perencanaan, dan checklist kebiasaan.", status = "on_track", priority = "medium", category = "pribadi", progressMode = "auto", targetValue = 2.0, currentValue = 0.0, progressPct = 50.0, unit = "item", deadline = today.plusDays(14).toString()),
                 ),
                 notes = listOf(
-                    NoteItem(newId("note"), "Selamat datang di EEAAO Mode Lokal", "Anda dapat langsung mencoba membuat tugas, alarm, jadwal, target, dan catatan. Saat VPS Cloudflare Tunnel aktif, hubungkan dari tab Pengaturan → Masuk ke Server.", "panduan,lokal", true, at(0, 8)),
-                    NoteItem(newId("note"), "Alamat Port Server EEAAO", "Gateway: 127.0.0.1:5555 (di-tunnel via cloudflared). Internal: planner 5556, notify 5557, telemetry 5558, accounts 5559, ai 5560.", "server,vps", false, at(0, 8)),
+                    NoteItem(newId("note"), "Selamat datang di EEAAO Mode Lokal", "Setiap Target kini mengelompokkan alarm, jadwal, tugas, todo, dan catatan. Progres otomatis naik setiap kali todo/tugas dicentang.", "panduan,lokal", true, gHabit, at(0, 8)),
+                    NoteItem(newId("note"), "Alamat Port Server EEAAO", "Gateway: 127.0.0.1:5555 (di-tunnel via cloudflared). Internal: planner 5556, notify 5557, telemetry 5558, accounts 5559, ai 5560.", "server,vps", false, gVps, at(0, 8)),
                 ),
                 holidays = listOf(
                     HolidayItem(newId("hol"), "${today.year}-12-25", "Hari Raya Natal", "ID", true, "builtin"),

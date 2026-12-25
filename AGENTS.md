@@ -36,7 +36,7 @@
 - `services/notify` (`:5557`) — persistent scheduler with exponential backoff, ntfy, FCM/WebPush adapters, WS fan-out.
 - `services/telemetry` (`:5558`) — device telemetry batch/summary/retention + Find My Phone + Haversine geofences.
 - `services/accounts` (`:5559`) — devices, sessions, OAuth vault metadata-only health, login alerts.
-- `services/ai` (`:5560`) — Custom OpenAI-compatible LLM client, 76-tool registry (full CRUD, unlimited loop w/ duplicate-call brake), guardrails, approvals, reports, MCP server.
+- `services/ai` (`:5560`) — Custom OpenAI-compatible LLM client, 77-tool registry (full CRUD, unlimited loop w/ duplicate-call brake), guardrails, approvals, reports, MCP server.
 - `clients/android-service` — headless Kotlin Android service for FMP & telemetry.
 - `tests/smoke_test.sh` — end-to-end curl/jq verification script for phases 1–3.
 - `.github/workflows/ci.yml` — Linux CI (`cargo test --workspace` + release build + binary sizes).

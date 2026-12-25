@@ -851,7 +851,7 @@
               <div class="ai-composer">
                 <textarea id="aiChatInput" rows="1" placeholder="Ketik perintah atau tanyakan sesuatu ke EEAAO..."></textarea>
                 <div class="ai-composer-bar">
-                  <span class="muted" style="font-size:11.5px" id="aiComposerHint">Enter kirim · Shift+Enter baris baru · MCP 32 tools</span>
+                  <span class="muted" style="font-size:11.5px" id="aiComposerHint">Enter kirim · Shift+Enter baris baru · MCP 77 tools</span>
                   <button class="btn-primary ai-send-btn" id="aiChatBtn">
                     <span>Kirim</span>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
@@ -1306,10 +1306,9 @@ async function loadPlanner() {
   </div>`).join('') || '<div class="empty">Belum ada alarm.</div>';
 
   $('goalsList').innerHTML = goals.map((g) => `<div class="item" style="flex-direction:column;align-items:stretch">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <div class="item-title">${esc(g.title)}</div>
-      <div class="row"><span class="badge info">${g.current_value}/${g.target_value} ${esc(g.unit)}</span>
-      <button class="btn-sm" onclick="bumpGoal('${g.id}', ${g.current_value + 1})">+1</button>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <div><div class="item-title">${esc(g.title)}</div><div class="item-sub">${esc(g.category || 'umum')} · ceklis ${g.checklist_done ?? 0}/${g.checklist_total ?? 0} · jadwal ${g.schedules_count ?? 0} · alarm ${g.alarms_count ?? 0} · catatan ${g.notes_count ?? 0}${g.deadline ? ' · tenggat ' + esc(g.deadline) : ''}</div></div>
+      <div class="row"><span class="badge ${g.health === 'completed' ? 'ok' : g.health === 'overdue' ? 'err' : g.health === 'at_risk' ? 'warn' : 'info'}">${Math.round(g.progress_pct || 0)}% · ${esc(g.health || g.status || 'active')}</span>
       <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/goals/${g.id}', loadPlanner)">×</button></div>
     </div>
     <div class="progress"><span style="width:${Math.min(100, g.progress_pct || 0)}%"></span></div>

@@ -113,38 +113,81 @@ try {
   const mcpList = await request('/api/v1/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/list' });
   assert.ok(!mcpList.result.tools.some(t => t.name === 'system.list_connections'));
   for (const requiredTool of ['planner.create_schedule', 'planner.update_schedule', 'planner.delete_schedule',
-    'planner.create_alarm', 'planner.snooze_alarm', 'planner.create_goal', 'planner.update_goal',
+    'planner.create_alarm', 'planner.snooze_alarm', 'planner.create_goal', 'planner.get_goal_detail', 'planner.update_goal',
     'planner.list_notes', 'planner.create_note', 'planner.update_note', 'planner.delete_note', 'planner.delete_holiday']) {
     assert.ok(mcpList.result.tools.some(t => t.name === requiredTool), 'missing tool ' + requiredTool);
   }
   await request('/api/v1/planner/tasks', {title:'PC smoke'});
   assert.ok((await request('/api/v1/planner/tasks')).some(t => t.title === 'PC smoke'));
-  // End-to-end AI tool write verification (create schedule, alarm + snooze, goal, note)
+  // End-to-end AI tool write verification + Notion-style Goal relational rollup
+  const gl = await request('/api/v1/ai/tools/planner.create_goal/invoke', {
+    arguments: { title: 'AI Goal Smoke', category: 'Smoke', priority: 'high', status: 'active', progress_mode: 'auto', deadline: '2027-01-10', target_value: 10, current_value: 0, unit: 'kali' },
+  });
+  assert.equal(gl.result.progress_mode, 'auto');
+  assert.equal(gl.result.category, 'Smoke');
   const sch = await request('/api/v1/ai/tools/planner.create_schedule/invoke', {
-    arguments: { title: 'AI Rapat Smoke', start_at: '2026-12-26T02:00:00Z', end_at: '2026-12-26T03:00:00Z', rrule: 'FREQ=WEEKLY' },
+    arguments: { title: 'AI Rapat Smoke', start_at: '2026-12-26T02:00:00Z', end_at: '2026-12-26T03:00:00Z', rrule: 'FREQ=WEEKLY', goal_id: gl.result.id },
   });
   assert.equal(sch.status, 'executed');
   const alm = await request('/api/v1/ai/tools/planner.create_alarm/invoke', {
-    arguments: { title: 'AI Alarm Smoke', trigger_at: '2026-12-27T01:00:00Z' },
+    arguments: { title: 'AI Alarm Smoke', trigger_at: '2026-12-27T01:00:00Z', goal_id: gl.result.id },
   });
   assert.equal(alm.status, 'executed');
   const snz = await request('/api/v1/ai/tools/planner.snooze_alarm/invoke', {
     arguments: { id: alm.result.id, minutes: 10 },
   });
   assert.equal(snz.result.snoozed_minutes, 10);
-  const gl = await request('/api/v1/ai/tools/planner.create_goal/invoke', {
-    arguments: { title: 'AI Goal Smoke', target_value: 10, current_value: 2, unit: 'kali' },
+  const td1 = await request('/api/v1/planner/todos', { title: 'Goal Todo Done', goal_id: gl.result.id });
+  const tdDoneRes = await fetch(base + '/api/v1/planner/todos/' + td1.id, {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ done: true }),
   });
-  assert.equal(gl.result.progress_pct, 20);
+  assert.ok(tdDoneRes.ok, 'PATCH todo done failed');
+  const tk1 = await request('/api/v1/planner/tasks', { title: 'Goal Task Open', priority: 'high', goal_id: gl.result.id });
   const nt = await request('/api/v1/ai/tools/planner.create_note/invoke', {
-    arguments: { title: 'AI Note Smoke', body: 'Hello FTS5', tags: 'smoke', pinned: true },
+    arguments: { title: 'AI Note Smoke', body: 'Hello FTS5', tags: 'smoke', pinned: true, goal_id: gl.result.id },
   });
   assert.equal(nt.result.pinned, true);
+  const gDetail = await request('/api/v1/planner/goals/' + gl.result.id);
+  assert.equal(gDetail.goal.todos_done, 1);
+  assert.equal(gDetail.goal.todos_total, 1);
+  assert.equal(gDetail.goal.tasks_total, 1);
+  assert.equal(gDetail.goal.checklist_total, 2);
+  assert.equal(gDetail.goal.checklist_done, 1);
+  assert.equal(gDetail.goal.progress_pct, 50);
+  assert.equal(gDetail.goal.schedules_count, 1);
+  assert.equal(gDetail.goal.alarms_count, 1);
+  assert.equal(gDetail.goal.notes_count, 1);
+  assert.equal(gDetail.todos.length, 1);
+  assert.equal(gDetail.tasks.length, 1);
+  assert.equal(gDetail.schedules.length, 1);
+  assert.equal(gDetail.alarms.length, 1);
+  assert.equal(gDetail.notes.length, 1);
+  // Default DELETE unlinks children (does not delete them)
+  const delUnlink = await fetch(base + '/api/v1/planner/goals/' + gl.result.id, {
+    method: 'DELETE',
+    headers: { Authorization: 'Bearer ' + token },
+  });
+  assert.equal(delUnlink.status, 204);
+  const remainingTodos = await request('/api/v1/planner/todos');
+  assert.ok(remainingTodos.some(t => t.id === td1.id && t.goal_id === null), 'default delete should unlink todo');
+  // Cascade DELETE removes linked children
+  const gl2 = await request('/api/v1/planner/goals', { title: 'Cascade Goal Smoke', progress_mode: 'auto' });
+  const td2 = await request('/api/v1/planner/todos', { title: 'Cascade Todo', goal_id: gl2.id });
+  const delCascade = await fetch(base + '/api/v1/planner/goals/' + gl2.id + '?cascade=true', {
+    method: 'DELETE',
+    headers: { Authorization: 'Bearer ' + token },
+  });
+  assert.equal(delCascade.status, 204);
+  const afterCascadeTodos = await request('/api/v1/planner/todos');
+  assert.ok(!afterCascadeTodos.some(t => t.id === td2.id), 'cascade delete should remove linked todo');
   await request('/api/v1/ai/tools/planner.delete_note/invoke', { arguments: { id: nt.result.id } });
   await request('/api/v1/ai/tools/planner.delete_schedule/invoke', { arguments: { id: sch.result.id } });
   await request('/api/v1/ai/tools/planner.delete_alarm/invoke', { arguments: { id: alm.result.id } });
-  await request('/api/v1/ai/tools/planner.delete_goal/invoke', { arguments: { id: gl.result.id } });
-  console.log('PASS: admin and PC interfaces, role enforcement, full AI CRUD tools, planner write');
+  await fetch(base + '/api/v1/planner/todos/' + td1.id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+  await fetch(base + '/api/v1/planner/tasks/' + tk1.id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+  console.log('PASS: admin and PC interfaces, role enforcement, full AI CRUD tools, Notion Goal rollup & cascade');
   console.log('PASS: 6 services, UI, login, service status, skipped and mixed delivery, planner, AI');
 } finally {
   for (const server of reservations) if (server.listening) server.close();

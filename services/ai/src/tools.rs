@@ -54,7 +54,7 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
         tool(
             "planner.create_alarm",
             "planner",
-            "Create a new alarm with optional RRULE recurrence (e.g. FREQ=DAILY, FREQ=WEEKLY, FREQ=MONTHLY).",
+            "Create a new alarm with optional RRULE recurrence and optional goal_id to attach it to a Target/Goal.",
             AiRiskTier::LowWrite,
             "planner:write",
             json!({
@@ -63,7 +63,8 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
                     "title": { "type": "string" },
                     "trigger_at": { "type": "string", "description": "RFC3339 timestamp, e.g. 2026-12-26T00:00:00Z" },
                     "rrule": { "type": "string", "description": "Optional RRULE like FREQ=DAILY, FREQ=WEEKLY, FREQ=MONTHLY" },
-                    "enabled": { "type": "boolean" }
+                    "enabled": { "type": "boolean" },
+                    "goal_id": { "type": "string", "description": "Optional Target/Goal ID this alarm belongs to" }
                 },
                 "required": ["title", "trigger_at"]
             }),
@@ -71,7 +72,7 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
         tool(
             "planner.update_alarm",
             "planner",
-            "Update an existing alarm (title, trigger_at, rrule, enabled).",
+            "Update an existing alarm (title, trigger_at, rrule, enabled, goal_id; pass empty goal_id to unlink).",
             AiRiskTier::LowWrite,
             "planner:write",
             json!({
@@ -81,7 +82,8 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
                     "title": { "type": "string" },
                     "trigger_at": { "type": "string" },
                     "rrule": { "type": "string" },
-                    "enabled": { "type": "boolean" }
+                    "enabled": { "type": "boolean" },
+                    "goal_id": { "type": "string" }
                 },
                 "required": ["id"]
             }),
@@ -154,7 +156,7 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
         tool(
             "planner.create_schedule",
             "planner",
-            "Create a new calendar event / schedule with optional end_at, description, timezone, and RRULE recurrence.",
+            "Create a new calendar event / schedule with optional end_at, description, timezone, RRULE, and goal_id.",
             AiRiskTier::LowWrite,
             "planner:write",
             json!({
@@ -165,7 +167,8 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
                     "start_at": { "type": "string", "description": "RFC3339 timestamp" },
                     "end_at": { "type": "string", "description": "Optional RFC3339 timestamp >= start_at" },
                     "rrule": { "type": "string", "description": "Optional RRULE like FREQ=DAILY, FREQ=WEEKLY, FREQ=MONTHLY, FREQ=YEARLY" },
-                    "timezone": { "type": "string" }
+                    "timezone": { "type": "string" },
+                    "goal_id": { "type": "string" }
                 },
                 "required": ["title", "start_at"]
             }),
@@ -173,7 +176,7 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
         tool(
             "planner.update_schedule",
             "planner",
-            "Update an existing calendar schedule by ID.",
+            "Update an existing calendar schedule by ID (supports linking/unlinking goal_id).",
             AiRiskTier::LowWrite,
             "planner:write",
             json!({
@@ -184,7 +187,8 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
                     "description": { "type": "string" },
                     "start_at": { "type": "string" },
                     "end_at": { "type": "string" },
-                    "rrule": { "type": "string" }
+                    "rrule": { "type": "string" },
+                    "goal_id": { "type": "string" }
                 },
                 "required": ["id"]
             }),
@@ -215,7 +219,7 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
         tool(
             "planner.create_task",
             "planner",
-            "Create a new task with optional description, priority (low|medium|high), due_at, and tags.",
+            "Create a new task with optional description, priority, due_at, tags, and goal_id.",
             AiRiskTier::LowWrite,
             "planner:write",
             json!({
@@ -225,7 +229,8 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
                     "description": { "type": "string" },
                     "priority": { "type": "string", "enum": ["low", "medium", "high"] },
                     "due_at": { "type": "string", "description": "Optional RFC3339 deadline" },
-                    "tags": { "type": "string" }
+                    "tags": { "type": "string" },
+                    "goal_id": { "type": "string" }
                 },
                 "required": ["title"]
             }),
@@ -233,7 +238,7 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
         tool(
             "planner.update_task",
             "planner",
-            "Update an existing task (title, description, priority, status: pending|in_progress|done, due_at, tags).",
+            "Update an existing task (title, description, priority, status, due_at, tags, goal_id).",
             AiRiskTier::LowWrite,
             "planner:write",
             json!({
@@ -245,7 +250,8 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
                     "priority": { "type": "string", "enum": ["low", "medium", "high"] },
                     "status": { "type": "string", "enum": ["pending", "in_progress", "done"] },
                     "due_at": { "type": "string" },
-                    "tags": { "type": "string" }
+                    "tags": { "type": "string" },
+                    "goal_id": { "type": "string" }
                 },
                 "required": ["id"]
             }),
@@ -276,14 +282,15 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
         tool(
             "planner.create_todo",
             "planner",
-            "Create a quick checklist todo item with optional due_at.",
+            "Create a quick checklist todo item with optional due_at and goal_id (checked todos auto-drive Target progress).",
             AiRiskTier::LowWrite,
             "planner:write",
             json!({
                 "type": "object",
                 "properties": {
                     "title": { "type": "string" },
-                    "due_at": { "type": "string" }
+                    "due_at": { "type": "string" },
+                    "goal_id": { "type": "string" }
                 },
                 "required": ["title"]
             }),
@@ -291,7 +298,7 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
         tool(
             "planner.update_todo",
             "planner",
-            "Update a todo item (rename title or toggle done boolean).",
+            "Update a todo item (rename title, toggle done boolean, or change/unlink goal_id).",
             AiRiskTier::LowWrite,
             "planner:write",
             json!({
@@ -299,7 +306,8 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
                 "properties": {
                     "id": { "type": "string" },
                     "title": { "type": "string" },
-                    "done": { "type": "boolean" }
+                    "done": { "type": "boolean" },
+                    "goal_id": { "type": "string" }
                 },
                 "required": ["id"]
             }),
@@ -317,20 +325,32 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
             }),
         ),
         // =====================================================================
-        // PLANNER — GOALS / TARGET (Full CRUD)
+        // PLANNER — GOALS / TARGET (Notion-style grouped workspace hubs)
         // =====================================================================
         tool(
             "planner.list_goals",
             "planner",
-            "List all goals and their progress percentages.",
+            "List all Targets/Goals with automatic rollup stats (todos_done/total, tasks_done/total, schedules_count, alarms_count, notes_count, progress_pct, days_remaining, health).",
             AiRiskTier::Read,
             "planner:read",
             json!({ "type": "object", "properties": {} }),
         ),
         tool(
+            "planner.get_goal_detail",
+            "planner",
+            "Get a complete Notion-style Target/Goal page with properties, rollups, and all grouped todos, tasks, schedules, alarms, and notes.",
+            AiRiskTier::Read,
+            "planner:read",
+            json!({
+                "type": "object",
+                "properties": { "id": { "type": "string" } },
+                "required": ["id"]
+            }),
+        ),
+        tool(
             "planner.create_goal",
             "planner",
-            "Create a new measurable goal / target.",
+            "Create a new Notion-style Target/Goal container that groups alarms, schedules, tasks, todos, and notes. Defaults to progress_mode='auto' (computed from checked todos & done tasks).",
             AiRiskTier::LowWrite,
             "planner:write",
             json!({
@@ -338,18 +358,22 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
                 "properties": {
                     "title": { "type": "string" },
                     "description": { "type": "string" },
+                    "status": { "type": "string", "enum": ["not_started", "active", "on_track", "at_risk", "completed", "archived"] },
+                    "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+                    "category": { "type": "string" },
+                    "progress_mode": { "type": "string", "enum": ["auto", "manual"] },
                     "target_value": { "type": "number" },
                     "current_value": { "type": "number" },
                     "unit": { "type": "string" },
-                    "deadline": { "type": "string" }
+                    "deadline": { "type": "string", "description": "YYYY-MM-DD" }
                 },
-                "required": ["title", "target_value"]
+                "required": ["title"]
             }),
         ),
         tool(
             "planner.update_goal",
             "planner",
-            "Update a goal's title, description, current_value, target_value, unit, or deadline.",
+            "Update a Target/Goal's title, description, status, priority, category, progress_mode, deadline, or manual values.",
             AiRiskTier::LowWrite,
             "planner:write",
             json!({
@@ -358,6 +382,10 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
                     "id": { "type": "string" },
                     "title": { "type": "string" },
                     "description": { "type": "string" },
+                    "status": { "type": "string", "enum": ["not_started", "active", "on_track", "at_risk", "completed", "archived"] },
+                    "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+                    "category": { "type": "string" },
+                    "progress_mode": { "type": "string", "enum": ["auto", "manual"] },
                     "current_value": { "type": "number" },
                     "target_value": { "type": "number" },
                     "unit": { "type": "string" },
@@ -369,12 +397,15 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
         tool(
             "planner.delete_goal",
             "planner",
-            "Delete a goal by ID.",
+            "Delete a Target/Goal by ID (set cascade=true to also delete grouped items; default unlinks items cleanly).",
             AiRiskTier::LowWrite,
             "planner:write",
             json!({
                 "type": "object",
-                "properties": { "id": { "type": "string" } },
+                "properties": {
+                    "id": { "type": "string" },
+                    "cascade": { "type": "boolean" }
+                },
                 "required": ["id"]
             }),
         ),
@@ -404,7 +435,7 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
         tool(
             "planner.create_note",
             "planner",
-            "Create a new searchable note with optional body, comma-separated tags, and pinned flag.",
+            "Create a new searchable note with optional body, comma-separated tags, pinned flag, and goal_id.",
             AiRiskTier::LowWrite,
             "planner:write",
             json!({
@@ -413,7 +444,8 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
                     "title": { "type": "string" },
                     "body": { "type": "string" },
                     "tags": { "type": "string" },
-                    "pinned": { "type": "boolean" }
+                    "pinned": { "type": "boolean" },
+                    "goal_id": { "type": "string" }
                 },
                 "required": ["title"]
             }),
@@ -421,7 +453,7 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
         tool(
             "planner.update_note",
             "planner",
-            "Update an existing note (title, body, tags, pinned).",
+            "Update an existing note (title, body, tags, pinned, goal_id).",
             AiRiskTier::LowWrite,
             "planner:write",
             json!({
@@ -431,7 +463,8 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
                     "title": { "type": "string" },
                     "body": { "type": "string" },
                     "tags": { "type": "string" },
-                    "pinned": { "type": "boolean" }
+                    "pinned": { "type": "boolean" },
+                    "goal_id": { "type": "string" }
                 },
                 "required": ["id"]
             }),
@@ -1149,17 +1182,26 @@ pub async fn dispatch_http_tool(
         ),
         // Planner — Goals
         "planner.list_goals" => (Method::GET, format!("http://{}/goals", s.planner_bind), None),
+        "planner.get_goal_detail" => (
+            Method::GET,
+            format!("http://{}/goals/{}", s.planner_bind, id_enc()),
+            None,
+        ),
         "planner.create_goal" => (Method::POST, format!("http://{}/goals", s.planner_bind), Some(args.clone())),
         "planner.update_goal" => (
             Method::PATCH,
             format!("http://{}/goals/{}", s.planner_bind, id_enc()),
             Some(body_without_id(args)),
         ),
-        "planner.delete_goal" => (
-            Method::DELETE,
-            format!("http://{}/goals/{}", s.planner_bind, id_enc()),
-            None,
-        ),
+        "planner.delete_goal" => {
+            let cascade = args.get("cascade").and_then(|v| v.as_bool()).unwrap_or(false);
+            let q = if cascade { "?cascade=true" } else { "" };
+            (
+                Method::DELETE,
+                format!("http://{}/goals/{}{q}", s.planner_bind, id_enc()),
+                None,
+            )
+        }
         // Planner — Notes
         "planner.list_notes" => (Method::GET, format!("http://{}/notes", s.planner_bind), None),
         "planner.search_notes" => {
@@ -1425,7 +1467,7 @@ mod tests {
             "planner.list_schedules", "planner.expand_schedules", "planner.create_schedule", "planner.update_schedule", "planner.delete_schedule",
             "planner.list_tasks", "planner.create_task", "planner.update_task", "planner.delete_task",
             "planner.list_todos", "planner.create_todo", "planner.update_todo", "planner.delete_todo",
-            "planner.list_goals", "planner.create_goal", "planner.update_goal", "planner.delete_goal",
+            "planner.list_goals", "planner.get_goal_detail", "planner.create_goal", "planner.update_goal", "planner.delete_goal",
             "planner.list_notes", "planner.search_notes", "planner.create_note", "planner.update_note", "planner.delete_note",
             "planner.list_holidays", "planner.create_holiday", "planner.delete_holiday", "planner.sync_holidays",
             "notify.list_jobs", "notify.create_job", "notify.cancel_job", "notify.send",
