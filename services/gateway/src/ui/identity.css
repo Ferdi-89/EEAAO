@@ -1,0 +1,47 @@
+/* Shared sign-in shell. The artwork is local, static and optional. */
+.ee-mark {
+  display:inline-grid; place-items:center; flex:none; width:36px; height:36px;
+  border-radius:11px; background:#5652d8; color:white;
+}
+.ee-mark::before {
+  content:""; width:18px; height:15px; background:currentColor; transform:skew(-12deg);
+  clip-path:polygon(0 0,100% 0,100% 22%,0 22%,0 39%,73% 39%,73% 61%,0 61%,0 78%,100% 78%,100% 100%,0 100%);
+}
+.ee-word {display:flex; align-items:center; gap:12px; font:700 18px/1 "Segoe UI",sans-serif; letter-spacing:.1em}
+#access,#loginOverlay {
+  background:#fafbfe; position:fixed; inset:0; z-index:50; overflow:auto; padding:0;
+  display:grid; grid-template-columns: minmax(0,1fr) minmax(480px,1fr); color:#142039; align-items:stretch;
+}
+.ee-cover {
+  background:radial-gradient(ellipse at 74% 50%,#2f4088 0,transparent 69%),linear-gradient(145deg,#101934,#151b46);
+  color:white; position:relative; display:flex; flex-direction:column; justify-content:space-between;
+  padding:clamp(34px,5vw,84px); overflow:hidden; min-height:620px; isolation:isolate;
+}
+.ee-cover::before {content:""; position:absolute; inset:0; background:radial-gradient(#a6baff30 .9px,transparent 1px) 0 0/22px 22px; z-index:-1; mask-image:linear-gradient(150deg,black,transparent 88%)}
+.ee-cover .ee-mark {background:#fff;color:#4548bd}
+.ee-cover img {width:min(116%,690px); height:clamp(245px,44vh,510px); margin:0 -8%; object-fit:contain; align-self:center}
+.ee-cover strong {display:block; font-size:clamp(30px,3.2vw,54px); line-height:1.1; letter-spacing:-.045em; font-weight:600; max-width:14em}
+.ee-cover p {font-size:15px; color:#c5cfec; max-width:410px; margin:16px 0 0; line-height:1.6}
+.ee-auth {width:min(390px,82%); margin:auto; padding:44px 0; font:15px/1.55 "Segoe UI",sans-serif}
+.ee-auth .ee-word{display:none}
+.ee-auth .eyebrow {color:#524cd0; font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase}
+.ee-auth h1 {font-size:clamp(29px,2.5vw,38px); line-height:1.2; letter-spacing:-.04em; margin:12px 0 8px; color:#15223b}
+.ee-auth p {color:#626e85; margin:0 0 28px; font-size:14px}
+.ee-auth label {display:block; font-size:13px; font-weight:600; color:#35435b; margin-bottom:18px}
+.ee-auth input:not([type=checkbox]) {display:block; background:white; color:#1c2a41; border:1px solid #d5dae5; border-radius:10px; box-shadow:0 2px 3px #17234606; padding:13px 14px; width:100%; min-height:48px; font:15px "Segoe UI",sans-serif; margin-top:7px}
+.ee-auth input:focus {outline:3px solid #5652d826; border-color:#5652d8}
+.ee-auth .show {display:flex; gap:9px; align-items:center; font-weight:400}
+.ee-auth input[type=checkbox] {width:16px; height:16px; margin:0; accent-color:#5652d8}
+.ee-auth button[type=submit] {width:100%; color:white; font:600 15px "Segoe UI",sans-serif; background:#514bd5; padding:14px; border:0; border-radius:10px; box-shadow:0 4px 10px #3834a51c}
+.ee-auth button:hover {filter:brightness(.93)}
+.ee-auth .link {padding:8px 0; background:none; font-size:14px; color:#504bc5; border:none}
+.ee-auth a {display:block; text-decoration:none; margin-top:25px; padding-top:20px; border-top:1px solid #dde2ed; color:#555f78; font-size:13px}
+.ee-auth a:hover {color:#514bd5}
+.ee-auth [role=alert] {color:#ab2536; margin:12px 0; overflow-wrap:anywhere; font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:880px){
+  #access,#loginOverlay{grid-template-columns:1fr; background:white}
+  .ee-cover{display:none}
+  .ee-auth .ee-word{display:flex; margin-bottom:42px}
+  .ee-auth input:not([type=checkbox]){font-size:16px}
+}

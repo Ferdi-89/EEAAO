@@ -1,0 +1,8 @@
+[Unit]
+Description=EEAAO application memory budget
+
+[Slice]
+MemoryAccounting=yes
+MemoryHigh=400M
+MemoryMax=460M
+TasksMax=160

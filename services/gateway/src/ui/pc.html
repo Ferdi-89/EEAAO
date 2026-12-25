@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EEAAO · Ruang kerja</title>
+<style>
+* {box-sizing:border-box}
+:root{font:15px/1.5 "Segoe UI",system-ui,sans-serif; color:#172238; background:#f6f7fb; --ink:#18233c; --muted:#606e86; --line:#e2e6f0; --brand:#504bd1; --tint:#efefff}
+body,h1,h2,p{margin:0}
+button,input,textarea,select{font:inherit;color:inherit;min-width:0}
+button,select{cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:transparent;border:0;border-radius:9px;padding:9px 12px;font-size:14px;font-weight:500}
+button:hover{background:#edf0f7}button:disabled{cursor:wait;opacity:.6}
+button.primary{color:white;background:var(--brand);font-weight:600}
+button.primary:hover{background:#403aae}
+:focus-visible{outline:3px solid #8884ec;outline-offset:2px}
+#workspace{min-height:100dvh;display:grid;grid-template-columns:232px minmax(0,1fr)}
+aside{background:#fff;border-right:1px solid var(--line);padding:30px 18px;display:flex;flex-direction:column;gap:36px;height:100dvh;position:sticky;top:0}
+aside .ee-word{padding-left:10px}
+nav{display:grid;gap:5px}
+nav button{justify-content:start;padding:12px 15px;gap:14px;color:#53607a;text-align:left}
+nav [aria-pressed=true]{background:var(--tint);color:var(--brand);font-weight:650}
+.caption{text-transform:uppercase;font-size:11px;font-weight:650;color:#707b94;letter-spacing:.12em;margin:0 0 7px 14px}
+#profile{margin-top:auto;border-top:1px solid var(--line);padding:18px 4px 0;display:flex;align-items:center;gap:10px}
+#avatar{background:#dff4ec;color:#096754;border-radius:50%;flex:none;width:34px;height:34px;display:grid;place-items:center;font-weight:700}
+#name{overflow:hidden;text-overflow:ellipsis;font-size:14px;white-space:nowrap}
+#logout{margin-left:auto;padding:8px;color:var(--muted)}
+main{min-width:0;padding:clamp(24px,3.7vw,64px);width:100%;max-width:1550px;margin:0 auto}
+.row{display:flex;align-items:center;gap:10px}
+header{justify-content:space-between;margin-bottom:32px}
+h1{font-size:clamp(27px,2.6vw,38px);letter-spacing:-.045em;line-height:1.25}
+#date,#subtitle,small{color:var(--muted);font-size:14px}
+#date{margin-top:6px}
+#refresh{border:1px solid var(--line);background:white;color:var(--muted);padding:10px}
+#refresh:hover{color:var(--brand)}
+#columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,33%);align-items:start;gap:24px}
+article{background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 3px 10px #13295c04;min-width:0;overflow:hidden}
+.list-head{padding:23px 24px 18px}
+h2{font-size:18px;font-weight:650;letter-spacing:-.02em}
+#count{margin-left:auto;padding:3px 10px;background:var(--tint);border-radius:6px;color:var(--brand);font-weight:600;font-size:13px}
+#progress{width:100%;height:6px;background:#eceef7;border-radius:20px;overflow:hidden;margin-top:14px}
+#progress span{display:block;height:100%;background:#5b56d9;border-radius:20px}
+#add{margin:0 24px;padding:6px 8px 6px 14px;border:1px solid #d9deeb;border-radius:12px;box-shadow:0 2px 4px #1c2c5005}
+#add:focus-within,#ask:focus-within{border-color:#7773e2;box-shadow:0 0 0 3px #5652d811}
+#add input,#add textarea,#ask textarea,#search{background:transparent;border:none;outline:none;width:100%;padding:8px 0}
+#add textarea,#ask textarea{display:block;resize:vertical}
+#add select{flex:none;padding:5px;border:0;border-radius:6px;color:var(--muted);font-size:13px;background:#f4f6fa}
+#add button{padding:8px 12px;white-space:nowrap;flex:none}
+.tools{margin:20px 24px 4px;justify-content:space-between}
+.tools button{font-size:13px;color:var(--muted);padding:6px 10px}
+.tools [aria-pressed=true]{background:var(--tint);color:var(--brand)}
+.find{width:clamp(95px,32%,210px);font-size:13px;color:var(--muted)}
+.find:focus-within{box-shadow:0 2px var(--brand)}
+.find svg{flex:none}
+#items{min-height:234px;padding:4px 24px 18px}
+.entry{padding:18px 0;border-top:1px solid #e9ecf4;display:flex;align-items:center;gap:12px;overflow-wrap:anywhere}
+.entry>span{flex:1;white-space:pre-wrap;min-width:0}
+.entry small{display:block;margin-top:5px}
+.entry .done{text-decoration:line-through;color:#79849a}
+.check{flex:none;width:20px;height:20px;border-radius:7px;border:1.5px solid #a3adc2;padding:1px}
+.check[aria-pressed=true]{background:#5854d7;color:#fff;border-color:#5854d7}
+.priority{font-size:11.5px;font-weight:600;padding:3px 9px;color:#516181;background:#f1f4fa;border-radius:6px}
+.high{background:#ffefed;color:#b34031}.low{background:#e6f6f0;color:#18745b}
+.delete{color:#7e899f;padding:6px}.delete:hover{color:#ae3940;background:#fff0ee}
+.empty{text-align:center;color:var(--muted);padding:62px 12px;font-size:14px}
+.empty svg{display:block;width:32px;height:32px;margin:0 auto 14px;color:#8885d7}
+#assistant{display:flex;flex-direction:column;min-height:440px}
+.ai-intro{padding:23px;background:radial-gradient(ellipse at top right,#e4e1ff,transparent 70%),linear-gradient(0deg,#fff,#f0f3ff)}
+.ai-intro span{width:34px;height:34px;background:var(--brand);color:#fff;display:grid;place-items:center;border-radius:11px}
+.ai-intro p{margin:18px 0 0;color:#535d78;font-size:14px}
+#suggestions{padding:0 22px 24px;display:grid;gap:10px}
+#suggestions button{border:1px solid var(--line);font-size:13px;text-align:left;justify-content:space-between}
+#suggestions button:after{content:'↗';color:var(--brand)}
+#messages{max-height:45vh;overflow:auto;padding:0 20px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+#messages p{margin:12px 0}.question{background:var(--tint);padding:10px 14px;border-radius:14px 14px 4px 14px}
+#ask{border:1px solid #d9deeb;border-radius:14px;padding:5px 12px 10px;margin:auto 18px 18px;display:flex;align-items:end;gap:8px;font-size:14px}
+#ask button{padding:9px;border-radius:10px;flex:none}
+#error:not(:empty){padding:14px 18px;background:#ffefed;color:#9c3427;border-radius:10px;margin-bottom:20px}
+@media(max-width:1200px){#workspace{grid-template-columns:190px minmax(0,1fr)}main{padding:26px}#columns{gap:16px}.tools{flex-wrap:wrap}.tools .find{width:100%}aside{padding-inline:12px}}
+@media(max-width:1040px){#columns{grid-template-columns:minmax(0,1fr)}#assistant{min-height:0}#suggestions{display:flex;flex-wrap:wrap}}
+@media(max-width:740px){
+  #workspace{display:block}aside{position:static;height:auto;padding:16px;display:grid;grid-template-columns:auto 1fr;gap:18px;border:0;border-bottom:1px solid var(--line)}
+  aside .ee-word{padding:0;font-size:15px}.caption{display:none}nav{grid-column:1/-1;display:flex;justify-content:space-around;gap:0}
+  nav button{flex-direction:column;font-size:12px;gap:4px;padding:9px;flex:1;white-space:nowrap}
+  #profile{grid-row:1;grid-column:2;border:none;padding:0;justify-self:end;min-width:0}
+  #name{max-width:22vw}main{padding:24px 14px}header{margin-bottom:20px}
+  .list-head{padding:18px 14px}#add,.tools{margin-inline:12px}#items{padding-inline:14px}
+  #add .row{flex-wrap:wrap}#title{flex:1 0 100%;}#add select{margin-right:auto}#add button{margin-left:auto}
+  .entry{gap:8px}.tools button{padding-inline:7px}
+}
+</style>
+<link rel="stylesheet" href="/assets/identity.css">
+</head>
+<body>
+<div id="access">
+  <div class="ee-cover">
+    <div class="ee-word"><span class="ee-mark" aria-hidden="true"></span>EEAAO</div>
+    <img src="/assets/orbit.svg" alt="" width="660" height="480">
+    <div>
+      <strong>Satu tempat untuk<br>rencana hari ini.</strong>
+      <p>Susun tugas, simpan ide, dan atur pengingat bersama asisten AI.</p>
+    </div>
+  </div>
+  <div class="ee-auth">
+    <div class="ee-word"><span class="ee-mark" aria-hidden="true"></span>EEAAO</div>
+    <div class="eyebrow">Ruang kerja PC</div>
+    <h1 id="heading">Selamat datang</h1>
+    <p>Masuk untuk melanjutkan pekerjaan Anda.</p>
+    <form id="login">
+      <label>Nama pengguna<input required id="user" placeholder="Nama pengguna" autocomplete="username"></label>
+      <label>Kata sandi<input required id="pass" type="password" placeholder="Masukkan kata sandi" autocomplete="current-password"></label>
+      <label hidden id="confirmField">Konfirmasi kata sandi<input id="repeat" type="password" autocomplete="new-password"></label>
+      <label hidden id="inviteField">Kode undangan<input id="invite"></label>
+      <label class="show"><input id="showPass" type="checkbox">Tampilkan kata sandi</label>
+      <button type="submit" id="submit">Masuk &nbsp; →</button>
+      <button class="link" id="mode" type="button" hidden>Daftar akun</button>
+      <div id="authError" role="alert"></div>
+    </form>
+    <a href="/admin">Administrator? &nbsp; Masuk ke dasbor →</a>
+  </div>
+</div>
+<div id="workspace" hidden>
+  <aside>
+    <div class="ee-word"><span class="ee-mark" aria-hidden="true"></span>EEAAO</div>
+    <nav aria-label="Ruang kerja">
+      <div class="caption">Ruang kerja</div>
+      <button data-kind="tasks" aria-pressed="true"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12l5 5L21 5M20 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>Tugas</button>
+      <button data-kind="todos" aria-pressed="false"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1"/></svg>Daftar cek</button>
+      <button data-kind="notes" aria-pressed="false"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 3h12a2 2 0 012 2v10l-6 6H6a2 2 0 01-2-2V5a2 2 0 012-2M14 21v-6h6M8 8h8M8 12h4"/></svg>Catatan</button>
+      <button data-kind="alarms" aria-pressed="false"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 14a8 8 0 11-16 0 8 8 0 0116 0M12 10v4l3 2M3 6l3-3m12 0 3 3"/></svg>Alarm</button>
+    </nav>
+    <div id="profile"><span id="avatar"></span><strong id="name"></strong>
+      <button id="logout" title="Keluar" aria-label="Keluar"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-4-4 4 4-4 4"/></svg></button>
+    </div>
+  </aside>
+  <main>
+    <header class="row">
+      <div><h1 id="sectionName">Tugas saya</h1><div id="date"></div></div>
+      <button id="refresh" class="row" title="Perbarui" aria-label="Perbarui"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 11a8 8 0 0114-5l2 2m0-5v5h-5M20 13a8 8 0 01-14 5l-2-2m0 5v-5h5"/></svg></button>
+    </header>
+    <div id="error" role="alert"></div>
+    <div id="columns">
+      <article>
+        <div class="list-head">
+          <div class="row"><h2 id="listTitle">Progres tugas</h2><span id="count">—</span></div>
+          <div id="progress"><span id="bar"></span></div>
+        </div>
+        <form id="add">
+          <div class="row">
+            <input id="title" aria-label="Judul" placeholder="Tulis tugas baru…" required>
+            <select id="priority" aria-label="Prioritas"><option value="low">Rendah</option><option value="medium" selected>Sedang</option><option value="high">Tinggi</option></select>
+            <button class="primary" title="Tambahkan">＋ Tambah</button>
+          </div>
+          <textarea id="body" aria-label="Isi catatan" placeholder="Isi catatan" hidden></textarea>
+          <input id="time" aria-label="Waktu alarm" type="datetime-local" hidden>
+        </form>
+        <div class="tools row">
+          <div id="filters"><button data-status="all" aria-pressed="true">Semua</button><button data-status="open">Aktif</button><button data-status="done">Selesai</button></div>
+          <label class="row find"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M17 10a7 7 0 11-14 0 7 7 0 0114 0m-2 5 6 6"/></svg><input id="search" type="search" aria-label="Cari" placeholder="Cari…"></label>
+        </div>
+        <div id="items" aria-live="polite"></div>
+      </article>
+      <article id="assistant">
+        <div class="ai-intro">
+          <div class="row"><span><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m11 2 2.5 7.5L21 12l-7.5 2.5L11 22l-2.5-7.5L1 12l7.5-2.5L11 2ZM20 2v5m-2.5-2.5h5"/></svg></span><h2>Asisten AI</h2></div>
+          <p id="intro">Apa yang ingin Anda kerjakan hari ini?</p>
+        </div>
+        <div id="suggestions"><button>Susun prioritas tugas saya</button><button>Ringkas agenda hari ini</button><button>Bantu buat rencana mingguan</button></div>
+        <div id="messages" role="log"></div>
+        <form id="ask"><textarea id="prompt" aria-label="Pesan" placeholder="Tanya asisten…" required></textarea>
+          <button class="primary" title="Kirim" aria-label="Kirim"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+        </form>
+      </article>
+    </div>
+  </main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const storageKey = 'eeaao_pc_token';
+let token = sessionStorage.getItem(storageKey);
+let register = false, inviteRequired = false, kind = 'tasks', revision = 0;
+const historyLog = [];
+$('showPass').onchange = () => { $('pass').type = $('showPass').checked ? 'text' : 'password'; };
+function exit() {
+  sessionStorage.removeItem(storageKey);
+  location.replace('/pc');
+}
+async function api(path, data, method = data ? 'POST' : 'GET') {
+  const headers = {'Content-Type':'application/json'};
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const res = await fetch('/api/v1/' + path, {method, headers, body:JSON.stringify(data)});
+  if (res.status === 401 && token) exit();
+  if (res.status === 204) return;
+  const result = await res.json().catch(() => null);
+  if (!res.ok) throw Error(result?.error?.message || 'Permintaan gagal (' + res.status + ')');
+  return result;
+}
+async function run(action, button) {
+  ($('access').hidden ? $('error') : $('authError')).textContent = '';
+  if (button) button.disabled = true;
+  try { await action(); }
+  catch (err) { ($('access').hidden ? $('error') : $('authError')).textContent = err.message; }
+  finally { if (button) button.disabled = false; }
+}
+function form(id, action) {
+  $(id).onsubmit = event => {
+    event.preventDefault();
+    run(action, event.submitter);
+  };
+}
+function enter(profile) {
+  $('name').textContent = profile.display_name || profile.username || profile.subject;
+  $('access').hidden = true;
+  $('avatar').textContent = $('name').textContent.slice(0,1).toUpperCase();
+  $('workspace').hidden = $('name').hidden = $('logout').hidden = false;
+  $('date').textContent = new Date().toLocaleDateString('id-ID',{dateStyle:'full'});
+  return load();
+}
+$('mode').onclick = () => {
+  register = !register;
+  ($('access').hidden ? $('error') : $('authError')).textContent = '';
+  $('heading').textContent = register ? 'Daftar akun' : 'Masuk ke ruang kerja';
+  $('mode').textContent = register ? 'Kembali' : 'Daftar akun';
+  $('submit').textContent = register ? 'Daftar dan masuk' : 'Masuk';
+  $('pass').autocomplete = register ? 'new-password' : 'current-password';
+  $('confirmField').hidden = !register;
+  $('inviteField').hidden = !(register && inviteRequired);
+};
+form('login', async () => {
+  const payload = {username:$('user').value.trim(),password:$('pass').value};
+  if (register) {
+    if (payload.password !== $('repeat').value) throw Error('Konfirmasi kata sandi tidak cocok.');
+    payload.confirm_password = $('repeat').value;
+    payload.invite_code = $('invite').value.trim();
+  }
+  const profile = await api(register ? 'auth/register' : 'auth/login',payload);
+  token = profile.access_token;
+  sessionStorage.setItem(storageKey,token);
+  $('login').reset();
+  await enter(profile);
+});
+$('logout').onclick = () => api('auth/logout',{}).catch(() => {}).finally(exit);
+let entries = [], filter = 'all';
+const drafts = {};
+const kinds = {
+  tasks:['Tugas saya','Progres tugas','Tulis tugas baru…'],
+  todos:['Daftar cek','Progres daftar','Tambah butir…'],
+  notes:['Catatan','Semua catatan','Judul catatan…'],
+  alarms:['Alarm','Pengingat','Nama pengingat…']
+};
+const taskList = () => kind === 'tasks' || kind === 'todos';
+const completed = row => kind === 'todos' ? row.done : row.status === 'done';
+const url = row => 'planner/' + kind + '/' + encodeURIComponent(row.id);
+const checkMark = '<svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
+function paint() {
+  const list = $('items');
+  const done = entries.filter(completed).length;
+  $('count').textContent = taskList() ? done + ' dari ' + entries.length + ' selesai' : entries.length + ' entri';
+  $('bar').style.width = (entries.length ? done / entries.length * 100 : 0) + '%';
+  list.replaceChildren();
+  const search = $('search').value.toLowerCase().trim();
+  for (const row of entries) {
+    if (filter !== 'all' && completed(row) !== (filter === 'done')) continue;
+    if (!(row.title + ' ' + (row.body || '')).toLowerCase().includes(search)) continue;
+    const item = document.createElement('div');
+    item.className = 'entry';
+    const text = document.createElement('span');
+    text.textContent = row.title;
+    if (row.body || row.trigger_at) {
+      const details = document.createElement('small');
+      details.textContent = row.trigger_at ? new Date(row.trigger_at).toLocaleString('id-ID') : row.body;
+      text.append(details);
+    }
+    if (taskList()) {
+      const done = completed(row);
+      if (done) text.className = 'done';
+      const button = document.createElement('button');
+      button.className = 'check';
+      button.setAttribute('aria-pressed',String(done));
+      button.title = done ? 'Buka lagi' : 'Tandai selesai';
+      button.setAttribute('aria-label',button.title + ' · ' + row.title);
+      if (done) button.innerHTML = checkMark;
+      button.onclick = () => run(async () => {
+        const update = kind === 'todos' ? {done:!done} : {status:done ? 'pending' : 'done'};
+        await api(url(row), update, 'PATCH');
+        await load();
+      },button);
+      item.append(button);
+    }
+    item.append(text);
+    if (kind === 'tasks' && !completed(row)) {
+      const label = document.createElement('div');
+      label.className = 'priority ' + (['high','low'].includes(row.priority) ? row.priority : '');
+      label.textContent = row.priority === 'high' ? 'Tinggi' : row.priority === 'low' ? 'Rendah' : 'Sedang';
+      item.append(label);
+    }
+    const remove = document.createElement('button');
+    remove.title = 'Hapus';
+    remove.setAttribute('aria-label','Hapus ' + row.title);
+    remove.className = 'delete';
+    remove.innerHTML = '<svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>';
+    remove.onclick = () => run(async () => {
+      if (!confirm('Hapus “' + row.title + '”?')) return;
+      await api(url(row),undefined,'DELETE');
+      await load();
+    },remove);
+    item.append(remove);
+    list.append(item);
+  }
+  if (!list.children.length) {
+    list.innerHTML = '<div class="empty"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 3h12a2 2 0 012 2v10l-6 6H6a2 2 0 01-2-2V5a2 2 0 012-2M14 21v-6h6M8 8h8M8 12h4"/></svg>' + (entries.length ? 'Tidak ada hasil yang cocok.' : 'Belum ada entri. Tambahkan yang pertama di atas.') + '</div>';
+  }
+}
+async function load() {
+  const current = ++revision;
+  $('items').textContent = 'Memuat…';
+  $('count').textContent = '—';
+  $('bar').style.width = '0';
+  entries = [];
+  try {
+    const rows = await api('planner/' + kind);
+    if (current !== revision) return;
+    entries = rows;
+    paint();
+  } catch (err) {
+    if (current !== revision) return;
+    $('items').textContent = 'Data belum tersedia.';
+    throw err;
+  }
+}
+function setFilter(value) {
+  filter = value;
+  for (const btn of document.querySelectorAll('[data-status]')) {
+    btn.setAttribute('aria-pressed', String(filter === btn.dataset.status));
+  }
+}
+for (const btn of document.querySelectorAll('[data-status]')) {
+  btn.onclick = () => { setFilter(btn.dataset.status); paint(); };
+}
+$('search').oninput = paint;
+$('refresh').onclick = () => run(load,$('refresh'));
+for (const tab of document.querySelectorAll('[data-kind]')) {
+  tab.onclick = () => {
+    if (kind === tab.dataset.kind) return;
+    drafts[kind] = $('title').value;
+    kind = tab.dataset.kind;
+    for (const other of document.querySelectorAll('[data-kind]')) other.setAttribute('aria-pressed', String(other === tab));
+    [$('sectionName').textContent,$('listTitle').textContent,$('title').placeholder] = kinds[kind];
+    $('title').value = drafts[kind] || '';
+    $('priority').hidden = kind !== 'tasks';
+    $('progress').hidden = $('filters').hidden = !taskList();
+    $('body').hidden = kind !== 'notes';
+    $('time').hidden = kind !== 'alarms';
+    $('time').required = kind === 'alarms';
+    $('search').value = '';
+    setFilter('all');
+    run(load);
+  };
+}
+form('add', async () => {
+  const target = kind;
+  const data = {title:$('title').value.trim()};
+  if (!data.title) throw Error('Isi judul terlebih dahulu.');
+  if (kind === 'tasks') data.priority = $('priority').value;
+  if (kind === 'notes') data.body = $('body').value;
+  if (kind === 'alarms') {
+    const when = new Date($('time').value);
+    if (!(when > new Date())) throw Error('Pilih waktu yang akan datang.');
+    data.trigger_at = when.toISOString();
+  }
+  await api('planner/' + target,data);
+  if (target === 'notes' && data.body === $('body').value) $('body').value = '';
+  if (target === 'alarms') $('time').value = '';
+  if (target !== kind) { drafts[target] = ''; return; }
+  if (data.title === $('title').value.trim()) $('title').value = '';
+  $('search').value = '';
+  setFilter('all');
+  await load();
+});
+for (const suggestion of document.querySelectorAll('#suggestions button')) {
+  suggestion.onclick = () => { $('prompt').value = suggestion.textContent; $('prompt').focus(); };
+}
+$('prompt').onkeydown = event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    const button = $('ask').querySelector('button');
+    if (!button.disabled) $('ask').requestSubmit(button);
+  }
+};
+form('ask', async () => {
+  const message = $('prompt').value.trim();
+  if (!message) return;
+  const button = $('ask').querySelector('button');
+  button.setAttribute('aria-busy','true');
+  $('intro').hidden = false;
+  $('intro').textContent = 'Menyiapkan jawaban…';
+  let result;
+  try { result = await api('ai/chat',{message,history:historyLog.slice(-16)}); }
+  finally {
+    button.removeAttribute('aria-busy');
+    $('intro').hidden = true;
+  }
+  $('suggestions').hidden = true;
+  const reply = result.reply || 'Tidak ada jawaban.';
+  for (const [role,content] of [['user',message],['assistant',reply]]) {
+    historyLog.push({role,content});
+    const line = document.createElement('p');
+    if (role === 'user') line.className = 'question';
+    line.textContent = content;
+    $('messages').append(line);
+  }
+  if (result.pending_approvals?.length) $('messages').append('Tindakan menunggu persetujuan.');
+  $('messages').scrollTop = $('messages').scrollHeight;
+  if ($('prompt').value.trim() === message) $('prompt').value = '';
+  historyLog.splice(0, Math.max(0,historyLog.length - 16));
+});
+if (token) {
+  $('access').hidden = true;
+  run(async () => {
+    try { await enter(await api('auth/me')); }
+    catch (err) { if ($('workspace').hidden) $('access').hidden = false; throw err; }
+  });
+}
+else run(async () => {
+  const settings = await api('auth/registration-status');
+  inviteRequired = settings.invite_required;
+  $('mode').hidden = !settings.enabled;
+});
+</script>
+</body>
+</html>

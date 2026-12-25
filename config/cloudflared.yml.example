@@ -1,4 +1,4 @@
-# Konfigurasi Cloudflare Named Tunnel (/etc/cloudflared/config.yml)
+# Konfigurasi Cloudflare Named Tunnel (/etc/eeaao-tunnel/config.yml)
 # Panduan lengkap untuk AI deployer ada di docs/DEPLOY_CLOUDFLARED.md
 #
 # Ganti:
@@ -6,12 +6,13 @@
 #   - eeaao.domain-anda.com dengan hostname HTTPS statis Anda (atau jalankan scripts/set_tunnel_url.sh)
 
 tunnel: YOUR-TUNNEL-UUID
-credentials-file: /etc/cloudflared/YOUR-TUNNEL-UUID.json
+credentials-file: /etc/eeaao-tunnel/YOUR-TUNNEL-UUID.json
 
 ingress:
   # Hanya expose eeaao-gateway; semua microservice lain (:8081-:8089) tetap loopback/private!
   # WebSocket (/api/v1/ws) otomatis diteruskan sebagai wss:// oleh Cloudflare Tunnel.
   - hostname: eeaao.domain-anda.com
+    path: ^/(admin|pc|ui|metrics|healthz|assets/.*|api/v1/.*)?$
     service: http://127.0.0.1:8080
     originRequest:
       noTLSVerify: false

@@ -66,6 +66,27 @@ pub struct HealthResponse {
     pub status: &'static str,
     pub version: String,
     pub timestamp: DateTime<Utc>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rss_kib: Option<u64>,
+}
+
+/// VmRSS in /proc is expressed in KiB. Missing measurements must stay unknown.
+pub fn resident_kib() -> Option<u64> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    parse_rss(&std::fs::read_to_string("/proc/self/status").ok()?)
+}
+
+fn parse_rss(status: &str) -> Option<u64> {
+    let fields = status.lines().find_map(|line| line.strip_prefix("VmRSS:"))?;
+    fields.split_whitespace().next()?.parse().ok()
+}
+
+#[test]
+fn rss_uses_resident_pages_only() {
+    assert_eq!(parse_rss("VmSize: 98765 kB\nVmRSS:\t 4256 kB"), Some(4256));
+    assert_eq!(parse_rss("VmSize: 123 kB"), None);
 }
 
 impl HealthResponse {
@@ -75,6 +96,8 @@ impl HealthResponse {
             status: "ok",
             version: env!("CARGO_PKG_VERSION").to_string(),
             timestamp: Utc::now(),
+            // Only the gateway has a public health endpoint.
+            rss_kib: if service == "eeaao-gateway" { None } else { resident_kib() },
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.eeaao.app.ui.screens.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,6 +13,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -31,17 +34,13 @@ import kotlinx.coroutines.launch
 fun HomeScreen(
     container: AppContainer,
     wsConnected: Boolean,
-    recentEvents: List<String>,
     onQuickAdd: () -> Unit,
     onPendingCount: (Int) -> Unit,
     onNavigateAi: () -> Unit,
-    onNavigateMonitor: () -> Unit,
+    onNavigatePlanner: () -> Unit,
 ) {
     val p = EeaaoColors.current
     val scope = rememberCoroutineScope()
-    var metrics by remember { mutableStateOf(GatewayMetrics()) }
-    var services by remember { mutableStateOf(ServicesResponse()) }
-    var connections by remember { mutableStateOf(ConnectionsResponse()) }
     var approvals by remember { mutableStateOf<List<AiApprovalItem>>(emptyList()) }
     var tasks by remember { mutableStateOf<List<TaskItem>>(emptyList()) }
     var goals by remember { mutableStateOf<List<GoalItem>>(emptyList()) }
@@ -51,22 +50,17 @@ fun HomeScreen(
     suspend fun refresh() {
         runCatching {
             coroutineScope {
-                val m = async { container.api.getMetrics() }
-                val s = async { container.api.getServices() }
-                val c = async { runCatching { container.api.getConnections() }.getOrDefault(ConnectionsResponse()) }
-                val a = async { runCatching { container.api.listApprovals() }.getOrDefault(emptyList()) }
-                val t = async { runCatching { container.api.listTasks() }.getOrDefault(emptyList()) }
-                val g = async { runCatching { container.api.listGoals() }.getOrDefault(emptyList()) }
-                val h = async { runCatching { container.api.listHolidays() }.getOrDefault(emptyList()) }
-                metrics = m.await()
-                services = s.await()
-                connections = c.await()
-                approvals = a.await()
-                tasks = t.await()
-                goals = g.await()
-                holidays = h.await()
+                val a = async { runCatching { container.api.listApprovals() } }
+                val t = async { runCatching { container.api.listTasks() } }
+                val g = async { runCatching { container.api.listGoals() } }
+                val h = async { runCatching { container.api.listHolidays() } }
+                val unavailable = mutableListOf<String>()
+                a.await().onSuccess { approvals = it }.onFailure { unavailable.add("persetujuan") }
+                t.await().onSuccess { tasks = it }.onFailure { unavailable.add("tugas") }
+                g.await().onSuccess { goals = it }.onFailure { unavailable.add("target") }
+                h.await().onSuccess { holidays = it }.onFailure { unavailable.add("hari libur") }
                 onPendingCount(approvals.count { it.status == "pending" })
-                errText = null
+                errText = if (unavailable.isEmpty()) null else "Gagal memuat " + unavailable.joinToString()
             }
         }.onFailure { errText = it.message }
     }
@@ -75,9 +69,6 @@ fun HomeScreen(
 
     val pendingList = approvals.filter { it.status == "pending" }
     val openTasks = tasks.filter { it.status != "done" }
-    val svcRows = listOf("gateway" to "up") + services.services.entries.map { it.key to it.value.status }
-    val upCount = svcRows.count { it.second == "up" }
-    val plannedCount = svcRows.size - upCount
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -93,22 +84,42 @@ fun HomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     BrandMark(34.dp)
                     Text("EEAAO", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                    StatusPill(
-                        text = if (wsConnected) "WS Live" else "Offline",
-                        tone = if (wsConnected) PillTone.Ok else PillTone.Neutral,
-                        showDot = true
-                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
                         shape = CircleShape, color = p.surface, border = BorderStroke(1.dp, p.border),
-                        modifier = Modifier.size(36.dp).clickable { scope.launch { refresh() } }
-                    ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Refresh, null, tint = p.textPrimary, modifier = Modifier.size(18.dp)) } }
+                        modifier = Modifier.size(46.dp).clickable { scope.launch { refresh() } }
+                    ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Refresh, "Perbarui", tint = p.textPrimary, modifier = Modifier.size(18.dp)) } }
                     Surface(
                         shape = CircleShape, color = p.surface, border = BorderStroke(1.dp, p.border),
-                        modifier = Modifier.size(36.dp).clickable(onClick = onQuickAdd)
-                    ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, null, tint = p.textPrimary, modifier = Modifier.size(20.dp)) } }
+                        modifier = Modifier.size(46.dp).clickable(onClick = onQuickAdd)
+                    ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, "Tambah", tint = p.textPrimary, modifier = Modifier.size(20.dp)) } }
                 }
+            }
+        }
+
+        item {
+            val finished = tasks.size - openTasks.size
+            val date = java.text.SimpleDateFormat("EEEE, d MMMM yyyy", java.util.Locale.forLanguageTag("id-ID"))
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Brush.linearGradient(listOf(Color(0xFF172244), Color(0xFF403B9D))), RoundedCornerShape(20.dp))
+                    .clickable(onClick = onNavigatePlanner)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(date.format(java.util.Date()), modifier = Modifier.weight(1f), color = Color(0xFFD6D9F9), fontSize = 13.sp)
+                    Text(if (wsConnected) "● Terhubung" else "● Luring",
+                        color = if (wsConnected) Color(0xFF99F3D5) else Color(0xFFFFD58A), fontSize = 12.sp)
+                }
+                Text("Progres tugas", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                LinearProgressIndicator(
+                    progress = { if (tasks.isEmpty()) 0f else finished.toFloat() / tasks.size },
+                    modifier = Modifier.fillMaxWidth(), color = Color(0xFF9FEED7), trackColor = Color(0x44FFFFFF)
+                )
+                Text(if (tasks.isEmpty()) "Buka agenda untuk melihat tugas" else "$finished dari ${tasks.size} selesai",
+                    color = Color.White, fontSize = 14.sp)
             }
         }
 
@@ -116,26 +127,13 @@ fun HomeScreen(
             item { StatusPill(err, PillTone.Error) }
         }
 
-        // 2x2 Airy KPI Grid
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KpiCard("Uptime", Formatters.formatUptime(metrics.uptimeSecs), Modifier.weight(1f))
-                    KpiCard(
-                        "Online Devices",
-                        "${connections.summary.liveWsCount.coerceAtLeast(metrics.wsClients)}",
-                        Modifier.weight(1f).clickable(onClick = onNavigateMonitor)
-                    )
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KpiCard(
-                        "Pending AI",
-                        "${pendingList.size}",
-                        Modifier.weight(1f).clickable(onClick = onNavigateAi),
-                        highlightDot = pendingList.isNotEmpty()
-                    )
-                    KpiCard("Open Tasks", "${openTasks.size}", Modifier.weight(1f))
-                }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                KpiCard("Tugas terbuka", openTasks.size.toString(),
+                    Modifier.weight(1f).clickable(onClick = onNavigatePlanner))
+                KpiCard("Persetujuan AI", pendingList.size.toString(),
+                    Modifier.weight(1f).clickable(onClick = onNavigateAi),
+                    highlightDot = pendingList.isNotEmpty())
             }
         }
 
@@ -147,7 +145,7 @@ fun HomeScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Outlined.AutoAwesome, null, tint = p.accent, modifier = Modifier.size(18.dp))
-                            Text("Pending AI Approval", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = p.textPrimary)
+                            Text("Persetujuan AI", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = p.textPrimary)
                         }
                         StatusPill(
                             if (first.riskTier == "highrisk") "HighRisk" else first.riskTier,
@@ -195,48 +193,23 @@ fun HomeScreen(
             }
         }
 
-        // Microservices horizontal chip row
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Microservices", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.textPrimary)
-                    Text("$upCount up · $plannedCount planned", fontSize = 12.sp, color = p.textMuted)
-                }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(svcRows) { (name, st) ->
-                        val isPlanned = st == "down" && name in listOf("health", "spotify", "iot", "social")
-                        StatusPill(
-                            text = "$name · ${if (isPlanned) "planned" else st}",
-                            tone = when {
-                                st == "up" -> PillTone.Ok
-                                isPlanned -> PillTone.Neutral
-                                else -> PillTone.Error
-                            },
-                            showDot = true
-                        )
-                    }
-                }
-            }
-        }
-
-        // Today's Planner Snapshot
+        // Agenda saya
         item {
             SoftCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Today's Planner Snapshot", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = p.textPrimary)
-                    val hol = holidays.firstOrNull()?.name ?: "No holiday"
-                    StatusPill(hol, PillTone.Info, modifier = Modifier.widthIn(max = 150.dp))
+                    Text("Agenda saya", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = p.textPrimary)
+                    holidays.firstOrNull()?.let { StatusPill(it.name, PillTone.Info, modifier = Modifier.widthIn(max = 135.dp)) }
                 }
                 Spacer(Modifier.height(10.dp))
                 if (openTasks.isEmpty()) {
-                    Text("Semua tugas selesai 🎉", color = p.textMuted, fontSize = 13.sp)
+                    Text(if (errText == null) "Tidak ada tugas terbuka" else "Perbarui untuk memeriksa agenda", color = p.textMuted, fontSize = 13.sp)
                 } else {
                     openTasks.take(2).forEachIndexed { idx, t ->
                         if (idx > 0) HairlineDivider(Modifier.padding(vertical = 8.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(t.title, color = p.textPrimary, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             Spacer(Modifier.width(8.dp))
-                            MonoText(t.priority)
+                            Text(when (t.priority) { "high" -> "Tinggi"; "low" -> "Rendah"; else -> "Sedang" }, fontSize = 12.sp, color = p.textMuted)
                         }
                     }
                 }
@@ -253,32 +226,6 @@ fun HomeScreen(
             }
         }
 
-        // RAM Budget Arch Linux (clean 2-row layout per Stitch review note)
-        item {
-            SoftCard(padding = 14.dp) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("RAM Budget (Arch Linux)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = p.textPrimary)
-                    Text("4.8% baseline", fontSize = 12.sp, color = p.ok, fontWeight = FontWeight.Medium)
-                }
-                Spacer(Modifier.height(6.dp))
-                MonoText("98.7 MB / 2,048 MB (debug measured)")
-                Spacer(Modifier.height(8.dp))
-                ThinProgressBar(fraction = 0.048f, color = p.ok)
-            }
-        }
-
-        // Mini Live Event Ticker
-        if (recentEvents.isNotEmpty()) {
-            item {
-                SoftCard(padding = 14.dp) {
-                    Text("Live Event Stream", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = p.textPrimary)
-                    Spacer(Modifier.height(8.dp))
-                    recentEvents.take(3).forEach { ev ->
-                        MonoText(ev.take(110), modifier = Modifier.padding(vertical = 2.dp))
-                    }
-                }
-            }
-        }
     }
 }
 

@@ -1,0 +1,6 @@
+*.sh text eol=lf
+*.service text eol=lf
+*.target text eol=lf
+*.timer text eol=lf
+*.slice text eol=lf
+*.yml.example text eol=lf

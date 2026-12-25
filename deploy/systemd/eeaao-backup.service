@@ -1,0 +1,17 @@
+[Unit]
+Description=Online SQLite snapshots for EEAAO
+After=eeaao.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/eeaao/current/backup.sh
+UMask=0077
+Nice=15
+IOSchedulingClass=idle
+MemoryMax=128M
+ProtectSystem=strict
+ReadWritePaths=/var/backups/eeaao /var/lib/eeaao-gateway /var/lib/eeaao-planner /var/lib/eeaao-notify /var/lib/eeaao-telemetry /var/lib/eeaao-accounts /var/lib/eeaao-ai
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+PrivateDevices=yes

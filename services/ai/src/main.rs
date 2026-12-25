@@ -236,7 +236,7 @@ async fn get_ai_config(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> AppResult<Json<Value>> {
-    verify_internal_request(&headers, &state.internal_token)?.require_scope("ai:read")?;
+    verify_internal_request(&headers, &state.internal_token)?.require_scope("admin")?;
     let mode = *state.runtime_mode.read().await;
     let cfg = state.runtime_ai.read().await;
     Ok(Json(cfg.public_json(mode)))
@@ -258,7 +258,7 @@ async fn save_ai_config(
     Json(req): Json<SaveAiConfigRequest>,
 ) -> AppResult<Json<Value>> {
     let auth = verify_internal_request(&headers, &state.internal_token)?;
-    auth.require_scope("ai:write")?;
+    auth.require_scope("admin")?;
 
     let mut cfg = state.runtime_ai.write().await;
 
@@ -322,7 +322,7 @@ async fn fetch_ai_models(
     headers: HeaderMap,
     Json(req): Json<FetchModelsRequest>,
 ) -> AppResult<Json<Value>> {
-    verify_internal_request(&headers, &state.internal_token)?.require_scope("ai:write")?;
+    verify_internal_request(&headers, &state.internal_token)?.require_scope("admin")?;
 
     let saved = state.runtime_ai.read().await;
     let base_url = req
@@ -362,11 +362,16 @@ async fn list_tools(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> AppResult<Json<Value>> {
-    verify_internal_request(&headers, &state.internal_token)?.require_scope("ai:read")?;
+    let auth = verify_internal_request(&headers, &state.internal_token)?;
+    auth.require_scope("ai:read")?;
     let mode = *state.runtime_mode.read().await;
+    let visible: Vec<_> = tools::tool_catalog()
+        .into_iter()
+        .filter(|t| auth.has_scope(&t.required_scope))
+        .collect();
     Ok(Json(json!({
         "ai_mode": mode.as_str(),
-        "tools": tools::tool_catalog(),
+        "tools": visible,
     })))
 }
 
@@ -388,19 +393,37 @@ async fn invoke_tool_http(
 ) -> AppResult<(StatusCode, Json<Value>)> {
     let auth = verify_internal_request(&headers, &state.internal_token)?;
     auth.require_scope("ai:write")?;
-    let (code, body) = execute_tool_with_guardrails(&state, &auth.subject, &name, req.arguments).await?;
+    let (code, body) = execute_tool_with_guardrails(&state, &auth, &name, req.arguments).await?;
     Ok((code, Json(body)))
 }
 
 async fn execute_tool_with_guardrails(
     state: &AppState,
-    actor: &str,
+    auth: &eeaao_common::auth::AuthContext,
     tool_name: &str,
     args: Value,
 ) -> AppResult<(StatusCode, Value)> {
+    let actor = auth.subject.as_str();
     let started = std::time::Instant::now();
     let desc = tools::find_tool(tool_name)
         .ok_or_else(|| AppError::NotFound(format!("unknown AI tool: {tool_name}")))?;
+    if !auth.has_scope(&desc.required_scope) {
+        log_ai_action(
+            &state.pool,
+            actor,
+            tool_name,
+            &format!("{:?}", desc.risk_tier).to_ascii_lowercase(),
+            &redact_secrets(&args),
+            "forbidden",
+            &json!({ "required_scope": desc.required_scope }),
+            started.elapsed().as_millis() as i64,
+        )
+        .await;
+        return Err(AppError::Forbidden(format!(
+            "missing required scope: {}",
+            desc.required_scope
+        )));
+    }
     tools::validate_required_args(&desc, &args)?;
 
     let mode = *state.runtime_mode.read().await;
@@ -567,12 +590,22 @@ async fn list_approvals(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> AppResult<Json<Vec<Value>>> {
-    verify_internal_request(&headers, &state.internal_token)?.require_scope("ai:read")?;
-    let rows = sqlx::query(
-        "SELECT id, actor, tool_name, risk_tier, args_json, status, decided_by, expires_at, created_at, decided_at FROM ai_pending_approvals ORDER BY created_at DESC LIMIT 50",
-    )
-    .fetch_all(&state.pool)
-    .await?;
+    let auth = verify_internal_request(&headers, &state.internal_token)?;
+    auth.require_scope("ai:read")?;
+    let rows = if auth.has_scope("admin") {
+        sqlx::query(
+            "SELECT id, actor, tool_name, risk_tier, args_json, status, decided_by, expires_at, created_at, decided_at FROM ai_pending_approvals ORDER BY created_at DESC LIMIT 50",
+        )
+        .fetch_all(&state.pool)
+        .await?
+    } else {
+        sqlx::query(
+            "SELECT id, actor, tool_name, risk_tier, args_json, status, decided_by, expires_at, created_at, decided_at FROM ai_pending_approvals WHERE actor = ? ORDER BY created_at DESC LIMIT 50",
+        )
+        .bind(&auth.subject)
+        .fetch_all(&state.pool)
+        .await?
+    };
     Ok(Json(
         rows.into_iter()
             .map(|r| {
@@ -608,7 +641,7 @@ async fn decide_approval(
     Json(req): Json<ApprovalDecisionRequest>,
 ) -> AppResult<Json<Value>> {
     let auth = verify_internal_request(&headers, &state.internal_token)?;
-    auth.require_scope("ai:write")?;
+    auth.require_scope("admin")?;
 
     let row = sqlx::query(
         "SELECT actor, tool_name, risk_tier, args_json, status, expires_at FROM ai_pending_approvals WHERE id = ?",
@@ -717,7 +750,7 @@ async fn list_audit_logs(
     headers: HeaderMap,
     Query(q): Query<AuditQuery>,
 ) -> AppResult<Json<Vec<Value>>> {
-    verify_internal_request(&headers, &state.internal_token)?.require_scope("ai:read")?;
+    verify_internal_request(&headers, &state.internal_token)?.require_scope("admin")?;
     let limit = q.limit.unwrap_or(50).clamp(1, 200);
     let rows = sqlx::query(
         "SELECT id, actor, tool_name, risk_tier, args_redacted, status, result_redacted, latency_ms, created_at FROM ai_action_logs ORDER BY created_at DESC LIMIT ?",
@@ -840,7 +873,10 @@ async fn ai_chat(
         tool_call_id: None,
     });
 
-    let catalog = tools::tool_catalog();
+    let catalog: Vec<_> = tools::tool_catalog()
+        .into_iter()
+        .filter(|t| auth.has_scope(&t.required_scope))
+        .collect();
     let (ai_cfg, api_key) = {
         let rt = state.runtime_ai.read().await;
         (rt.to_ai_config(&state.config.ai), rt.api_key.clone())
@@ -873,7 +909,7 @@ async fn ai_chat(
             let args: Value = serde_json::from_str(&call.function.arguments).unwrap_or_else(|_| json!({}));
             let tool_out = match execute_tool_with_guardrails(
                 &state,
-                &auth.subject,
+                &auth,
                 &canonical_name,
                 args,
             )
@@ -947,6 +983,13 @@ async fn generate_report(
 
     for (key, tool_name) in targets {
         if let Some(desc) = tools::find_tool(tool_name) {
+            if !auth.has_scope(&desc.required_scope) {
+                sections.insert(
+                    (*key).to_string(),
+                    json!({ "unavailable": format!("missing required scope: {}", desc.required_scope) }),
+                );
+                continue;
+            }
             let val = run_tool_now(&state, &auth.subject, &desc, &json!({}))
                 .await
                 .unwrap_or_else(|e| json!({ "unavailable": e.to_string() }));
@@ -1077,13 +1120,13 @@ async fn mcp_handler(
 
     let id = rpc.get("id").cloned().unwrap_or(Value::Null);
     let method = rpc.get("method").and_then(|v| v.as_str()).unwrap_or("");
-    let resp = handle_mcp_rpc(&state, &auth.subject, id, method, rpc.get("params")).await;
+    let resp = handle_mcp_rpc(&state, &auth, id, method, rpc.get("params")).await;
     Ok(Json(resp))
 }
 
 async fn handle_mcp_rpc(
     state: &AppState,
-    actor: &str,
+    auth: &eeaao_common::auth::AuthContext,
     id: Value,
     method: &str,
     params: Option<&Value>,
@@ -1102,7 +1145,7 @@ async fn handle_mcp_rpc(
         "tools/list" => json!({
             "jsonrpc": "2.0",
             "id": id,
-            "result": { "tools": build_mcp_tools_list() }
+            "result": { "tools": build_mcp_tools_list_for_auth(Some(auth)) }
         }),
         "tools/call" => {
             let name = params
@@ -1113,7 +1156,7 @@ async fn handle_mcp_rpc(
                 .and_then(|p| p.get("arguments"))
                 .cloned()
                 .unwrap_or_else(|| json!({}));
-            match execute_tool_with_guardrails(state, actor, name, args).await {
+            match execute_tool_with_guardrails(state, auth, name, args).await {
                 Ok((_, body)) => json!({
                     "jsonrpc": "2.0",
                     "id": id,
@@ -1136,9 +1179,17 @@ async fn handle_mcp_rpc(
     }
 }
 
+#[cfg(test)]
 pub(crate) fn build_mcp_tools_list() -> Vec<Value> {
+    build_mcp_tools_list_for_auth(None)
+}
+
+pub(crate) fn build_mcp_tools_list_for_auth(
+    auth: Option<&eeaao_common::auth::AuthContext>,
+) -> Vec<Value> {
     tools::tool_catalog()
         .into_iter()
+        .filter(|t| auth.is_none_or(|a| a.has_scope(&t.required_scope)))
         .map(|t| {
             json!({
                 "name": t.name,
@@ -1230,5 +1281,50 @@ mod tests {
         assert!(!serialized.contains("sk-secret-key-xyz"));
         assert_eq!(pub_json["has_api_key"], true);
         assert_eq!(pub_json["configured"], true);
+    }
+
+    #[tokio::test]
+    async fn non_admin_blocked_from_admin_tools_and_list() {
+        let pool = init_sqlite_pool(":memory:", 2000, 5000).await.unwrap();
+        init_schema(&pool).await.unwrap();
+        let state = AppState {
+            config: EeaaoConfig::default(),
+            pool,
+            http: reqwest::Client::new(),
+            internal_token: "tok".into(),
+            vault: SecretVault::from_master_key("unit-test-key").unwrap(),
+            runtime_mode: Arc::new(RwLock::new(AiMode::ConfirmHighRisk)),
+            runtime_ai: Arc::new(RwLock::new(RuntimeAiConfig {
+                base_url: "http://127.0.0.1:1/v1".into(),
+                model: "test".into(),
+                api_key: None,
+            })),
+        };
+        let user_auth = eeaao_common::auth::AuthContext {
+            subject: "pcuser".into(),
+            scopes: vec!["planner:*".into(), "ai:*".into(), "mcp:access".into()],
+            session_id: None,
+        };
+        let list = build_mcp_tools_list_for_auth(Some(&user_auth));
+        assert!(!list.iter().any(|t| t["name"] == "system.list_connections"));
+        assert!(!list.iter().any(|t| t["name"] == "system.revoke_session"));
+        assert!(list.iter().any(|t| t["name"] == "planner.list_tasks"));
+
+        assert!(execute_tool_with_guardrails(
+            &state,
+            &user_auth,
+            "system.list_connections",
+            json!({})
+        )
+        .await
+        .is_err());
+        assert!(execute_tool_with_guardrails(
+            &state,
+            &user_auth,
+            "system.revoke_session",
+            json!({ "session_id": "s1" })
+        )
+        .await
+        .is_err());
     }
 }

@@ -75,6 +75,16 @@ struct GatewayMetrics {
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = EeaaoConfig::load()?;
+    if std::env::var("EEAAO_PRODUCTION").as_deref() == Ok("1") {
+        let origin = std::env::var("EEAAO_ALLOWED_ORIGINS")?;
+        let url = reqwest::Url::parse(&origin).map_err(|_| "invalid production origin")?;
+        if url.scheme() != "https" || url.origin().ascii_serialization() != origin
+            || std::env::var("EEAAO_ADMIN_PASSWORD")?.trim().len() < 16
+            || std::env::var("EEAAO_JWT_SECRET")?.trim().len() < 32
+        {
+            return Err("invalid production gateway settings".into());
+        }
+    }
     init_logging("eeaao-gateway", &config.log_level);
 
     let db_path = config.db_path("gateway");
@@ -89,7 +99,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let jwt_secret = load_jwt_secret();
     let internal_token = load_internal_token();
     let admin_password = std::env::var("EEAAO_ADMIN_PASSWORD").unwrap_or_else(|_| {
-        tracing::warn!("using default dev EEAAO_ADMIN_PASSWORD='change-me-dev'; override in production");
+        tracing::warn!("using default development password for admin; override in production");
         "change-me-dev".to_string()
     });
 
@@ -184,13 +194,22 @@ async fn init_schema(pool: &SqlitePool) -> AppResult<()> {
     Ok(())
 }
 
+const PC_HTML: &str = include_str!("ui/pc.html");
 const UI_HTML: &str = include_str!("ui/index.html");
 
 fn build_router(state: AppState) -> Router {
     let cors = build_cors_layer();
     Router::new()
-        .route("/", get(serve_ui))
-        .route("/ui", get(serve_ui))
+        .route("/", get(serve_pc))
+        .route("/pc", get(serve_pc))
+        .route("/ui", get(serve_pc))
+        .route("/admin", get(serve_ui))
+        .route("/assets/identity.css", get(|| async {
+            ([("content-type", "text/css; charset=utf-8")], include_str!("ui/identity.css"))
+        }))
+        .route("/assets/orbit.svg", get(|| async {
+            ([("content-type", "image/svg+xml")], include_str!("ui/orbit.svg"))
+        }))
         .route("/healthz", get(healthz))
         .route("/metrics", get(metrics))
         .route("/api/v1/auth/registration-status", get(registration_status))
@@ -245,6 +264,10 @@ fn build_cors_layer() -> CorsLayer {
     }
 }
 
+async fn serve_pc() -> Html<&'static str> {
+    Html(PC_HTML)
+}
+
 async fn serve_ui() -> Html<&'static str> {
     Html(UI_HTML)
 }
@@ -255,19 +278,17 @@ async fn healthz() -> Json<HealthResponse> {
 
 async fn metrics(State(state): State<AppState>, headers: HeaderMap) -> AppResult<Json<serde_json::Value>> {
     let auth = authenticate(&state, &headers, None).await?;
-    if !auth.has_scope("admin") && !auth.has_scope("system:read") {
-        return Err(AppError::Forbidden("missing required scope: admin or system:read".into()));
-    }
+    auth.require_scope("admin")?;
     Ok(Json(serde_json::json!({
         "service": "eeaao-gateway",
         "uptime_secs": state.metrics.started_at.elapsed().as_secs(),
         "requests_total": state.metrics.requests_total.load(Ordering::Relaxed),
         "ws_clients": state.metrics.ws_clients.load(Ordering::Relaxed),
+        "rss_kib": eeaao_common::events::resident_kib(),
     })))
 }
 
 const DEFAULT_USER_SCOPES: &[&str] = &[
-    "system:read",
     "planner:*",
     "notify:*",
     "telemetry:*",
@@ -858,9 +879,7 @@ async fn system_services(
     headers: HeaderMap,
 ) -> AppResult<Json<serde_json::Value>> {
     let auth = authenticate(&state, &headers, None).await?;
-    if !auth.has_scope("admin") && !auth.has_scope("ai:read") && !auth.has_scope("system:read") {
-        return Err(AppError::Forbidden("missing required scope: admin, system:read, or ai:read".into()));
-    }
+    auth.require_scope("admin")?;
 
     let targets = [
         ("planner", &state.config.services.planner_bind),
@@ -874,25 +893,37 @@ async fn system_services(
         ("social", &state.config.services.social_bind),
     ];
 
-    let mut statuses = serde_json::Map::new();
-    for (name, bind) in targets {
+    // Poll the fixed service list concurrently so timeouts do not accumulate.
+    let http = &state.http;
+    let checks = targets.into_iter().map(|(name, bind)| async move {
         let url = format!("http://{bind}/healthz");
-        let status = match state
-            .http
+        let (status, rss_kib) = match http
             .get(&url)
             .timeout(Duration::from_secs(2))
             .send()
             .await
         {
-            Ok(resp) if resp.status().is_success() => "up",
-            Ok(_) => "degraded",
-            Err(_) => "down",
+            Ok(resp) if resp.status().is_success() => {
+                let data = resp.json::<serde_json::Value>().await.unwrap_or_default();
+                if data["status"] == "ok" {
+                    ("up", data["rss_kib"].as_u64())
+                } else {
+                    ("degraded", None)
+                }
+            }
+            Ok(_) => ("degraded", None),
+            Err(_) => ("down", None),
         };
-        statuses.insert(name.to_string(), serde_json::json!({ "status": status, "bind": bind }));
-    }
+        (name.to_string(), serde_json::json!({ "status": status, "bind": bind, "rss_kib": rss_kib }))
+    });
+    let statuses: serde_json::Map<_, _> = futures_util::future::join_all(checks)
+        .await
+        .into_iter()
+        .collect();
 
     Ok(Json(serde_json::json!({
         "gateway": "up",
+        "gateway_bind": state.config.services.gateway_bind,
         "services": statuses
     })))
 }
@@ -1021,15 +1052,7 @@ async fn system_connections(
     headers: HeaderMap,
 ) -> AppResult<Json<serde_json::Value>> {
     let auth = authenticate(&state, &headers, None).await?;
-    if !auth.has_scope("admin")
-        && !auth.has_scope("accounts:read")
-        && !auth.has_scope("ai:read")
-        && !auth.has_scope("system:read")
-    {
-        return Err(AppError::Forbidden(
-            "missing required scope: admin, system:read, accounts:read, or ai:read".into(),
-        ));
-    }
+    auth.require_scope("admin")?;
     Ok(Json(
         build_connections_snapshot(&state, auth.session_id.as_deref()).await?,
     ))
@@ -1278,6 +1301,9 @@ async fn forward_to_service(
         .ok_or_else(|| AppError::NotFound(format!("unknown service route: {service}")))?;
 
     let auth = authenticate(&state, req.headers(), None).await?;
+    if service == "ai" && matches!(subpath.trim_end_matches('/'), "/config" | "/models/fetch" | "/audit") {
+        auth.require_scope("admin")?;
+    }
     let required_scope = if service == "mcp" {
         "mcp:access".to_string()
     } else if matches!(req.method(), &Method::GET | &Method::HEAD) {
@@ -1376,12 +1402,16 @@ async fn authenticate(
         let name: String = row.get("name");
         let scopes_raw: String = row.get("scopes");
         let _ = sqlx::query(
-            "UPDATE device_tokens SET last_used_at = ?, last_ip = ?, last_user_agent = ? WHERE id = ?",
+            "UPDATE device_tokens SET last_used_at = ?, last_ip = ?, last_user_agent = ? WHERE id = ?
+             AND (last_used_at IS NULL OR last_used_at < ? OR last_ip IS NOT ? OR last_user_agent IS NOT ?)",
         )
         .bind(&now)
         .bind(&client_ip)
         .bind(&user_agent)
         .bind(&id)
+        .bind((Utc::now() - chrono::Duration::seconds(30)).to_rfc3339())
+        .bind(&client_ip)
+        .bind(&user_agent)
         .execute(&state.pool)
         .await;
 
@@ -1408,12 +1438,16 @@ async fn authenticate(
             return Err(AppError::Unauthorized("session has been revoked".into()));
         }
         let _ = sqlx::query(
-            "UPDATE active_sessions SET last_seen_at = ?, ip = ?, user_agent = ? WHERE id = ?",
+            "UPDATE active_sessions SET last_seen_at = ?, ip = ?, user_agent = ? WHERE id = ?
+             AND (last_seen_at IS NULL OR last_seen_at < ? OR ip IS NOT ? OR user_agent IS NOT ?)",
         )
         .bind(&now)
         .bind(&client_ip)
         .bind(&user_agent)
         .bind(jti)
+        .bind((Utc::now() - chrono::Duration::seconds(30)).to_rfc3339())
+        .bind(&client_ip)
+        .bind(&user_agent)
         .execute(&state.pool)
         .await;
     }
@@ -1426,16 +1460,17 @@ async fn authenticate(
 }
 
 async fn check_rate_limit(state: &AppState, headers: &HeaderMap, max_per_min: u32) -> AppResult<()> {
-    let client_ip = headers
-        .get("cf-connecting-ip")
-        .or_else(|| headers.get("x-forwarded-for"))
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("local")
-        .to_string();
+    let (ip, _) = extract_client_meta(headers);
+    let ip = ip.parse::<std::net::IpAddr>().map(|v| v.to_string()).unwrap_or_default();
+    // Separate the login, registration and API quotas.
+    let client_ip = format!("{max_per_min}:{ip}");
 
     let mut map = state.rate_limiter.lock().await;
-    if map.len() > 2048 {
+    if map.len() >= 2048 && !map.contains_key(&client_ip) {
         map.retain(|_, (_, ts)| ts.elapsed() < Duration::from_secs(60));
+        if map.len() >= 2048 {
+            return Err(AppError::RateLimited("too many clients; retry later".into()));
+        }
     }
     let entry = map.entry(client_ip).or_insert((0, Instant::now()));
     if entry.1.elapsed() >= Duration::from_secs(60) {

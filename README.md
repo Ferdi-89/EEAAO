@@ -1,5 +1,19 @@
 # EEAAO — Personal Assistant Microservices (Rust)
 
+## Pemasangan di Intel Atom 2 GB
+
+Gunakan [paket Linux x86_64](docs/DEPLOY_ARCH.md) dan [panduan untuk AI pemasang](docs/DEPLOY_CLOUDFLARED.md). Paket mencakup enam layanan, instalasi systemd, pencadangan SQLite dan konfigurasi Cloudflare Tunnel. Verifikasi lokal dilakukan sebelum publikasi.
+
+## Antarmuka
+
+| Antarmuka | Akses | Fungsi |
+|---|---|---|
+| Dashboard Admin | `/admin` | Pemantauan server, pengguna, token, sesi dan pengaturan AI |
+| Klien PC | `/pc`, `/`, `/ui` atau aplikasi Windows | Tugas, daftar cek, catatan, alarm, percakapan AI |
+| Klien Android | `clients/android-app` | Agenda, persetujuan AI, lokasi perangkat dan notifikasi |
+
+Masukkan URL dasar gateway pada klien native. Sesi Windows, PC web, Android dan admin terpisah. Layanan latar belakang `clients/android-service` tetap tanpa UI. Data planner masih dibagikan dalam satu instalasi.
+
 **EEAAO** (*Everything Everywhere All At Once*) adalah server asisten pribadi berbasis **native Rust microservices** yang dirancang sangat ringan untuk **Arch Linux (Intel CPU, 2 GB RAM)** tanpa Docker dan diekspos aman melalui **Cloudflare Tunnel**.
 
 ## Untuk AI Agent yang Meng-clone Repo Ini

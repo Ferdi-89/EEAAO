@@ -1,6 +1,8 @@
 # EEAAO — API Reference
 
-Seluruh endpoint publik diakses melalui `eeaao-gateway` dengan prefix `/api/v1`.
+Gateway menyajikan ruang kerja PC di `/`, `/ui` dan `/pc`. Halaman masuk administrator tersedia di `/admin`. API memakai awalan `/api/v1`, kecuali `/healthz` dan `/metrics`.
+
+Aset antarmuka berasal dari gateway sendiri melalui `GET /assets/identity.css` dan `GET /assets/orbit.svg`.
 
 ## 1. Standar Header & Error
 
@@ -22,10 +24,10 @@ Seluruh endpoint publik diakses melalui `eeaao-gateway` dengan prefix `/api/v1`.
 | Method | Path | Scope | Deskripsi |
 |---|---|---|---|
 | `GET` | `/healthz` | public | Liveness check gateway |
-| `GET` | `/api/v1/system/services` | `admin` / `system:read` / `ai:read` | Status kesehatan semua microservice |
-| `GET` | `/api/v1/system/connections` | `admin` / `system:read` / `accounts:read` / `ai:read` | Daftar koneksi WebSocket live, sesi login JWT aktif, dan aktivitas `device_tokens` |
+| `GET` | `/api/v1/system/services` | `admin` | Status kesehatan, `gateway_bind`, dan `services.<nama>.rss_kib` jika tersedia |
+| `GET` | `/api/v1/system/connections` | `admin` | Daftar koneksi WebSocket live, sesi login JWT aktif, dan aktivitas `device_tokens` |
 | `POST` | `/api/v1/system/connections/:id/revoke` | `admin` | Putuskan / revoke sesi login aktif atau device token secara paksa (langsung menutup WS) |
-| `GET` | `/metrics` | `admin` / `system:read` | Ringkasan metrik gateway (uptime, requests, WS clients) |
+| `GET` | `/metrics` | `admin` | Waktu aktif, permintaan, klien WS dan `rss_kib` proses gateway |
 | `GET` | `/api/v1/auth/registration-status` | public | Cek apakah registrasi aktif (`enabled`) & butuh kode undangan (`invite_required`) |
 | `POST` | `/api/v1/auth/register` | public | Daftar akun baru (`PBKDF2-HMAC-SHA256`), langsung mengembalikan JWT + sesi |
 | `POST` | `/api/v1/auth/login` | public | Login master admin atau user terdaftar, mengembalikan JWT + sesi |
@@ -57,7 +59,11 @@ Seluruh endpoint publik diakses melalui `eeaao-gateway` dengan prefix `/api/v1`.
 | `POST` | `/api/v1/planner/integrations/google-calendar/sync` | `planner:write` | Sinkronisasi Google Calendar (OAuth2) |
 | `POST` | `/api/v1/planner/integrations/notion/sync` | `planner:write` | Sinkronisasi database Notion |
 
+Pada Linux, RSS dibaca dari `VmRSS` dalam KiB saat diminta. Gateway mengembalikan `null` untuk data yang tidak tersedia. Endpoint kesehatan gateway publik tidak menyertakan memori.
+
 ## 4. Notifications & Scheduler (`eeaao-notify`)
+
+Pengiriman berhasil (`ok=true`) bila minimal satu kanal menerima pesan dan tidak ada kegagalan. FCM dan Web Push masih dilewati. Produksi juga melewati ntfy jika `EEAAO_NTFY_ENABLED=false`. Jika semua kanal dilewati, `ok=false`, `errors=["no_available_channel"]` dan scheduler mengikuti kebijakan retry biasa.
 
 | Method | Path | Scope | Deskripsi |
 |---|---|---|---|
@@ -85,12 +91,12 @@ Seluruh endpoint publik diakses melalui `eeaao-gateway` dengan prefix `/api/v1`.
 
 ## 7. AI & MCP (`eeaao-ai` — Fase 3)
 
-- `GET/POST /api/v1/ai/config` *(simpan `base_url`, `model`, dan `api_key` terenkripsi AES-256-GCM; read hanya mengembalikan `has_api_key`)*
-- `POST /api/v1/ai/models/fetch` *(ambil daftar model dari `{base_url}/models` OpenAI-compatible / Ollama)*
+- `GET/POST /api/v1/ai/config` (admin) *(simpan `base_url`, `model`, dan `api_key` terenkripsi AES-256-GCM; read hanya mengembalikan `has_api_key`)*
+- `POST /api/v1/ai/models/fetch` (admin) *(ambil daftar model dari `{base_url}/models` OpenAI-compatible / Ollama)*
 - `POST /api/v1/ai/chat`, `POST /api/v1/ai/reports/generate`, `GET /api/v1/ai/reports`
 - `GET /api/v1/ai/tools`, `POST /api/v1/ai/tools/:name/invoke`
 - `GET /api/v1/ai/approvals`, `POST /api/v1/ai/approvals/:id/decision`
-- `GET /api/v1/ai/audit`
+- `GET /api/v1/ai/audit` (admin)
 - `POST /api/v1/mcp` (Model Context Protocol — Streamable HTTP)
 
 ## 8. Health, Spotify, IoT & Social (Fase 4–6)

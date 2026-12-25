@@ -14,7 +14,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eeaao.app.AppContainer
-import com.eeaao.app.core.data.ServicesResponse
 import com.eeaao.app.core.data.SessionState
 import com.eeaao.app.core.theme.EeaaoColors
 import com.eeaao.app.ui.components.*
@@ -29,15 +28,8 @@ fun HubScreen(
 ) {
     val p = EeaaoColors.current
     val scope = rememberCoroutineScope()
-    var services by remember { mutableStateOf(ServicesResponse()) }
     var serverInput by remember(session.serverUrl) { mutableStateOf(session.serverUrl) }
     var savedMsg by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(Unit) {
-        runCatching { services = container.api.getServices() }
-    }
-
-    fun isUp(key: String): Boolean = services.services[key]?.status == "up"
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -53,10 +45,10 @@ fun HubScreen(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ModuleTile(Icons.Outlined.FavoriteBorder, "Health & Workouts", "Log kesehatan, olahraga & sinkronisasi Health Connect", isUp("health"), "Fase 4")
-                ModuleTile(Icons.Outlined.MusicNote, "Spotify & Playlist Builder", "Kontrol playback, histori & buat playlist otomatis", isUp("spotify"), "Fase 4")
-                ModuleTile(Icons.Outlined.Sensors, "IoT Control", "MQTT/HTTP sensor, perintah & aturan otomatisasi", isUp("iot"), "Fase 5")
-                ModuleTile(Icons.Outlined.Campaign, "Social & Upload Scheduler", "Analitik multi-akun & jadwal upload konten", isUp("social"), "Fase 6")
+                ModuleTile(Icons.Outlined.FavoriteBorder, "Health & Workouts", "Log kesehatan, olahraga & sinkronisasi Health Connect", false, "Fase 4")
+                ModuleTile(Icons.Outlined.MusicNote, "Spotify & Playlist Builder", "Kontrol playback, histori & buat playlist otomatis", false, "Fase 4")
+                ModuleTile(Icons.Outlined.Sensors, "IoT Control", "MQTT/HTTP sensor, perintah & aturan otomatisasi", false, "Fase 5")
+                ModuleTile(Icons.Outlined.Campaign, "Social & Upload Scheduler", "Analitik multi-akun & jadwal upload konten", false, "Fase 6")
             }
         }
 

@@ -35,3 +35,6 @@ clients/windows-app/dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# Kotlin compiler session data
+.kotlin/

@@ -52,6 +52,29 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
 
 ## 4. Latest Handoff Log
 
+- **Last Updated**: 2026-12-25 (Audit & penyelesaian sisa pekerjaan Codex)
+- [x] **Audit & Perbaikan Keamanan AI RBAC** (`services/ai/src/{main,tools}.rs`, `services/gateway/src/main.rs`):
+  - `system.list_connections` dinaikkan ke scope `admin` agar selaras dengan gateway.
+  - `execute_tool_with_guardrails` wajib mengecek `auth.has_scope(&desc.required_scope)` sebelum mengeksekusi atau membuat approval.
+  - `get_ai_config`, `save_ai_config`, `fetch_ai_models`, `list_audit_logs`, dan `decide_approval` kini mewajibkan `admin` (defense-in-depth).
+  - `list_tools`, katalog `ai_chat`, dan MCP `tools/list` difilter sesuai scope pemanggil; `list_approvals` dibatasi `WHERE actor = ?` untuk non-admin; `generate_report` mengecek scope per bagian.
+  - Normalisasi trailing slash `/ai/{config,models/fetch,audit}` di gateway; `AiStudioScreen.kt` menangani penolakan `decideApproval` tanpa crash.
+- [x] **Perbaikan Retry Parsial Notifikasi** (`services/notify/src/main.rs`): `delivery_result_with_failed` melacak `failed_channels` dan `process_due_jobs` memperbarui `channels_json` ke kanal yang gagal saja (tidak mengirim ulang ke kanal yang sudah `:sent`; jika semua kanal skipped tetap dipertahankan untuk `no_available_channel`).
+- [x] **Perbaikan Packaging/Deploy** (`deploy/systemd/eeaao-backup.service`, `deploy/setup.sh`): tambah `ReadWritePaths` direktori DB `/var/lib/eeaao-*` untuk kompatibilitas WAL `-shm` dengan `ProtectSystem=strict`, dan regex pengganti `hostname:` di `prepare_tunnel`.
+- [x] **Verifikasi Penuh Windows (`2026-12-25`)**:
+  - `cargo test --workspace`: **43/43 PASSED** (`accounts` 3, `ai` 13, `common` 10, `gateway` 4, `notify` 5, `planner` 4, `telemetry` 4).
+  - `cargo build --locked --release --workspace`: 6 binary `4.19–4.65 MB` (0 warning).
+  - `node tests/isolated-smoke.mjs`: **PASS** (termasuk guard `403` AI tool admin & filter MCP `tools/list`).
+  - `node --test tests/dashboard.test.cjs`: **2/2 PASSED**.
+  - `clients/windows-app/dist/EEAAO-Desktop.exe`: **38.0 KB** (0 warning).
+  - Gradle `testDebugUnitTest assembleDebug`: `android-app` **3/3 PASSED** (`17.17 MB`), `android-service` **3/3 PASSED** (`3.24 MB`).
+- [x] Antarmuka dipisahkan. Dashboard admin di `/admin`, ruang kerja PC di `/pc` dengan alias `/` dan `/ui`, Android native untuk agenda dan perangkat. Login admin dan PC memakai kunci sesi berbeda.
+- [ ] Evaluasi pemisahan data planner per pengguna sebelum membuka pendaftaran untuk pengguna yang tidak saling percaya.
+- **Blocker / Verification Pending**: `bash tests/deployment.sh`, `tests/smoke_test.sh`, pengukuran RSS Linux/Arch Linux, uji fisik Android, dan aktivasi tunnel Cloudflare belum dijalankan di VPS. Tidak ada proses `eeaao-*` yang masih aktif/mengunci EXE.
+- **Next Exact Step**: Review & commit perubahan gabungan di working tree, lalu lanjut uji release di Arch Linux (atau mulai **Fase 4** `eeaao-health` & `eeaao-spotify`).
+
+### Catatan implementasi sebelumnya
+
 - **Date**: `2026-12-25`
 - **Completed**:
   - **Fase 0 selesai**: `TODO.md`, `README.md`, `.gitignore`, `config/*.example`, `docs/*.md`.

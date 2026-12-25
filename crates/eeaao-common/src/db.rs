@@ -39,7 +39,8 @@ pub async fn init_sqlite_pool(
         .pragma("cache_size", (-cache_size_kb.abs()).to_string())
         .pragma("temp_store", "MEMORY");
 
-    let max_conns = if db_path == ":memory:" { 1 } else { 4 };
+    // Each SQLite connection owns a page cache. Keep one reader alongside a writer.
+    let max_conns = if db_path == ":memory:" { 1 } else { 2 };
 
     let pool = SqlitePoolOptions::new()
         .max_connections(max_conns)

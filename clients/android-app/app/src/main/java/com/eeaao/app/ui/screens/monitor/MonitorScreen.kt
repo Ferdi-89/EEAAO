@@ -24,7 +24,6 @@ import com.eeaao.app.ui.components.*
 import kotlinx.coroutines.launch
 
 private enum class MonitorSection(val label: String) {
-    Devices("Devices"),
     FMP("FMP"),
     Telemetry("Telemetry"),
     Security("Security"),
@@ -36,7 +35,6 @@ fun MonitorScreen(container: AppContainer) {
     val p = EeaaoColors.current
     val scope = rememberCoroutineScope()
     var section by remember { mutableStateOf(MonitorSection.FMP) }
-    var connections by remember { mutableStateOf(ConnectionsResponse()) }
     var fmpDevice by remember { mutableStateOf("pixel-utama") }
     var latestLoc by remember { mutableStateOf<LocationItem?>(null) }
     var geofences by remember { mutableStateOf<List<GeofenceItem>>(emptyList()) }
@@ -45,14 +43,11 @@ fun MonitorScreen(container: AppContainer) {
     var oauthList by remember { mutableStateOf<List<OauthItem>>(emptyList()) }
     var alerts by remember { mutableStateOf<List<LoginAlertItem>>(emptyList()) }
     var notifyLogs by remember { mutableStateOf<List<NotifyLogItem>>(emptyList()) }
-    var newTokName by remember { mutableStateOf("") }
-    var createdTok by remember { mutableStateOf<String?>(null) }
     var nTitle by remember { mutableStateOf("Test dari Android") }
     var nBody by remember { mutableStateOf("Ping melalui EEAAO Android app") }
     var feedback by remember { mutableStateOf<String?>(null) }
 
     suspend fun refresh() {
-        runCatching { connections = container.api.getConnections() }
         runCatching { latestLoc = container.api.getLatestLocation(fmpDevice) }.onFailure { latestLoc = null }
         runCatching { geofences = container.api.listGeofences() }
         runCatching { fmpCmds = container.api.listFmpCommands(fmpDevice) }
@@ -177,82 +172,6 @@ fun MonitorScreen(container: AppContainer) {
                                     Text(c.command, fontSize = 13.sp)
                                     TextButton(onClick = { scope.launch { container.api.ackFmpCommand(fmpDevice, c.id); refresh() } }) { Text("Ack") }
                                 }
-                            }
-                        }
-                    }
-                }
-            }
-
-            MonitorSection.Devices -> {
-                item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatusPill("${connections.summary.liveWsCount} WS online", PillTone.Ok, showDot = true)
-                        StatusPill("${connections.summary.activeSessionsCount} Sesi aktif", PillTone.Info)
-                        StatusPill("${connections.summary.activeTokensCount} Token", PillTone.Neutral)
-                    }
-                }
-                item {
-                    SoftCard {
-                        Text("Sesi Login Aktif", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
-                        Spacer(Modifier.height(8.dp))
-                        if (connections.sessions.isEmpty()) EmptyState("Belum ada sesi login.")
-                        connections.sessions.forEachIndexed { i, s ->
-                            if (i > 0) HairlineDivider(Modifier.padding(vertical = 8.dp))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(s.subject, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                                        if (s.isCurrent) StatusPill("Anda", PillTone.Ok)
-                                        if (s.onlineWs) StatusPill("WS", PillTone.Info)
-                                    }
-                                    MonoText("IP ${s.ip} · ${Formatters.shortTime(s.lastSeenAt)}")
-                                }
-                                if (s.active) {
-                                    OutlinedButton(
-                                        onClick = { scope.launch { container.api.revokeConnection(s.id); refresh() } },
-                                        shape = RoundedCornerShape(999.dp),
-                                        border = BorderStroke(1.dp, p.err.copy(alpha = 0.4f)),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                                    ) { Text("Putuskan", color = p.err, fontSize = 11.5.sp) }
-                                } else {
-                                    StatusPill("revoked", PillTone.Error)
-                                }
-                            }
-                        }
-                    }
-                }
-                item {
-                    SoftCard {
-                        Text("Device API Tokens", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
-                        Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedSoftField(newTokName, { newTokName = it }, "Nama device...", Modifier.weight(1f))
-                            Button(onClick = {
-                                if (newTokName.isNotBlank()) {
-                                    scope.launch {
-                                        val r = container.api.createToken(newTokName.trim(), listOf("telemetry:write", "fmp:*", "mcp:access"))
-                                        createdTok = r.token
-                                        newTokName = ""
-                                        refresh()
-                                    }
-                                }
-                            }, shape = RoundedCornerShape(10.dp)) { Text("+") }
-                        }
-                        createdTok?.let {
-                            Spacer(Modifier.height(8.dp))
-                            StatusPill("Token baru (tampil sekali): $it", PillTone.Warn)
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        connections.deviceTokens.forEachIndexed { i, t ->
-                            if (i > 0) HairlineDivider(Modifier.padding(vertical = 6.dp))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(t.name, fontWeight = FontWeight.Medium)
-                                    MonoText("${t.scopes.joinToString(",")} · ${t.lastIp ?: "unused"}")
-                                }
-                                if (t.revokedAt == null) {
-                                    TextButton(onClick = { scope.launch { container.api.revokeToken(t.id); refresh() } }) { Text("Revoke", color = p.err) }
-                                } else StatusPill("revoked", PillTone.Error)
                             }
                         }
                     }

@@ -50,23 +50,19 @@ fun AiStudioScreen(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
-    var cfg by remember { mutableStateOf(AiConfigResponse()) }
     var tools by remember { mutableStateOf<List<AiToolItem>>(emptyList()) }
     var approvals by remember { mutableStateOf<List<AiApprovalItem>>(emptyList()) }
-    var audit by remember { mutableStateOf<List<AiAuditItem>>(emptyList()) }
     var messages by remember { mutableStateOf<List<ChatBubbleModel>>(emptyList()) }
     var input by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var showInspector by remember { mutableStateOf(false) }
 
     suspend fun refreshMeta() {
-        runCatching { cfg = container.api.getAiConfig() }
         runCatching { tools = container.api.listAiTools().tools }
         runCatching {
             approvals = container.api.listApprovals()
             onPendingCount(approvals.count { it.status == "pending" })
         }
-        runCatching { audit = container.api.listAudit() }
     }
 
     LaunchedEffect(Unit) { refreshMeta() }
@@ -118,10 +114,9 @@ fun AiStudioScreen(
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("EEAAO Agent", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, color = p.textPrimary)
-                            StatusPill(cfg.mode, if (cfg.configured) PillTone.Ok else PillTone.Warn)
                         }
                         Text(
-                            if (cfg.configured) cfg.model else "Belum dikonfigurasi · buka Inspector",
+                            "Asisten pribadi",
                             fontSize = 11.5.sp,
                             color = p.textMuted
                         )
@@ -284,7 +279,7 @@ fun AiStudioScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    MonoText("${tools.size} tools · MCP")
+                    MonoText("${tools.size} alat")
                     IconButton(
                         onClick = { send(input) },
                         enabled = !sending && input.isNotBlank(),
@@ -301,10 +296,8 @@ fun AiStudioScreen(
         ModalBottomSheet(onDismissRequest = { showInspector = false }, containerColor = p.surface) {
             InspectorSheetContent(
                 container = container,
-                cfg = cfg,
                 tools = tools,
                 approvals = approvals,
-                audit = audit,
                 onRefresh = { scope.launch { refreshMeta() } }
             )
         }
@@ -314,20 +307,13 @@ fun AiStudioScreen(
 @Composable
 private fun InspectorSheetContent(
     container: AppContainer,
-    cfg: AiConfigResponse,
     tools: List<AiToolItem>,
     approvals: List<AiApprovalItem>,
-    audit: List<AiAuditItem>,
     onRefresh: () -> Unit,
 ) {
     val p = EeaaoColors.current
     val scope = rememberCoroutineScope()
-    var activeTab by remember { mutableStateOf("Config") }
-    var baseUrl by remember(cfg) { mutableStateOf(if (cfg.baseUrl.contains("api.example.com")) "" else cfg.baseUrl) }
-    var apiKey by remember { mutableStateOf("") }
-    var models by remember { mutableStateOf<List<String>>(if (cfg.model.isNotBlank() && cfg.model != "custom-model") listOf(cfg.model) else emptyList()) }
-    var selectedModel by remember(cfg) { mutableStateOf(if (cfg.model == "custom-model") "" else cfg.model) }
-    var msg by remember { mutableStateOf<String?>(null) }
+    var activeTab by remember { mutableStateOf("Approvals") }
     var toolOut by remember { mutableStateOf("") }
     var toolName by remember { mutableStateOf(tools.firstOrNull()?.name ?: "") }
     var toolArgs by remember { mutableStateOf("{}") }
@@ -339,68 +325,16 @@ private fun InspectorSheetContent(
             .padding(horizontal = 18.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("AI & MCP Inspector", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+        Text("Asisten Android", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(listOf("Config", "Approvals", "Tools", "Reports", "MCP", "Audit")) { tab ->
+            items(listOf("Approvals", "Tools", "Reports")) { tab ->
                 FilterChip(selected = activeTab == tab, onClick = { activeTab = tab }, label = { Text(tab) })
             }
         }
 
         when (activeTab) {
-            "Config" -> {
-                OutlinedSoftField(baseUrl, { baseUrl = it }, "Base URL (https://api.openai.com/v1)")
-                OutlinedTextField(
-                    value = apiKey,
-                    onValueChange = { apiKey = it },
-                    placeholder = { Text("API Key (kosongkan untuk key tersimpan)", fontSize = 12.5.sp) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Button(
-                    onClick = {
-                        scope.launch {
-                            runCatching { container.api.fetchModels(baseUrl, apiKey.ifBlank { null }) }
-                                .onSuccess { r ->
-                                    models = r.models
-                                    if (selectedModel.isBlank()) selectedModel = r.models.firstOrNull().orEmpty()
-                                    msg = "Berhasil memuat ${r.count} model."
-                                }
-                                .onFailure { msg = "Gagal fetch model: ${it.message}" }
-                        }
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("↻ Fetch Models") }
-                if (models.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(models.take(25)) { m ->
-                            FilterChip(selected = selectedModel == m, onClick = { selectedModel = m }, label = { Text(m, maxLines = 1) })
-                        }
-                    }
-                }
-                OutlinedSoftField(selectedModel, { selectedModel = it }, "Model ID (terpilih / manual)")
-                Button(
-                    onClick = {
-                        scope.launch {
-                            runCatching { container.api.saveAiConfig(baseUrl, selectedModel, apiKey.ifBlank { null }) }
-                                .onSuccess {
-                                    apiKey = ""
-                                    msg = "Tersimpan: ${it.model} (key ${if (it.hasApiKey) "terenkripsi" else "kosong"})"
-                                    onRefresh()
-                                }
-                                .onFailure { msg = it.message }
-                        }
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = p.onAccent),
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Simpan Konfigurasi") }
-                msg?.let { Text(it, fontSize = 12.sp, color = p.textMuted) }
-            }
-
             "Approvals" -> {
+                if (toolOut.isNotBlank()) MonoText(toolOut.take(300), color = p.err)
                 if (approvals.isEmpty()) EmptyState("Tidak ada approval.")
                 approvals.forEach { a ->
                     SoftCard(padding = 12.dp) {
@@ -412,8 +346,20 @@ private fun InspectorSheetContent(
                         if (a.status == "pending") {
                             Spacer(Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { scope.launch { container.api.decideApproval(a.id, "approve"); onRefresh() } }) { Text("Setuju") }
-                                OutlinedButton(onClick = { scope.launch { container.api.decideApproval(a.id, "reject"); onRefresh() } }) { Text("Tolak") }
+                                Button(onClick = {
+                                    scope.launch {
+                                        runCatching { container.api.decideApproval(a.id, "approve") }
+                                            .onFailure { toolOut = "Akses ditolak: ${it.message}" }
+                                        onRefresh()
+                                    }
+                                }) { Text("Setuju") }
+                                OutlinedButton(onClick = {
+                                    scope.launch {
+                                        runCatching { container.api.decideApproval(a.id, "reject") }
+                                            .onFailure { toolOut = "Akses ditolak: ${it.message}" }
+                                        onRefresh()
+                                    }
+                                }) { Text("Tolak") }
                             }
                         }
                     }
@@ -443,7 +389,7 @@ private fun InspectorSheetContent(
 
             "Reports" -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("daily_digest", "security_audit", "system_health").forEach { rt ->
+                    listOf("daily_digest").forEach { rt ->
                         OutlinedButton(onClick = {
                             scope.launch { toolOut = runCatching { container.api.generateReport(rt) }.getOrElse { it.message ?: "error" } }
                         }) { Text(rt.replace("_", " "), fontSize = 11.sp) }
@@ -452,27 +398,6 @@ private fun InspectorSheetContent(
                 if (toolOut.isNotBlank()) MonoText(toolOut.take(900))
             }
 
-            "MCP" -> {
-                MonoText("Endpoint: POST /api/v1/mcp (scope mcp:access)")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { scope.launch { toolOut = runCatching { container.api.mcpCall("initialize") }.getOrElse { it.message ?: "error" } } }) { Text("initialize") }
-                    OutlinedButton(onClick = { scope.launch { toolOut = runCatching { container.api.mcpCall("tools/list") }.getOrElse { it.message ?: "error" } } }) { Text("tools/list") }
-                }
-                if (toolOut.isNotBlank()) MonoText(toolOut.take(900))
-            }
-
-            "Audit" -> {
-                if (audit.isEmpty()) EmptyState("Belum ada audit log.")
-                audit.forEach { l ->
-                    SoftCard(padding = 10.dp) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(l.toolName, fontFamily = FontFamily.Monospace, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                            StatusPill("${l.status} · ${l.latencyMs}ms", if (l.status.contains("executed")) PillTone.Ok else PillTone.Warn)
-                        }
-                        MonoText(l.args?.toString() ?: "{}")
-                    }
-                }
-            }
         }
         Spacer(Modifier.height(26.dp))
     }

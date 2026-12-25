@@ -16,14 +16,14 @@ namespace EeaaoDesktop
 {
     internal static class Theme
     {
-        public static readonly Color Canvas = Color.FromArgb(246, 246, 243);      // #f6f6f3
+        public static readonly Color Canvas = Color.FromArgb(245, 246, 251);      // #f5f6fb
         public static readonly Color Surface = Color.FromArgb(255, 255, 255);     // #ffffff
-        public static readonly Color Subtle = Color.FromArgb(243, 243, 239);      // #f3f3ef
-        public static readonly Color Border = Color.FromArgb(230, 228, 222);      // #e6e4de
-        public static readonly Color TextPrimary = Color.FromArgb(37, 41, 50);    // #252932
-        public static readonly Color TextMuted = Color.FromArgb(111, 118, 131);   // #6f7683
-        public static readonly Color Accent = Color.FromArgb(91, 118, 163);       // #5b76a3
-        public static readonly Color AccentSoft = Color.FromArgb(236, 240, 247);  // #ecf0f7
+        public static readonly Color Subtle = Color.FromArgb(238, 243, 248);      // #eef3f8
+        public static readonly Color Border = Color.FromArgb(220, 228, 238);      // #dce4ee
+        public static readonly Color TextPrimary = Color.FromArgb(22, 40, 63);    // #16283f
+        public static readonly Color TextMuted = Color.FromArgb(82, 100, 122);   // #52647a
+        public static readonly Color Accent = Color.FromArgb(81, 75, 213);       // #514bd5
+        public static readonly Color AccentSoft = Color.FromArgb(239, 238, 255);  // #efeeff
         public static readonly Color Ok = Color.FromArgb(46, 125, 84);            // #2e7d54
         public static readonly Color Err = Color.FromArgb(173, 63, 79);           // #ad3f4f
     }
@@ -170,11 +170,14 @@ namespace EeaaoDesktop
             return "https://" + trimmed;
         }
 
-        public static bool IsLoopbackHttp(string url)
+        public static bool IsValidServer(string value)
         {
-            var lower = (url ?? "").ToLowerInvariant();
-            return lower.StartsWith("http://127.0.0.1") ||
-                   lower.StartsWith("http://localhost");
+            Uri uri;
+            return Uri.TryCreate(value, UriKind.Absolute, out uri)
+                && !uri.Host.EndsWith(".domain-anda.com", StringComparison.OrdinalIgnoreCase)
+                && uri.UserInfo.Length == 0 && uri.AbsolutePath == "/"
+                && uri.Query.Length == 0 && uri.Fragment.Length == 0
+                && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback));
         }
 
         private async Task<Dictionary<string, object>> ParseAsync(HttpResponseMessage resp)
@@ -239,7 +242,7 @@ namespace EeaaoDesktop
         private readonly ApiClient _api = new ApiClient();
         private SessionData _session;
         private bool _registerMode;
-        private bool _regEnabled = true;
+        private bool _regEnabled;
         private bool _inviteRequired;
 
         private readonly Panel _card = new Panel();
@@ -248,6 +251,9 @@ namespace EeaaoDesktop
         private readonly Button _tabLoginBtn = new Button();
         private readonly Button _tabRegBtn = new Button();
 
+        private readonly Label _lblUser = MakeLabel("Nama pengguna", 0, 50);
+        private readonly Label _lblPass = MakeLabel("Kata sandi", 0, 150);
+        private readonly Button _directPc = new Button();
         private readonly Panel _authPanel = new Panel();
         private readonly Label _lblDisplayName = new Label();
         private readonly TextBox _displayNameBox = new TextBox();
@@ -273,9 +279,9 @@ namespace EeaaoDesktop
 
         public MainForm()
         {
-            Text = "EEAAO — Desktop Client";
+            Text = "EEAAO · Ruang kerja PC";
             Size = new Size(490, 650);
-            MinimumSize = new Size(450, 580);
+            MinimumSize = new Size(450, 530);
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Theme.Canvas;
             Font = new Font("Segoe UI", 9.5f);
@@ -293,7 +299,7 @@ namespace EeaaoDesktop
             else
             {
                 ShowAuth(false);
-                var t2 = CheckServerStatusAsync();
+                if (_serverBox.Text.Length > 0) { var t2 = CheckServerStatusAsync(); }
             }
         }
 
@@ -309,37 +315,46 @@ namespace EeaaoDesktop
             };
             Controls.Add(_card);
 
+            var banner = new Panel {
+                Location = new Point(0,0), Size = new Size(422,68),
+                BackColor = Color.FromArgb(22,33,64)
+            };
+            _card.Controls.Add(banner);
             var mark = new Label
             {
-                Text = "E",
-                BackColor = Theme.AccentSoft,
-                ForeColor = Theme.Accent,
+                Text = "",
+                BackColor = Theme.Accent,
+                ForeColor = Color.White,
                 Font = new Font("Segoe UI", 12f, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleCenter,
                 Location = new Point(24, 22),
                 Size = new Size(34, 34)
             };
-            _card.Controls.Add(mark);
+            mark.Paint += (s,e) => {
+                for (int i=0; i<3; i++)
+                    e.Graphics.FillRectangle(Brushes.White, 9-i, 8+i*7, i==1 ? 12 : 18, 4);
+            };
+            banner.Controls.Add(mark);
 
-            _card.Controls.Add(new Label
+            banner.Controls.Add(new Label
             {
-                Text = "EEAAO Desktop",
-                ForeColor = Theme.TextPrimary,
+                Text = "EEAAO",
+                ForeColor = Color.White,
                 Font = new Font("Segoe UI", 14f, FontStyle.Bold),
                 Location = new Point(66, 18),
                 Size = new Size(280, 26)
             });
-            _card.Controls.Add(new Label
+            banner.Controls.Add(new Label
             {
-                Text = "Windows Client · Sesi terenkripsi DPAPI",
-                ForeColor = Theme.TextMuted,
+                Text = "Ruang kerja PC",
+                ForeColor = Color.FromArgb(193,206,243),
                 Font = new Font("Segoe UI", 8.5f),
                 Location = new Point(67, 42),
                 Size = new Size(310, 18)
             });
 
-            _card.Controls.Add(MakeLabel("Server URL (Static HTTPS Cloudflare Tunnel)", 24, 72));
-            _serverBox.Text = ApiClient.DefaultServerUrl;
+            _card.Controls.Add(MakeLabel("Alamat server HTTPS", 24, 72));
+            _serverBox.Text = ApiClient.IsValidServer(ApiClient.DefaultServerUrl) ? ApiClient.DefaultServerUrl : "";
             _serverBox.Location = new Point(24, 92);
             _serverBox.Size = new Size(292, 26);
             _card.Controls.Add(_serverBox);
@@ -380,7 +395,7 @@ namespace EeaaoDesktop
             _displayNameBox.Size = new Size(370, 26);
             _authPanel.Controls.Add(_displayNameBox);
 
-            _authPanel.Controls.Add(MakeLabel("Username", 0, y + 50));
+            _authPanel.Controls.Add(_lblUser);
             _userBox.Location = new Point(0, y + 68);
             _userBox.Size = new Size(370, 26);
             _authPanel.Controls.Add(_userBox);
@@ -395,13 +410,13 @@ namespace EeaaoDesktop
             _emailBox.Size = new Size(370, 26);
             _authPanel.Controls.Add(_emailBox);
 
-            _authPanel.Controls.Add(MakeLabel("Password", 0, y + 150));
+            _authPanel.Controls.Add(_lblPass);
             _passBox.Location = new Point(0, y + 168);
             _passBox.Size = new Size(370, 26);
             _passBox.UseSystemPasswordChar = true;
             _authPanel.Controls.Add(_passBox);
 
-            _lblConfirm.Text = "Konfirmasi Password";
+            _lblConfirm.Text = "Konfirmasi kata sandi";
             _lblConfirm.ForeColor = Theme.TextMuted;
             _lblConfirm.Font = new Font("Segoe UI", 8.5f);
             _lblConfirm.Location = new Point(0, y + 200);
@@ -422,7 +437,7 @@ namespace EeaaoDesktop
             _inviteBox.Size = new Size(370, 26);
             _authPanel.Controls.Add(_inviteBox);
 
-            _showPwCheck.Text = "Tampilkan password";
+            _showPwCheck.Text = "Tampilkan kata sandi";
             _showPwCheck.ForeColor = Theme.TextMuted;
             _showPwCheck.Font = new Font("Segoe UI", 8.5f);
             _showPwCheck.Location = new Point(0, y + 298);
@@ -444,6 +459,13 @@ namespace EeaaoDesktop
             _submitBtn.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
             _submitBtn.Click += async (s, e) => await SubmitAuthAsync();
             _authPanel.Controls.Add(_submitBtn);
+
+            _directPc.Text = "Buka ruang kerja di browser";
+            _directPc.Location = new Point(0, 231);
+            _directPc.Size = new Size(370, 38);
+            StyleSecondaryButton(_directPc);
+            _directPc.Click += (s, e) => OpenWorkspaceWindow();
+            _authPanel.Controls.Add(_directPc);
 
             _statusLabel.Location = new Point(24, 536);
             _statusLabel.Size = new Size(374, 30);
@@ -488,7 +510,7 @@ namespace EeaaoDesktop
             _profileScopes.Size = new Size(342, 36);
             profileBox.Controls.Add(_profileScopes);
 
-            _openWebBtn.Text = "Buka Dashboard EEAAO (App Mode)";
+            _openWebBtn.Text = "Buka ruang kerja PC";
             _openWebBtn.Location = new Point(0, 156);
             _openWebBtn.Size = new Size(374, 38);
             _openWebBtn.BackColor = Theme.Accent;
@@ -496,7 +518,7 @@ namespace EeaaoDesktop
             _openWebBtn.FlatStyle = FlatStyle.Flat;
             _openWebBtn.FlatAppearance.BorderSize = 0;
             _openWebBtn.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            _openWebBtn.Click += (s, e) => OpenDashboardWindow();
+            _openWebBtn.Click += (s, e) => OpenWorkspaceWindow();
             _signedInPanel.Controls.Add(_openWebBtn);
 
             _refreshMeBtn.Text = "Refresh Profil";
@@ -518,7 +540,7 @@ namespace EeaaoDesktop
 
             _signedInPanel.Controls.Add(new Label
             {
-                Text = "Token sesi Anda tersimpan terenkripsi memakai Windows DPAPI\n(%LOCALAPPDATA%\\EEAAO\\desktop_session.dat). Demi keamanan,\nJWT tidak dikirim lewat argumen URL saat membuka App Mode.",
+                Text = "Sesi Windows disimpan terenkripsi di perangkat ini.\nMasuk secara terpisah saat membuka ruang kerja PC.",
                 ForeColor = Theme.TextMuted,
                 Font = new Font("Segoe UI", 8f),
                 Location = new Point(0, 258),
@@ -555,7 +577,21 @@ namespace EeaaoDesktop
             _signedInPanel.Visible = false;
             _authPanel.Visible = true;
             _tabLoginBtn.Visible = true;
-            _tabRegBtn.Visible = true;
+            _tabRegBtn.Visible = _regEnabled;
+            _tabLoginBtn.Width = _regEnabled ? 185 : 374;
+            _serverBox.ReadOnly = false;
+            _checkBtn.Enabled = true;
+            _directPc.Visible = !register;
+            _lblUser.Top = register ? 50 : 10;
+            _userBox.Top = _lblUser.Top + 20;
+            _lblPass.Top = register ? 150 : 76;
+            _passBox.Top = _lblPass.Top + 20;
+            _showPwCheck.Top = register ? (_inviteRequired ? 298 : 248) : 134;
+            _submitBtn.Top = _showPwCheck.Top + (register ? 26 : 44);
+            _statusLabel.Top = register ? 536 : 460;
+            _card.Height = register ? 584 : 510;
+            ClientSize = new Size(474, _card.Height + 40);
+            AcceptButton = _submitBtn;
 
             _tabLoginBtn.FlatStyle = FlatStyle.Flat;
             _tabRegBtn.FlatStyle = FlatStyle.Flat;
@@ -578,7 +614,7 @@ namespace EeaaoDesktop
             _inviteBox.Visible = register && _inviteRequired;
 
             _submitBtn.Text = register ? "Daftar & Masuk" : "Masuk ke EEAAO";
-            if (!register && string.IsNullOrWhiteSpace(_userBox.Text)) _userBox.Text = "admin";
+            _showPwCheck.Checked = false;
         }
 
         private void ShowSignedIn(SessionData s)
@@ -587,21 +623,26 @@ namespace EeaaoDesktop
             _tabLoginBtn.Visible = false;
             _tabRegBtn.Visible = false;
             _signedInPanel.Visible = true;
+            _serverBox.ReadOnly = true;
+            _checkBtn.Enabled = false;
+            AcceptButton = _openWebBtn;
+            _statusLabel.Top = 504;
+            _card.Height = 550;
+            ClientSize = new Size(474,590);
 
             _profileName.Text = string.IsNullOrWhiteSpace(s.DisplayName) ? s.Username : s.DisplayName;
             var emailPart = string.IsNullOrWhiteSpace(s.Email) ? "" : " · " + s.Email;
-            _profileMeta.Text = "@" + s.Username + " (" + s.Role + ")" + emailPart + "\nSesi: " + s.SessionId;
-            _profileScopes.Text = "Scopes: " + string.Join(", ", s.Scopes ?? new string[0]);
+            _profileMeta.Text = "@" + s.Username + emailPart;
+            _profileScopes.Text = s.Role == "admin" ? "Administrator" : "Pengguna";
             SetStatus("Terhubung sebagai " + s.Username + " (" + s.Role + ").", Theme.Ok);
         }
 
         private async Task CheckServerStatusAsync()
         {
             var normalized = ApiClient.Normalize(_serverBox.Text);
-            _serverBox.Text = normalized;
-            if (normalized.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !ApiClient.IsLoopbackHttp(normalized))
+            if (!ApiClient.IsValidServer(normalized))
             {
-                SetStatus("Peringatan: gunakan https:// untuk koneksi Cloudflare Tunnel publik.", Theme.Err);
+                SetStatus("Isi alamat HTTPS server tanpa /pc atau /admin.", Theme.Err);
                 return;
             }
             SetStatus("Memeriksa status server...", Theme.TextMuted);
@@ -628,25 +669,26 @@ namespace EeaaoDesktop
 
         private async Task SubmitAuthAsync()
         {
-            var url = _serverBox.Text.Trim();
+            var url = ApiClient.Normalize(_serverBox.Text);
+            if (!ApiClient.IsValidServer(url)) { SetStatus("Masukkan alamat HTTPS server yang valid.", Theme.Err); return; }
             var user = _userBox.Text.Trim();
             var pw = _passBox.Text;
 
             if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(pw))
             {
-                SetStatus("Server URL, username, dan password wajib diisi.", Theme.Err);
+                SetStatus("Isi alamat server, nama pengguna, dan kata sandi.", Theme.Err);
                 return;
             }
             if (_registerMode)
             {
                 if (pw.Length < 8)
                 {
-                    SetStatus("Password minimal 8 karakter.", Theme.Err);
+                    SetStatus("Kata sandi minimal 8 karakter.", Theme.Err);
                     return;
                 }
                 if (pw != _confirmBox.Text)
                 {
-                    SetStatus("Konfirmasi password tidak cocok.", Theme.Err);
+                    SetStatus("Konfirmasi kata sandi tidak cocok.", Theme.Err);
                     return;
                 }
             }
@@ -715,9 +757,11 @@ namespace EeaaoDesktop
             var t3 = CheckServerStatusAsync();
         }
 
-        private void OpenDashboardWindow()
+        private void OpenWorkspaceWindow()
         {
-            var url = (_session != null ? _session.ServerUrl : _serverBox.Text).Trim().TrimEnd('/');
+            var url = ApiClient.Normalize(_session != null ? _session.ServerUrl : _serverBox.Text);
+            if (!ApiClient.IsValidServer(url)) { SetStatus("Masukkan alamat HTTPS server yang valid.", Theme.Err); return; }
+            url = new Uri(url).GetLeftPart(UriPartial.Authority) + "/pc";
             var edgePath = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
             try
             {
@@ -737,7 +781,7 @@ namespace EeaaoDesktop
             }
             catch (Exception ex)
             {
-                SetStatus("Gagal membuka dashboard: " + ex.Message, Theme.Err);
+                SetStatus("Gagal membuka ruang kerja: " + ex.Message, Theme.Err);
             }
         }
 

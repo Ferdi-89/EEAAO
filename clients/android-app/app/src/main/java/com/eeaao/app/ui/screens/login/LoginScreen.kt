@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.sp
 import com.eeaao.app.core.data.RegistrationStatusResponse
 import com.eeaao.app.core.theme.EeaaoColors
 import com.eeaao.app.ui.components.BrandMark
-import com.eeaao.app.ui.components.SoftCard
 import kotlinx.coroutines.launch
 
 @Composable
@@ -46,9 +45,9 @@ fun LoginScreen(
     val p = EeaaoColors.current
     val scope = rememberCoroutineScope()
     var isRegisterMode by remember { mutableStateOf(false) }
-    var regStatus by remember { mutableStateOf(RegistrationStatusResponse()) }
+    var regStatus by remember { mutableStateOf(RegistrationStatusResponse(enabled = false)) }
 
-    var serverUrl by remember { mutableStateOf(initialServerUrl) }
+    var serverUrl by remember { mutableStateOf(initialServerUrl.takeUnless { it.contains("domain-anda.com") } ?: "") }
     var displayName by remember { mutableStateOf("") }
     var username by remember { mutableStateOf(initialUsername) }
     var email by remember { mutableStateOf("") }
@@ -61,6 +60,9 @@ fun LoginScreen(
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(serverUrl) {
+        regStatus = RegistrationStatusResponse(enabled = false)
+        isRegisterMode = false
+        kotlinx.coroutines.delay(450)
         if (serverUrl.startsWith("http://") || serverUrl.startsWith("https://")) {
             runCatching { onCheckRegistration(serverUrl) }.onSuccess { status ->
                 regStatus = status
@@ -72,25 +74,29 @@ fun LoginScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(p.canvas)
+            .background(p.surface)
+            .systemBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
-        SoftCard(padding = 24.dp, cornerRadius = 22.dp) {
+        Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BrandMark(38.dp)
                 Column {
                     Text("EEAAO", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                    Text("Personal Assistant Control Client", fontSize = 12.sp, color = p.textMuted)
+                    Text("Ruang kerja Android", fontSize = 12.sp, color = p.textMuted)
                 }
             }
 
             Spacer(Modifier.height(16.dp))
 
-            // Soft segmented pill toggle: Masuk | Daftar Akun
-            Surface(
+            Text(if (isRegisterMode) "Daftar akun" else "Selamat datang", style = MaterialTheme.typography.headlineMedium, color = p.textPrimary)
+            Spacer(Modifier.height(6.dp))
+            Text("Masukkan alamat server EEAAO dan data akun Anda.", color = p.textMuted, fontSize = 14.sp)
+            Spacer(Modifier.height(12.dp))
+            if (regStatus.enabled) Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = p.subtle,
                 border = BorderStroke(1.dp, p.border),
@@ -105,7 +111,7 @@ fun LoginScreen(
                         onClick = { isRegisterMode = false; errorMsg = null }
                     )
                     AuthModePill(
-                        label = if (regStatus.enabled) "Daftar Akun" else "Daftar (Off)",
+                        label = "Daftar akun",
                         selected = isRegisterMode,
                         enabled = regStatus.enabled,
                         modifier = Modifier.weight(1f),
@@ -115,7 +121,7 @@ fun LoginScreen(
             }
 
             Spacer(Modifier.height(16.dp))
-            Text("Server URL (Cloudflare Tunnel / LAN)", fontSize = 12.sp, color = p.textMuted)
+            Text("Alamat server", fontSize = 12.sp, color = p.textMuted)
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
                 value = serverUrl,
@@ -141,14 +147,14 @@ fun LoginScreen(
             }
 
             Spacer(Modifier.height(12.dp))
-            Text("Username", fontSize = 12.sp, color = p.textMuted)
+            Text("Nama pengguna", fontSize = 12.sp, color = p.textMuted)
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
                 value = username,
                 onValueChange = { username = it },
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp),
-                placeholder = { Text(if (isRegisterMode) "3-32 huruf/angka" else "admin") },
+                placeholder = { Text(if (isRegisterMode) "3-32 huruf/angka" else "Nama pengguna") },
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -167,7 +173,7 @@ fun LoginScreen(
             }
 
             Spacer(Modifier.height(12.dp))
-            Text("Password", fontSize = 12.sp, color = p.textMuted)
+            Text("Kata sandi", fontSize = 12.sp, color = p.textMuted)
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
                 value = password,
@@ -178,26 +184,26 @@ fun LoginScreen(
                     IconButton(onClick = { showPassword = !showPassword }) {
                         Icon(
                             if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                            contentDescription = "Tampilkan password",
+                            contentDescription = if (showPassword) "Sembunyikan kata sandi" else "Tampilkan kata sandi",
                             tint = p.textMuted
                         )
                     }
                 },
-                placeholder = { Text(if (isRegisterMode) "Minimal 8 karakter" else "Password") },
+                placeholder = { Text(if (isRegisterMode) "Minimal 8 karakter" else "Kata sandi") },
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
             if (isRegisterMode) {
                 Spacer(Modifier.height(12.dp))
-                Text("Konfirmasi Password", fontSize = 12.sp, color = p.textMuted)
+                Text("Konfirmasi kata sandi", fontSize = 12.sp, color = p.textMuted)
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = confirmPassword,
                     onValueChange = { confirmPassword = it },
                     singleLine = true,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    placeholder = { Text("Ulangi password") },
+                    placeholder = { Text("Ulangi kata sandi") },
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -234,7 +240,7 @@ fun LoginScreen(
                             return@Button
                         }
                         if (password != confirmPassword) {
-                            errorMsg = "Konfirmasi password tidak cocok."
+                            errorMsg = "Konfirmasi kata sandi tidak cocok."
                             return@Button
                         }
                     }
@@ -269,7 +275,7 @@ fun LoginScreen(
             Spacer(Modifier.height(10.dp))
             Text(
                 if (isRegisterMode) "Akun baru langsung aktif untuk Web, PC Windows, dan Android."
-                else "Koneksi produksi memakai HTTPS statis Cloudflare Tunnel (wss:// otomatis).",
+                else "Gunakan alamat HTTPS tanpa tambahan /pc atau /admin.",
                 fontSize = 11.sp,
                 color = p.textSoft
             )

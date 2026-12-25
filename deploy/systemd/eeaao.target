@@ -1,0 +1,7 @@
+[Unit]
+Description=EEAAO personal assistant
+Wants=eeaao@gateway.service eeaao@planner.service eeaao@notify.service eeaao@telemetry.service eeaao@accounts.service eeaao@ai.service
+After=network.target
+
+[Install]
+WantedBy=multi-user.target

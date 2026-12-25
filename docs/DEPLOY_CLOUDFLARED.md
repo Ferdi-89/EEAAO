@@ -1,187 +1,121 @@
-# EEAAO — Panduan AI Deployer: VPS + Cloudflare Named Tunnel (Static HTTPS)
+# EEAAO untuk Arch Linux dan Cloudflare Tunnel
 
-> Dokumen ini ditulis khusus agar **AI agent atau operator** yang men-deploy **EEAAO** di VPS (Arch Linux / Debian / Ubuntu) dapat mengatur **static HTTPS Cloudflare Tunnel (`cloudflared`)**, mengamankan gateway, menyinkronkan URL ke seluruh aplikasi (**Web**, **PC Windows**, **Android App**, **Android Headless Service**), dan memverifikasi semuanya tanpa menebak-nebak.
+Panduan operator dan AI pemasang. Paket ini untuk **Arch Linux x86_64, Intel Atom, RAM 2 GB, systemd dan cgroup v2**. Jika `uname -m` bukan `x86_64`, hentikan pemasangan. Jangan mencoba binary Windows atau membuka port publik sebagai pengganti tunnel.
 
-## 1. Prinsip Arsitektur (Wajib Dipatuhi)
+## Batas pekerjaan AI
 
-- **Tidak memakai Docker.** Semua service Rust berjalan native via `systemd` (`eeaao.target`).
-- **Hanya `eeaao-gateway` (`127.0.0.1:8080`) yang diekspos melalui Cloudflare Tunnel.**
-- Microservice internal (`:8081`–`:8089`) tetap bind ke `127.0.0.1` dan **tidak boleh** dibuka ke internet publik.
-- Seluruh koneksi klien produksi memakai **HTTPS statis** (`https://<hostname>`) dan **WebSocket Secure** (`wss://<hostname>/api/v1/ws`).
-- **Jangan pernah** commit file rahasia (`config/eeaao.toml`, `/etc/eeaao/secrets.env`, `/etc/cloudflared/*.json`, `*.db`, key keystore).
+- Instal dari rilis tepercaya yang telah diverifikasi. Gunakan paket Linux tanpa mengompilasi di Atom. Jangan memindahkan konfigurasi dev ke server.
+- Minta nama host DNS yang benar bila belum tersedia. Contoh di sini bukan domain pengguna. Operator mengotorisasi login Cloudflare dan perubahan DNS. Jangan membuat tunnel kedua untuk host yang sudah dikelola.
+- Jangan membaca, mencetak, atau mengirim isi file kredensial, variabel rahasia, cookie, isi database atau token ke percakapan. Hindari `set -x`, `systemctl show` tanpa filter dan salinan log mentah. Laporan cukup memuat tahap, kode HTTP, status unit, RSS, dan hasil backup.
+- Tidak ada akses publik sampai pemeriksaan lokal dan kebijakan akses disetujui. Jangan mengubah SSH atau firewall secara massal. Jika ada instalasi lama, buat dan uji cadangan database dan kunci sebelum migrasi.
 
----
+## 1. Pemeriksaan awal
 
-## 2. Daftar Port & Firewall VPS
-
-Tutup semua port inbound HTTP/API pada firewall VPS (UFW/nftables) — Cloudflare Tunnel hanya butuh koneksi **outbound** ke edge Cloudflare (port `7844` TCP/UDP dan `443` TCP):
+Jalankan dari direktori unduhan. Bandingkan SHA-256 dengan nilai dari saluran tepercaya. File checksum yang diambil bersama arsip hanya memeriksa integritas transfer.
 
 ```bash
-# Contoh UFW (sesuaikan port SSH Anda!)
-sudo ufw default deny incoming
-sudo ufw default allow outgoing
-sudo ufw allow OpenSSH
-sudo ufw deny 8080:8089/tcp
-sudo ufw enable
+uname -m
+test -f /etc/arch-release && test -f /sys/fs/cgroup/cgroup.controllers
+free -h
+df -h /opt /var
+sha256sum -c eeaao-linux-x86_64.tar.gz.sha256
+tar -xzf eeaao-linux-x86_64.tar.gz
+cd eeaao
+sha256sum -c SHA256SUMS
+HOST=asisten.example.org
+bash setup.sh plan "$HOST"
 ```
 
----
-
-## 3. Siapkan Secret Produksi (`/etc/eeaao/secrets.env`)
-
-Buat secret acak yang kuat (mode `600`, owner `root:eeaao`):
+Pilih hostname huruf kecil tanpa skema, port, garis miring atau path. `plan` memvalidasi nama host tanpa mengubah sistem. Pastikan paket Arch berikut tersedia pada instalasi yang mutakhir.
 
 ```bash
-sudo mkdir -p /etc/eeaao /var/lib/eeaao /var/backups/eeaao /opt/eeaao/bin
-cat <<EOF | sudo tee /etc/eeaao/secrets.env > /dev/null
-EEAAO_DATA_DIR=/var/lib/eeaao
-EEAAO_MASTER_KEY=$(openssl rand -hex 32)
-EEAAO_JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
-EEAAO_INTERNAL_TOKEN=$(openssl rand -hex 32)
-EEAAO_ADMIN_PASSWORD=GANTI-PASSWORD-ADMIN-KUAT
-EEAAO_AI_MODE=confirm_high_risk
-# Hardening publik Cloudflare Tunnel:
-EEAAO_ALLOWED_ORIGINS=https://eeaao.domain-anda.com
-# Pilih salah satu: false (hanya admin) atau true + EEAAO_INVITE_CODE
-EEAAO_ALLOW_REGISTRATION=false
-EEAAO_INVITE_CODE=
-EOF
-sudo chmod 600 /etc/eeaao/secrets.env
+sudo pacman -S --needed curl jq sqlite zstd openssl iproute2 util-linux shadow cloudflared
 ```
 
-> **Penting:** Ganti `https://eeaao.domain-anda.com` dengan hostname static tunnel Anda. Jika ingin mengizinkan registrasi akun baru lewat Web/PC/Android, set `EEAAO_ALLOW_REGISTRATION=true` **dan wajib** isi `EEAAO_INVITE_CODE=<kode-rahasia>` agar publik tidak bebas mendaftar.
+Sediakan akses keluar DNS, HTTPS dan TCP/UDP port 7844 sesuai [panduan firewall Cloudflare](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/). Jangan buka inbound 8080–8089. Pertahankan akses administrasi server.
 
----
-
-## 4. Setup Cloudflare Named Tunnel (`cloudflared`)
-
-1. **Install `cloudflared`**:
-   - Arch Linux: `sudo pacman -S cloudflared`
-   - Debian/Ubuntu: gunakan paket resmi Cloudflare apt repo (`cloudflared`).
-2. **Login & buat named tunnel** (butuh akun Cloudflare dengan domain aktif):
-   ```bash
-   cloudflared tunnel login
-   cloudflared tunnel create eeaao
-   ```
-   Catat **Tunnel UUID** yang muncul (mis. `12345678-aaaa-bbbb-cccc-1234567890ab`).
-3. **Buat DNS CNAME statis** (otomatis mengarah ke `<UUID>.cfargotunnel.com`):
-   ```bash
-   cloudflared tunnel route dns eeaao eeaao.domain-anda.com
-   ```
-4. **Salin template config**:
-   Salin [config/cloudflared.yml.example](../config/cloudflared.yml.example) ke `/etc/cloudflared/config.yml`, lalu ganti `YOUR-TUNNEL-UUID` dan `hostname`:
-   ```yaml
-   tunnel: YOUR-TUNNEL-UUID
-   credentials-file: /etc/cloudflared/YOUR-TUNNEL-UUID.json
-
-   ingress:
-     - hostname: eeaao.domain-anda.com
-       service: http://127.0.0.1:8080
-       originRequest:
-         noTLSVerify: false
-         connectTimeout: 10s
-         keepAliveTimeout: 90s
-         http2Origin: false
-     - service: http_status:404
-   ```
-5. **Validasi & aktifkan service**:
-   ```bash
-   cloudflared tunnel ingress validate
-   sudo cloudflared service install
-   sudo systemctl enable --now cloudflared
-   sudo systemctl status cloudflared --no-pager
-   ```
-
-> **Catatan Cloudflare Dashboard (SSL/TLS):**
-> - Pastikan mode **WebSockets = On** (default Cloudflare aktif).
-> - `eeaao-gateway` mengirim frame **WebSocket `Ping` setiap 30 detik** sehingga koneksi live tidak diputus oleh batas idle ~100 detik Cloudflare Tunnel.
-> - `eeaao-gateway` sudah membaca header `CF-Connecting-IP` untuk rate limiting dan pelacakan sesi login aktif.
-
----
-
-## 5. Sinkronisasi URL Static HTTPS ke Semua Aplikasi
-
-Setelah hostname statis final diketahui (mis. `https://eeaao.domainku.com`), **jalankan satu perintah** dari root repo:
+## 2. Instalasi lokal
 
 ```bash
-chmod +x scripts/set_tunnel_url.sh
-./scripts/set_tunnel_url.sh https://eeaao.domainku.com
+sudo bash setup.sh install "$HOST"
+sudo bash setup.sh verify
+sudo systemctl start eeaao-backup.service
+sudo systemctl show eeaao-backup.service -p Result
+systemctl list-timers eeaao-backup.timer
 ```
 
-Script tersebut memperbarui konstanta tunggal di seluruh target berikut (atau edit manual bila di Windows):
+`install` memeriksa paket, membuat enam akun sistem terpisah, membuat kredensial acak pada instalasi baru, memasang rilis di `/opt/eeaao/releases` dan mengalihkan `/opt/eeaao/current`. Layanan menggunakan `eeaao@NAMA.service` dan `eeaao.target`. Rilis yang sama diperiksa ulang tanpa membuat kunci baru. `verify` memeriksa PID, alamat loopback, identitas enam endpoint kesehatan, aset web, kebijakan registrasi, serta RSS gabungan saat itu. Jika perintah gagal, jangan lanjut ke DNS.
 
-| Target | File | Konstanta / Baris | Perilaku HTTPS |
-|---|---|---|---|
-| **Android UI Client** | `clients/android-app/app/src/main/java/com/eeaao/app/core/data/AppDefaults.kt` | `DEFAULT_SERVER_URL` | `usesCleartextTraffic="false"` di release (HTTP hanya diizinkan pada build `debug` untuk emulator); `wss://` otomatis |
-| **Android Headless Service** | `clients/android-service/app/src/main/java/com/eeaao/service/EeaaoConfig.kt` | `DEFAULT_SERVER_URL` | `usesCleartextTraffic="false"` & menolak `http://` non-loopback kecuali `allow_insecure_local: true` |
-| **PC Windows Client** | `clients/windows-app/EeaaoDesktop.cs` | `DefaultServerUrl` | `TLS 1.2` diaktifkan eksplisit (`ServicePointManager.SecurityProtocol`), auto-prefix `https://`, peringatan untuk `http://` non-loopback |
-| **Web Control UI** | `services/gateway/src/ui/index.html` | Otomatis (relative path) | Otomatis mengikuti `https://` & `wss://` dari `location.host` + auto-reconnect WS tiap 5 detik |
-| **Gateway Config** | `config/eeaao.toml.example` & `config/cloudflared.yml.example` | `EEAAO_ALLOWED_ORIGINS` & `hostname` | Hardening CORS ke origin tunnel statis |
-
-### Rebuild Klien Setelah Mengganti URL
-1. **Android UI & Headless Service** (Windows gunakan init script pengalih apostrof `'`):
-   ```bash
-   # Linux / CI
-   cd clients/android-app && gradle testDebugUnitTest assembleRelease
-   cd ../android-service && gradle testDebugUnitTest assembleRelease
-   ```
-   *(Di Windows host `d:\Project's\Cloud\EEAAO`, tambahkan `-I %USERPROFILE%\.eeaao-android-build\redirect-build.gradle`.)*
-2. **PC Windows (`EEAAO-Desktop.exe`)**:
-   ```cmd
-   cd clients\windows-app
-   build.bat
-   ```
-   Output: `clients\windows-app\dist\EEAAO-Desktop.exe` (~36 KB).
-3. **Provisioning Android Headless Service** (via ADB setelah dapat device token dari admin):
-   ```bash
-   adb shell am broadcast -n com.eeaao.service/.ConfigProvisionReceiver \
-     -a com.eeaao.service.ACTION_PROVISION \
-     --es config_json '{"server_url":"https://eeaao.domainku.com","device_id":"pixel-utama","device_token":"eeaao_dev_GANTI"}'
-   ```
-
----
-
-## 6. Checklist Verifikasi Wajib untuk AI Deployer
-
-Jalankan semua pemeriksaan ini dan catat hasilnya di `docs/AI_HANDOFF.md`:
-
-```bash
-STATIC_URL="https://eeaao.domainku.com"
-
-# 1. Gateway hidup via HTTPS Cloudflare Tunnel
-curl -sf "$STATIC_URL/healthz" | jq .
-
-# 2. Web UI termuat (HTTP 200)
-curl -sI "$STATIC_URL/" | head -n 5
-
-# 3. Cek status registrasi sesuai kebijakan VPS
-curl -sf "$STATIC_URL/api/v1/auth/registration-status" | jq .
-
-# 4. Login admin berhasil & bisa melihat status layanan
-TOKEN=$(curl -sf -X POST "$STATIC_URL/api/v1/auth/login" \
-  -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"GANTI-PASSWORD-ADMIN-KUAT"}' | jq -r '.access_token')
-curl -sf "$STATIC_URL/api/v1/system/services" -H "Authorization: Bearer $TOKEN" | jq .
-
-# 5. Logout mencabut sesi segera (permintaan berikutnya harus 401)
-curl -sf -X POST "$STATIC_URL/api/v1/auth/logout" -H "Authorization: Bearer $TOKEN" -d '{}' | jq .
-curl -s -o /dev/null -w "after_logout_status=%{http_code}\n" "$STATIC_URL/api/v1/auth/me" -H "Authorization: Bearer $TOKEN"
-
-# 6. Pastikan port internal tidak terekspos dari luar VPS (jalankan dari komputer lain)
-# curl --max-time 3 http://<IP-VPS>:8080/healthz   -> HARUS gagal/timeout
-# curl --max-time 3 http://<IP-VPS>:8081/healthz   -> HARUS gagal/timeout
-```
-
----
-
-## 7. Troubleshooting Cepat
-
-| Gejala | Penyebab Umum | Solusi |
+| Unit | Port lokal | Database |
 |---|---|---|
-| **Cloudflare Error 1033** | Service `cloudflared` mati / kredensial JSON salah | `sudo systemctl restart cloudflared && journalctl -u cloudflared -n 50` |
-| **HTTP 502 Bad Gateway** | `eeaao-gateway` belum jalan di `127.0.0.1:8080` | `sudo systemctl status eeaao-gateway` & cek `ss -tlnp \| grep 8080` |
-| **WebSocket sering putus ~100 dtk** | Idle timeout proxy / versi gateway lama | Pastikan `eeaao-gateway` terbaru (kirim `Ping` tiap 30 dtk) & `keepAliveTimeout: 90s` |
-| **Android `Cleartext HTTP traffic not permitted`** | URL masih `http://` di build release | Ganti ke `https://` static tunnel URL (cleartext hanya aktif di build `debug`) |
-| **Windows `Could not create SSL/TLS secure channel`** | Binary lama tanpa `TLS 1.2` | Rebuild `clients/windows-app` versi terbaru (`build.bat`) |
-| **CORS blocked di browser** | `EEAAO_ALLOWED_ORIGINS` tidak cocok | Pastikan persis `https://<hostname>` tanpa trailing slash |
-| **Registrasi ditolak `403`** | `EEAAO_ALLOW_REGISTRATION=false` atau `invite_code` salah | Cek `/etc/eeaao/secrets.env` dan `GET /api/v1/auth/registration-status` |
+| gateway | 8080 | /var/lib/eeaao-gateway/gateway.db |
+| planner | 8081 | /var/lib/eeaao-planner/planner.db |
+| notify | 8082 | /var/lib/eeaao-notify/notify.db |
+| telemetry | 8083 | /var/lib/eeaao-telemetry/telemetry.db |
+| accounts | 8084 | /var/lib/eeaao-accounts/accounts.db |
+| ai | 8085 | /var/lib/eeaao-ai/ai.db |
+
+### Konfigurasi pertama oleh pemilik
+
+- File `/etc/eeaao/*.env` harus dimiliki root dengan mode 0600. Operator mengambil kata sandi akun `admin` dari `gateway.env` melalui terminal pribadi atau pengelola kata sandi. Jangan meminta AI menyalinnya. Jika diganti gunakan kata sandi acak yang panjang dan restart `eeaao@gateway`.
+- Simpan salinan terenkripsi direktori konfigurasi secara terpisah. Kunci untuk AI dan accounts berbeda. Pemulihan data vault membutuhkan kunci asli. Jangan menghapus atau membuat ulang direktori ini saat memperbarui aplikasi.
+- Registrasi ditutup. Agenda masih dipakai bersama dalam satu instalasi. Gunakan hanya untuk pemilik dan pengguna tepercaya. Bila perlu, operator dapat mengaktifkan pendaftaran dengan kode undangan di `gateway.env` dan menutupnya lagi setelah pembuatan akun.
+- AI memakai `confirm_high_risk`. Atur penyedia melalui panel admin. Model dijalankan oleh penyedia eksternal. WebSocket tersedia secara lokal. ntfy dimatikan hingga operator mengatur `EEAAO_NTFY_BASE_URL`, `EEAAO_NTFY_TOPIC`, token bila diperlukan dan `EEAAO_NTFY_ENABLED=true` di `notify.env`. Restart unit terkait. FCM dan Web Push masih belum mengirim pesan.
+
+## 3. Cloudflare Named Tunnel
+
+Gunakan [tunnel yang dikelola secara lokal](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/create-local-tunnel/). Jika sudah ada tunnel khusus EEAAO, pakai UUID serta file kredensial yang sesuai. Untuk tunnel baru, operator menjalankan langkah interaktif berikut tanpa menampilkan sertifikat di percakapan.
+
+```bash
+cloudflared tunnel login
+cloudflared tunnel create eeaao
+UUID=masukkan-uuid-tunnel
+sudo bash setup.sh tunnel "$HOST" "$UUID" "$HOME/.cloudflared/$UUID.json"
+```
+
+Perintah terakhir hanya menyiapkan kredensial tunnel dan memvalidasi konfigurasi untuk pengguna sistem `eeaao-tunnel`. Sertifikat akun `cert.pem` tetap pada operator. Tidak perlu menjalankan `cloudflared service install`. Jangan mengganti layanan Cloudflare lain. Untuk tunnel yang dikelola dari dasbor Cloudflare, pakai aturan yang sama di sana dan lewati unit tunnel lokal agar tidak ada dua konektor yang dikonfigurasi berbeda.
+
+Periksa [aturan ingress](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/configuration-file/). Hanya hostname yang dipilih dan path publik dari template yang boleh menuju `http://127.0.0.1:8080`. Aturan terakhir harus memberikan 404 untuk semua permintaan lain.
+
+```bash
+for path in / /pc /admin /api/v1/ws /assets/identity.css /internal/events; do
+  sudo -u eeaao-tunnel cloudflared tunnel --config /etc/eeaao-tunnel/config.yml ingress rule "https://$HOST$path"
+done
+```
+
+Periksa khusus `/internal/events` harus cocok dengan 404. Jangan mengaktifkan cache untuk API, halaman yang memerlukan autentikasi, atau metrik. Bila mengaktifkan Cloudflare Access, lindungi panel admin sesuai kebijakan pemilik dan uji klien native serta WebSocket. Tantangan interaktif untuk seluruh hostname dapat menghalangi klien native. Pembatasan admin tetap diterapkan di gateway.
+
+Setelah persetujuan publikasi dan pemeriksaan konflik DNS, tambahkan rute hanya bila belum ada.
+
+```bash
+cloudflared tunnel route dns "$UUID" "$HOST"
+sudo systemctl enable --now eeaao-tunnel.service
+systemctl is-active eeaao-tunnel.service
+```
+
+## 4. Uji dari jaringan lain
+
+```bash
+curl -fsS "https://$HOST/healthz" | jq -e '.service=="eeaao-gateway" and .status=="ok"'
+curl -fsS "https://$HOST/api/v1/auth/registration-status" | jq -e '.enabled==false or .invite_required==true'
+for path in /pc /admin /metrics /internal/events; do
+  curl -sS -o /dev/null -w "$path %{http_code}\n" "https://$HOST$path"
+done
+```
+
+Hasil biasa berturut-turut 200, 200, 401 dan 404. Jika ada kebijakan Access, periksa pengalihan identitas yang diharapkan sebelum masuk. Pemilik menguji login, enam layanan, koneksi WSS, pembuatan satu tugas dan logout. Periksa bahwa IP server tidak menerima koneksi langsung ke port aplikasi.
+
+Gunakan `https://HOST` tanpa path untuk klien Windows dan Android. Browser menggunakan `/pc` dan `/admin`. Aplikasi Android headless tetap tanpa UI dan memerlukan provisioning perangkat melalui operator. Untuk mengganti URL bawaan pada kode sumber, jalankan `bash scripts/set_tunnel_url.sh "https://$HOST"` di mesin build, lalu bangun ulang klien. Ini opsional untuk aplikasi yang menerima URL saat login.
+
+## 5. Operasi, pembaruan dan pemulihan
+
+- Jalankan `sudo bash setup.sh verify` sesudah boot dan sesudah beban normal. Periksa `systemctl show eeaao.slice -p MemoryCurrent -p MemoryPeak -p MemoryHigh -p MemoryMax` dan `free -h`. Jumlah RSS dapat menghitung halaman bersama lebih dari sekali. Memori cgroup juga mencakup cache. Batas lunak 400 MiB dan batas keras 460 MiB berlaku untuk enam proses aplikasi, di luar cloudflared, backup dan OS. Lihat [systemd.resource-control](https://man.archlinux.org/man/systemd.resource-control.5).
+- Backup harian pukul 03.15 waktu server dengan jeda acak hingga 15 menit menggunakan SQLite online backup per database, `quick_check`, dan zstd satu thread. Arsip di `/var/backups/eeaao` disimpan sekitar tujuh hari. Tidak ada snapshot atomik lintas layanan. Salin backup beserta kunci secara terpisah ke penyimpanan terenkripsi di luar host.
+- Untuk pemulihan, uji di lingkungan terisolasi. Hentikan tunnel, timer, pekerjaan backup dan target. Pertahankan salinan data lama termasuk WAL dan SHM. Ekstrak ke direktori kosong, periksa setiap DB dengan `PRAGMA quick_check`, lalu pasang DB yang sesuai pada direktori bersih dengan pemilik akun layanan dan mode 0600. Jangan pasangkan WAL lama dengan hasil pemulihan. Pulihkan kunci asli. Jalankan target dan verifikasi ulang sebelum membuka tunnel.
+- Untuk pembaruan terjadwal, gunakan `install` dari paket baru dengan hostname yang sama. Skrip mencadangkan data, menghentikan tunnel EEAAO bila aktif, mengganti rilis dan memeriksa kesehatan. Bila validasi layanan gagal, skrip mencoba mengembalikan binary dan unit lama, bukan skema database. Periksa kompatibilitas skema, status unit serta cadangan sebelum menyalakan tunnel lagi.
+- Jika instalasi gagal di tengah langkah, periksa `systemctl --failed` dan `systemctl show eeaao@gateway -p Result -p ExecMainStatus`. Jangan mencetak log mentah. Jika ada konfigurasi lama di `/etc/eeaao/secrets.env` atau data di `/var/lib/eeaao`, hentikan instalasi dan rencanakan migrasi dengan pemilik.
+- Saat tunnel bermasalah, pastikan `verify` lulus, konektor aktif dan host cocok. Untuk menutup akses publik tanpa mematikan aplikasi, gunakan `sudo systemctl disable --now eeaao-tunnel.service` bila menggunakan unit lokal.
+
+## Ringkasan untuk serah terima
+
+Catat versi artefak, arsitektur, layanan aktif, RSS gabungan saat diam dan saat digunakan, hasil pemeriksaan backup, status tunnel, hasil uji HTTPS dan langkah tertunda. Bedakan hasil yang diukur dari target. Jangan sertakan rahasia atau data pengguna.

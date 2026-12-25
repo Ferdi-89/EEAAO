@@ -23,7 +23,7 @@ pub fn tool_catalog() -> Vec<AiToolDescriptor> {
             "gateway",
             "List devices and sessions currently logged in or connected to the EEAAO server (live WebSocket clients, JWT sessions, device token activity).",
             AiRiskTier::Read,
-            "accounts:read",
+            "admin",
             json!({ "type": "object", "properties": {} }),
         ),
         tool(

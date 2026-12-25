@@ -32,6 +32,8 @@ iot_bind = "127.0.0.1:8088"
 social_bind = "127.0.0.1:8089"
 
 [notify]
+# Konfigurasikan topik privat sebelum mengaktifkan di server.
+ntfy_enabled = false
 ntfy_base_url = "https://ntfy.sh"
 ntfy_topic = "eeaao-alerts-change-me"
 fcm_enabled = false

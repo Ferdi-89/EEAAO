@@ -138,15 +138,16 @@ fun EmptyState(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun BrandMark(size: Dp = 32.dp) {
     val p = EeaaoColors.current
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(RoundedCornerShape(size * 0.30f))
-            .background(p.accentSoft)
-            .border(1.dp, p.border, RoundedCornerShape(size * 0.30f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("E", color = p.accent, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.48f).sp)
+    Canvas(Modifier.size(size).clip(RoundedCornerShape(size * 0.30f)).background(p.accent)) {
+        val unit = this.size.width / 36f
+        for (i in 0..2) {
+            val start = (11 - i) * unit
+            drawRect(
+                color = p.onAccent,
+                topLeft = androidx.compose.ui.geometry.Offset(start, (9 + 7 * i) * unit),
+                size = Size((if (i == 1) 13f else 18f) * unit, 4 * unit)
+            )
+        }
     }
 }
 
@@ -312,11 +313,11 @@ private fun MiniMapIconButton(icon: ImageVector, onClick: () -> Unit) {
 }
 
 enum class AppTab(val label: String, val icon: ImageVector) {
-    Home("Home", Icons.Outlined.Home),
-    Planner("Planner", Icons.Outlined.CalendarMonth),
+    Home("Beranda", Icons.Outlined.Home),
+    Planner("Agenda", Icons.Outlined.CalendarMonth),
     AI("AI", Icons.Outlined.AutoAwesome),
     Monitor("Monitor", Icons.AutoMirrored.Outlined.ShowChart),
-    Hub("Hub", Icons.Outlined.Hub),
+    Hub("Pengaturan", Icons.Outlined.Hub),
 }
 
 @Composable

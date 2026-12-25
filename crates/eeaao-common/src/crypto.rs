@@ -41,6 +41,11 @@ impl SecretVault {
     pub fn from_env() -> AppResult<Self> {
         let key = std::env::var("EEAAO_MASTER_KEY")
             .unwrap_or_else(|_| "dev-insecure-master-key-change-in-production".to_string());
+        if std::env::var("EEAAO_PRODUCTION").as_deref() == Ok("1")
+            && (key.len() != 64 || !key.bytes().all(|b| b.is_ascii_hexdigit()))
+        {
+            return Err(AppError::Internal("invalid production vault key".into()));
+        }
         if key == "dev-insecure-master-key-change-in-production" {
             tracing::warn!("using default dev EEAAO_MASTER_KEY; set a 64-hex key in production");
         }

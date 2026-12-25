@@ -354,6 +354,7 @@ async fn list_logs(
 async fn scheduler_loop(state: AppState) {
     let interval_ms = state.config.notify.scheduler_poll_ms.max(500);
     let mut ticker = tokio::time::interval(Duration::from_millis(interval_ms));
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         ticker.tick().await;
         if let Err(err) = process_due_jobs(&state).await {
@@ -399,37 +400,44 @@ async fn process_due_jobs(state: &AppState) -> AppResult<()> {
         let all_ok = result["ok"].as_bool().unwrap_or(false);
         let updated_at = Utc::now().to_rfc3339();
 
-        if all_ok {
-            sqlx::query("UPDATE scheduled_jobs SET status = 'sent', attempts = ?, updated_at = ?, last_error = NULL WHERE id = ?")
-                .bind(attempts + 1)
-                .bind(&updated_at)
-                .bind(&id)
-                .execute(&state.pool)
-                .await?;
-        } else {
-            let next_attempts = attempts + 1;
-            let err_msg = result["errors"].to_string();
-            if next_attempts >= MAX_ATTEMPTS {
-                sqlx::query("UPDATE scheduled_jobs SET status = 'failed', attempts = ?, last_error = ?, updated_at = ? WHERE id = ?")
-                    .bind(next_attempts)
-                    .bind(&err_msg)
+            if all_ok {
+                sqlx::query("UPDATE scheduled_jobs SET status = 'sent', attempts = ?, updated_at = ?, last_error = NULL WHERE id = ?")
+                    .bind(attempts + 1)
                     .bind(&updated_at)
                     .bind(&id)
                     .execute(&state.pool)
                     .await?;
             } else {
-                let backoff = compute_backoff_secs(next_attempts);
-                let next_run = (now + chrono::Duration::seconds(backoff)).to_rfc3339();
-                sqlx::query("UPDATE scheduled_jobs SET attempts = ?, run_at = ?, last_error = ?, updated_at = ? WHERE id = ?")
-                    .bind(next_attempts)
-                    .bind(&next_run)
-                    .bind(&err_msg)
-                    .bind(&updated_at)
-                    .bind(&id)
-                    .execute(&state.pool)
-                    .await?;
+                let next_attempts = attempts + 1;
+                let err_msg = result["errors"].to_string();
+                let remaining_channels = result["failed_channels"]
+                    .as_array()
+                    .filter(|arr| !arr.is_empty())
+                    .map(|arr| serde_json::to_string(arr).unwrap_or_else(|_| channels_raw.clone()))
+                    .unwrap_or_else(|| channels_raw.clone());
+                if next_attempts >= MAX_ATTEMPTS {
+                    sqlx::query("UPDATE scheduled_jobs SET status = 'failed', attempts = ?, channels_json = ?, last_error = ?, updated_at = ? WHERE id = ?")
+                        .bind(next_attempts)
+                        .bind(&remaining_channels)
+                        .bind(&err_msg)
+                        .bind(&updated_at)
+                        .bind(&id)
+                        .execute(&state.pool)
+                        .await?;
+                } else {
+                    let backoff = compute_backoff_secs(next_attempts);
+                    let next_run = (now + chrono::Duration::seconds(backoff)).to_rfc3339();
+                    sqlx::query("UPDATE scheduled_jobs SET attempts = ?, channels_json = ?, run_at = ?, last_error = ?, updated_at = ? WHERE id = ?")
+                        .bind(next_attempts)
+                        .bind(&remaining_channels)
+                        .bind(&next_run)
+                        .bind(&err_msg)
+                        .bind(&updated_at)
+                        .bind(&id)
+                        .execute(&state.pool)
+                        .await?;
+                }
             }
-        }
     }
 
     Ok(())
@@ -449,9 +457,14 @@ async fn dispatch_notification(state: &AppState, req: &NotificationRequest) -> s
 
     let mut results = Vec::new();
     let mut errors = Vec::new();
+    let mut failed_channels = Vec::new();
 
     for ch in channels {
         match ch {
+            NotificationChannel::Ntfy if !state.config.notify.ntfy_enabled => {
+                results.push("ntfy:skipped");
+                record_log(&state.pool, "ntfy", &req.title, &req.body, "skipped_disabled", None).await;
+            }
             NotificationChannel::Ntfy => match send_ntfy(state, req).await {
                 Ok(_) => {
                     record_log(&state.pool, "ntfy", &req.title, &req.body, "sent", None).await;
@@ -460,6 +473,7 @@ async fn dispatch_notification(state: &AppState, req: &NotificationRequest) -> s
                 Err(e) => {
                     record_log(&state.pool, "ntfy", &req.title, &req.body, "failed", Some(&e)).await;
                     errors.push(format!("ntfy:{e}"));
+                    failed_channels.push(NotificationChannel::Ntfy);
                 }
             },
             NotificationChannel::Ws => match send_ws_event(state, req).await {
@@ -470,6 +484,7 @@ async fn dispatch_notification(state: &AppState, req: &NotificationRequest) -> s
                 Err(e) => {
                     record_log(&state.pool, "ws", &req.title, &req.body, "failed", Some(&e)).await;
                     errors.push(format!("ws:{e}"));
+                    failed_channels.push(NotificationChannel::Ws);
                 }
             },
             NotificationChannel::Fcm => {
@@ -494,10 +509,27 @@ async fn dispatch_notification(state: &AppState, req: &NotificationRequest) -> s
         }
     }
 
+    delivery_result_with_failed(results, errors, failed_channels)
+}
+
+#[cfg(test)]
+fn delivery_result(results: Vec<&str>, errors: Vec<String>) -> serde_json::Value {
+    delivery_result_with_failed(results, errors, Vec::new())
+}
+
+fn delivery_result_with_failed(
+    results: Vec<&str>,
+    mut errors: Vec<String>,
+    failed_channels: Vec<NotificationChannel>,
+) -> serde_json::Value {
+    if errors.is_empty() && !results.iter().any(|result| result.ends_with(":sent")) {
+        errors.push("no_available_channel".into());
+    }
     serde_json::json!({
         "ok": errors.is_empty(),
         "results": results,
         "errors": errors,
+        "failed_channels": failed_channels,
     })
 }
 
@@ -593,6 +625,100 @@ mod tests {
         assert_eq!(compute_backoff_secs(2), 10);
         assert_eq!(compute_backoff_secs(3), 20);
         assert_eq!(compute_backoff_secs(20), 900);
+    }
+
+    #[tokio::test]
+    async fn skipped_channels_never_mark_jobs_sent() {
+        let pool = init_sqlite_pool(":memory:", 2000, 5000).await.unwrap();
+        init_schema(&pool).await.unwrap();
+        let state = AppState {
+            pool,
+            config: EeaaoConfig::default(),
+            http: reqwest::Client::new(),
+            internal_token: String::new(),
+            ntfy_token: None,
+        };
+        for channel in [NotificationChannel::Fcm, NotificationChannel::WebPush] {
+            let job = insert_job(
+                &state.pool,
+                CreateJobRequest {
+                    title: "Test".into(),
+                    body: "Test".into(),
+                    priority: 3,
+                    channels: vec![channel],
+                    topic: None,
+                    data: serde_json::json!({}),
+                    run_at: Utc::now() - chrono::Duration::seconds(1),
+                },
+            )
+            .await
+            .unwrap();
+            process_due_jobs(&state).await.unwrap();
+            let row = sqlx::query("SELECT status, attempts, last_error FROM scheduled_jobs WHERE id = ?")
+                .bind(job.id)
+                .fetch_one(&state.pool)
+                .await
+                .unwrap();
+            assert_eq!(row.get::<String, _>("status"), "pending");
+            assert_eq!(row.get::<i64, _>("attempts"), 1);
+            assert!(row.get::<String, _>("last_error").contains("no_available_channel"));
+        }
+    }
+
+    #[test]
+    fn skipped_channels_do_not_retry_successful_sends() {
+        let result = delivery_result(vec!["ws:sent", "fcm:skipped"], vec![]);
+        assert_eq!(result["ok"], true);
+        assert_eq!(delivery_result(vec!["ws:sent"], vec!["ntfy:failed".into()])["ok"], false);
+    }
+
+    #[tokio::test]
+    async fn partial_failure_retries_only_failed_channels() {
+        let pool = init_sqlite_pool(":memory:", 2000, 5000).await.unwrap();
+        init_schema(&pool).await.unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let gw_addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let app = Router::new().route("/internal/events", post(|| async { StatusCode::ACCEPTED }));
+            axum::serve(listener, app).await.unwrap();
+        });
+        let mut cfg = EeaaoConfig::default();
+        cfg.services.gateway_bind = gw_addr.to_string();
+        cfg.notify.ntfy_enabled = true;
+        cfg.notify.ntfy_base_url = "http://127.0.0.1:1".into();
+        let state = AppState {
+            pool,
+            config: cfg,
+            http: reqwest::Client::builder().timeout(Duration::from_secs(2)).build().unwrap(),
+            internal_token: String::new(),
+            ntfy_token: None,
+        };
+        let job = insert_job(
+            &state.pool,
+            CreateJobRequest {
+                title: "Mixed".into(),
+                body: "Body".into(),
+                priority: 3,
+                channels: vec![NotificationChannel::Ws, NotificationChannel::Ntfy],
+                topic: None,
+                data: serde_json::json!({}),
+                run_at: Utc::now() - chrono::Duration::seconds(1),
+            },
+        )
+        .await
+        .unwrap();
+        process_due_jobs(&state).await.unwrap();
+        let row = sqlx::query("SELECT status, attempts, channels_json FROM scheduled_jobs WHERE id = ?")
+            .bind(&job.id)
+            .fetch_one(&state.pool)
+            .await
+            .unwrap();
+        assert_eq!(row.get::<String, _>("status"), "pending");
+        assert_eq!(row.get::<i64, _>("attempts"), 1);
+        let remaining: Vec<NotificationChannel> =
+            serde_json::from_str(&row.get::<String, _>("channels_json")).unwrap();
+        assert_eq!(remaining, vec![NotificationChannel::Ntfy]);
+        server.abort();
     }
 
     #[tokio::test]

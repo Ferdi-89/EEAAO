@@ -7,7 +7,7 @@ Aplikasi PC Windows super ringan (~30 KB native binary, zero Electron/Node) untu
 - Mendeteksi otomatis bila server menonaktifkan registrasi (`enabled: false`) atau mewajibkan **Kode Undangan** (`invite_required: true`).
 - Token sesi terenkripsi memakai **Windows DPAPI** (`CurrentUser`) di `%LOCALAPPDATA%\EEAAO\desktop_session.dat`.
 - Tombol **Keluar (Revoke Sesi)** memanggil `POST /api/v1/auth/logout` untuk mencabut sesi JWT di server.
-- Tombol **Buka Dashboard EEAAO (App Mode)** membuka Web UI dalam jendela standalone tanpa URL bar.
+- Tombol **Buka ruang kerja PC** membuka halaman `/pc` dalam jendela standalone tanpa URL bar. Masuk kembali di browser karena sesi Windows dan browser terpisah. Gunakan URL dasar server tanpa akhiran `/pc`.
 
 ## Build & Jalankan
 ```powershell

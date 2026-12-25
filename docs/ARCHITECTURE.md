@@ -1,5 +1,11 @@
 # EEAAO — System Architecture
 
+## Antarmuka gateway dan klien
+
+- `/admin` menyajikan halaman masuk dashboard. Gateway memeriksa scope admin pada metrik, status layanan, koneksi, manajemen pengguna dan token, konfigurasi AI, pengambilan model dan audit AI. Klien lama dengan scope baca biasa akan menerima HTTP 403 pada rute ini.
+- `/pc`, `/` dan `/ui` menyajikan ruang kerja PC. Aplikasi Windows membuka `/pc` tanpa meneruskan JWT desktop ke browser. Sesi admin dan sesi PC memakai kunci sessionStorage terpisah di origin yang sama.
+- Klien Android memakai API langsung dan tetap terpisah dari layanan Android tanpa UI. Pemisahan tampilan ini tidak mengubah kepemilikan data planner. Satu instalasi masih menggunakan agenda bersama.
+
 ## 1. Tujuan & Prinsip Desain
 
 **EEAAO** (*Everything Everywhere All At Once*) adalah platform asisten pribadi berbasis **native Rust microservices** yang dirancang khusus agar berjalan sangat ringan di **Arch Linux (Intel CPU, 2 GB RAM)** tanpa Docker dan tanpa broker berat.
@@ -44,29 +50,17 @@ flowchart TB
     AI -.->|Scoped Internal Call| GW
 ```
 
-## 3. Estimasi Budget RAM (Arch Linux 2 GB)
+## 3. Anggaran memori dan operasi di Arch Linux
 
-| Komponen | Estimasi RSS | `MemoryMax` systemd |
-|---|---|---|
-| Arch Linux OS + kernel + systemd | ~180–250 MB | — |
-| `cloudflared` | ~25–40 MB | `128M` |
-| `eeaao-gateway` | ~12–20 MB | `96M` |
-| `eeaao-planner` | ~10–16 MB | `96M` |
-| `eeaao-notify` | ~8–14 MB | `64M` |
-| `eeaao-telemetry` | ~10–16 MB | `96M` |
-| `eeaao-accounts` | ~8–12 MB | `64M` |
-| `eeaao-ai` | ~12–20 MB | `96M` |
-| `eeaao-health` | ~8–12 MB | `64M` |
-| `eeaao-spotify` | ~8–12 MB | `64M` |
-| `eeaao-iot` | ~8–12 MB | `64M` |
-| `eeaao-social` (Fase 6) | ~12–20 MB | `128M` |
-| Mosquitto (opsional) | ~5–10 MB | `32M` |
-| **Total Aktif** | **~306–454 MB** | — |
-| **Sisa Headroom** | **~1.5–1.7 GB** | — |
+Enam unit `eeaao@.service` di bawah `eeaao.slice` berbagi batas tekanan memori 400 MiB dan batas maksimum 460 MiB. Setiap proses memakai dua worker Tokio, maksimal dua koneksi SQLite dan cache 4.000 KiB per koneksi. Pembaruan waktu aktivitas sesi dibatasi per 30 detik jika IP dan user agent tidak berubah.
+
+Dasbor admin membaca RSS dari `/proc/self/status` tiap layanan. Angka gabungan hanya ditampilkan bila keenam pengukuran tersedia. Cgroup juga menghitung cache, sedangkan RSS dapat menghitung halaman bersama beberapa kali. Ukur penggunaan total host termasuk cloudflared, backup dan OS saat uji beban. Anggaran bukan hasil pengukuran di Intel Atom.
+
+Lihat [operasi dan pemulihan](DEPLOY_CLOUDFLARED.md). Unit aplikasi memakai akun terpisah serta `KillSignal=SIGINT` agar cocok dengan penanganan shutdown Tokio.
 
 ## 4. Alur Autentikasi & Keamanan
 
-- **Master User Auth**: `POST /api/v1/auth/login` menghasilkan JWT HS256 berumur pendek (`access_token`) + `refresh_token`.
+- **Master User Auth**: `POST /api/v1/auth/login` menghasilkan JWT HS256 berumur pendek (`access_token`).
 - **Device Auth**: Header `Authorization: Bearer eeaao_dev_<id>.<secret>` atau `X-API-Key`. Token di-hash (SHA-256) saat disimpan di DB.
 - **Internal Service Trust**: Gateway menyuntikkan header internal `X-Internal-Token` (shared secret dari config/env) serta `X-Auth-Subject` dan `X-Auth-Scopes` ke service di belakangnya. Microservice hanya menerima request yang memiliki `X-Internal-Token` valid (kecuali `/healthz`).
 - **Secret Vault**: Token OAuth eksternal & AI API key dienkripsi memakai AES-256-GCM dengan master key 32-byte (`EEAAO_MASTER_KEY`).

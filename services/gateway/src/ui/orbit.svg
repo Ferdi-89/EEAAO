@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="480" viewBox="0 0 660 480" fill="none">
+<defs>
+  <linearGradient id="plane" x1="0" x2="1" y1="0" y2="1">
+    <stop stop-color="#d6eeff"/><stop offset=".32" stop-color="#86afff"/><stop offset=".8" stop-color="#5644e2"/><stop offset="1" stop-color="#3f38c5"/>
+  </linearGradient>
+  <linearGradient id="edge">
+    <stop stop-color="#80dcff"/><stop offset=".49" stop-color="#4167ec"/><stop offset=".5" stop-color="#282192"/><stop offset="1" stop-color="#131958"/>
+  </linearGradient>
+  <radialGradient id="aura"><stop stop-color="#647cff" stop-opacity=".5"/><stop offset="1" stop-color="#5661ff" stop-opacity="0"/></radialGradient>
+  <pattern id="grid" width="56" height="32" patternUnits="userSpaceOnUse">
+    <path d="m0 0 56 32m0-32L0 32" stroke="#c0d7ff" stroke-opacity=".12" stroke-width=".7"/>
+    <circle cx="28" cy="16" r="1.35" fill="#c1e8ff" opacity=".45"/>
+  </pattern>
+  <g id="slab">
+    <path d="M-159 0v16q0 6 9 11L-17 99q17 9 34 0l133-72q9-5 9-11V0" fill="url(#edge)" stroke="#b4cfff" stroke-width="1.2"/>
+    <path d="M-150-10q-18 10 0 20L-17 82q17 9 34 0l133-72q18-10 0-20L17-82q-17-9-34 0Z" fill="url(#plane)" stroke="#d3eeff" stroke-width="1.5"/>
+    <path d="m-132-3 126-68q6-3 12 0l126 68q6 3 0 6L6 71q-6 3-12 0L-132 3q-6-3 0-6Z" stroke="white" opacity=".3"/>
+    <path d="m-125 30 28 15" stroke="#b4fffb" stroke-width="3" stroke-linecap="round"/>
+    <path d="m111 37 3-1.5m6-3.5 3-1.5m6-3.5 3-1.5" stroke="#71ffdc" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <g id="node"><circle r="12" fill="#56f8d0" opacity=".15"/><circle r="5" fill="#8dffe1" stroke="#fff"/></g>
+</defs>
+<ellipse cx="330" cy="240" rx="335" ry="240" fill="url(#aura)"/>
+<path d="M0 240 330 50 660 240 330 430Z" fill="url(#grid)"/>
+<g stroke="#afc7ff" stroke-width="1">
+  <ellipse cx="330" cy="240" rx="278" ry="112" transform="rotate(-15 330 240)" opacity=".6"/>
+  <ellipse cx="330" cy="240" rx="278" ry="112" transform="rotate(15 330 240)" stroke-dasharray="4 5" opacity=".65"/>
+  <path d="m335 272 209 119h61M286 251 129 344H48m280-126L118 99H69m304 104 154-89h80" opacity=".75"/>
+</g>
+<use href="#node" x="48" y="344"/><use href="#node" x="605" y="391"/><use href="#node" x="69" y="99"/><use href="#node" x="607" y="114"/>
+<use href="#slab" x="330" y="292" opacity=".68"/>
+<use href="#slab" x="330" y="232" opacity=".87"/>
+<use href="#slab" x="330" y="172"/>
+<g transform="matrix(1 .54 -1 .54 330 172)" fill="#fff">
+  <rect x="-38" y="-34" width="77" height="15" rx="6"/><rect x="-38" y="-7" width="55" height="15" rx="6"/><rect x="-38" y="20" width="77" height="15" rx="6"/>
+</g>
+<path d="M77 350c50 66 330 8 452-75 59-41 84-86 54-118" stroke="#a7eaff" stroke-width="1.5"/>
+<use href="#node" x="449" y="319"/>
+</svg>

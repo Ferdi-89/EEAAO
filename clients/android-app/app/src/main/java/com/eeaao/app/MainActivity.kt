@@ -91,13 +91,6 @@ private fun EeaaoRoot(container: AppContainer, session: SessionState) {
     var pendingApprovals by remember { mutableIntStateOf(0) }
     var showQuickAdd by remember { mutableStateOf(false) }
     val wsConnected by container.ws.connected.collectAsState()
-    var recentEvents by remember { mutableStateOf<List<String>>(emptyList()) }
-
-    LaunchedEffect(Unit) {
-        container.ws.events.collect { ev ->
-            recentEvents = (listOf(ev) + recentEvents).take(12)
-        }
-    }
 
     Box(
         modifier = Modifier
@@ -109,11 +102,10 @@ private fun EeaaoRoot(container: AppContainer, session: SessionState) {
             AppTab.Home -> HomeScreen(
                 container = container,
                 wsConnected = wsConnected,
-                recentEvents = recentEvents,
                 onQuickAdd = { showQuickAdd = true },
                 onPendingCount = { pendingApprovals = it },
                 onNavigateAi = { activeTab = AppTab.AI },
-                onNavigateMonitor = { activeTab = AppTab.Monitor },
+                onNavigatePlanner = { activeTab = AppTab.Planner },
             )
             AppTab.Planner -> PlannerScreen(container = container)
             AppTab.AI -> AiStudioScreen(

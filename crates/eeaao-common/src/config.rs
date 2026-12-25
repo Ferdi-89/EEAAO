@@ -43,6 +43,7 @@ pub struct ServicesConfig {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub struct NotifyConfig {
+    pub ntfy_enabled: bool,
     pub ntfy_base_url: String,
     pub ntfy_topic: String,
     pub fcm_enabled: bool,
@@ -122,6 +123,7 @@ impl Default for ServicesConfig {
 impl Default for NotifyConfig {
     fn default() -> Self {
         Self {
+            ntfy_enabled: true,
             ntfy_base_url: "https://ntfy.sh".to_string(),
             ntfy_topic: "eeaao-alerts-dev".to_string(),
             fcm_enabled: false,
@@ -175,7 +177,34 @@ impl EeaaoConfig {
             Err(_) => Self::default(),
         };
         cfg.apply_env_overrides();
+        if std::env::var("EEAAO_PRODUCTION").as_deref() == Ok("1") {
+            cfg.validate_production()?;
+            let key = std::env::var("EEAAO_INTERNAL_TOKEN").unwrap_or_default();
+            if key.len() != 64 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err(AppError::Internal("invalid production internal token".into()));
+            }
+        }
         Ok(cfg)
+    }
+
+    fn validate_production(&self) -> AppResult<()> {
+        let s = &self.services;
+        for addr in [
+            &s.gateway_bind, &s.planner_bind, &s.notify_bind, &s.telemetry_bind,
+            &s.accounts_bind, &s.ai_bind, &s.health_bind, &s.spotify_bind,
+            &s.iot_bind, &s.social_bind,
+        ] {
+            if !addr.parse::<std::net::SocketAddr>().is_ok_and(|v| v.ip().is_loopback()) {
+                return Err(AppError::Internal("production requires loopback addresses".into()));
+            }
+        }
+        if self.auth.allow_registration && self.auth.registration_invite_code.trim().is_empty() {
+            return Err(AppError::Internal("production registration requires an invitation".into()));
+        }
+        if !matches!(self.ai.mode.as_str(), "off" | "read_only" | "confirm_high_risk") {
+            return Err(AppError::Internal("unsafe AI mode for production".into()));
+        }
+        Ok(())
     }
 
     pub fn from_file(path: &str) -> AppResult<Self> {
@@ -214,6 +243,9 @@ impl EeaaoConfig {
             if !v.is_empty() {
                 self.log_level = v;
             }
+        }
+        if let Ok(v) = std::env::var("EEAAO_NTFY_ENABLED") {
+            self.notify.ntfy_enabled = matches!(v.as_str(), "1" | "true");
         }
         if let Ok(v) = std::env::var("EEAAO_NTFY_BASE_URL") {
             if !v.is_empty() {
@@ -255,6 +287,16 @@ impl EeaaoConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn production_requires_private_listeners_and_closed_registration() {
+        let mut config = EeaaoConfig::default();
+        assert!(config.validate_production().is_err());
+        config.auth.allow_registration = false;
+        assert!(config.validate_production().is_ok());
+        config.services.gateway_bind = "0.0.0.0:8080".into();
+        assert!(config.validate_production().is_err());
+    }
 
     #[test]
     fn default_config_uses_low_memory_sqlite_settings() {

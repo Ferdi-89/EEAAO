@@ -23,7 +23,15 @@
   - AI Provider: **Custom OpenAI-compatible API** + built-in **MCP Server**, default mode `confirm_high_risk`
   - Android: **Headless Kotlin background service (tanpa UI)** untuk FMP, telemetry, dan Health Connect
   - Social Media + Scheduling Upload: **Fase 6 (paling terakhir)**
-- **Next Exact Step**: Lanjut **Fase 4** (`eeaao-health` + `EeaaoHealthSyncWorker` di Android headless service, dan `eeaao-spotify` termasuk **Playlist Builder**). Atau install debug APK dari `C:\Users\fpaas\.eeaao-android-build\` untuk uji coba di perangkat Android / emulator.
+- [x] Antarmuka dipisahkan. Dashboard admin di `/admin`, ruang kerja PC di `/pc` dengan alias `/` dan `/ui`, Android native untuk agenda dan perangkat. Login admin dan PC memakai kunci sesi berbeda.
+- [x] Uji release terisolasi memastikan akun biasa bisa menambah tugas dan mendapat 403 pada metrik, status layanan, koneksi, daftar pengguna, konfigurasi/audit AI, tool AI admin (`system.list_connections`, `system.revoke_session`), serta MCP `tools/list` tidak menampilkan tool admin.
+- [ ] Evaluasi pemisahan data planner per pengguna sebelum membuka pendaftaran untuk pengguna yang tidak saling percaya.
+- [x] Scheduler menolak hasil semua kanal dilewati (`no_available_channel`) dan pada gagal parsial hanya me-retry kanal yang gagal (tanpa duplikasi ke kanal yang sudah `:sent`).
+- [x] Pemeriksaan layanan paralel di gateway, perbaikan status dashboard, navigasi ponsel, tema web, Android dan Windows.
+- [x] **43 tes Rust**, **2 tes dashboard Node**, **6 build release Rust** (`4.19–4.65 MB`), **`tests/isolated-smoke.mjs`**, **`EEAAO-Desktop.exe` (`38.0 KB`)**, dan Gradle `testDebugUnitTest`/`assembleDebug` kedua klien Android (**3/3** & **3/3**) **lulus**.
+- [x] Build release Rust dan `tests/isolated-smoke.mjs` lulus di Windows untuk 6 layanan, UI, login, status, notifikasi, planner dan antrean AI.
+- **Blocker / Verification Pending**: Verifikasi Linux/Arch Linux (`bash tests/deployment.sh`, `tests/smoke_test.sh`, pengukuran RSS cgroup/live, uji perangkat Android fisik, dan aktivasi `cloudflared`). Tidak ada proses `eeaao-*` yang masih mengunci file EXE.
+- **Next Exact Step**: Review & commit perubahan gabungan (Codex + audit fixes), lalu uji paket release Linux di Arch Linux (atau lanjut **Fase 4** `eeaao-health` & `eeaao-spotify`).
 
 ---
 
@@ -189,8 +197,8 @@
 
 - [ ] Build/cross-compile release seluruh binary (`cargo build --release --workspace`)
 - [ ] Verifikasi ukuran binary & RAM idle tiap service (target ~6–16 MB RSS)
-- [ ] Buat `deploy/systemd/eeaao.target` + unit `eeaao-*.service`
-- [ ] Buat `deploy/systemd/eeaao-backup.service` & `eeaao-backup.timer`
+- [x] Buat `deploy/systemd/eeaao.target` + unit `eeaao@.service` + `eeaao.slice` + `eeaao-tunnel.service` + skrip `deploy/{setup,backup,package}.sh`
+- [x] Buat `deploy/systemd/eeaao-backup.service` & `eeaao-backup.timer` *(ditambah `ReadWritePaths` direktori DB agar backup WAL `-shm` aman di bawah `ProtectSystem=strict`)*
 - [ ] Verifikasi end-to-end di Arch Linux (2 GB RAM) dengan Cloudflare Tunnel
 - [ ] Finalisasi dokumentasi `docs/*.md` & `TODO.md`
 
@@ -201,6 +209,8 @@
 - [ ] Tambahkan `POST /api/v1/auth/refresh` (rotating refresh token) di `eeaao-gateway`
 - [ ] Tambahkan support Unix Domain Socket (`/run/eeaao/*.sock`) opsional di `eeaao-gateway` & semua service untuk deployment Arch Linux
 - [ ] Sambungkan Google Calendar OAuth2 token refresh ke vault `eeaao-accounts` pada Fase 2
+- [x] Cegah job terjadwal berstatus `sent` saat semua kanal dilewati. Uji juga kombinasi kanal berhasil dan dilewati.
+- [x] Hindari pengiriman ulang ke kanal sukses jika kanal lain gagal ketika scheduler mencoba ulang (`channels_json` diperbarui ke `failed_channels`, test `partial_failure_retries_only_failed_channels` lulus).
 - [ ] Implementasikan pengiriman nyata FCM HTTP v1 & Web Push VAPID di `eeaao-notify` setelah kredensial siap
 - [ ] Tambahkan parser IMAP email opsional di `eeaao-accounts` untuk menarik email peringatan login otomatis ke `/alerts/ingest`
 - [ ] Tambahkan `gradlew` wrapper di `clients/android-service` & `clients/android-app` untuk portabilitas Linux/CI

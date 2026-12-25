@@ -2,12 +2,23 @@
 
 Panduan ini mencakup pengujian **unit test Rust**, **menjalankan 6 microservice yang sudah dibangun**, dan **smoke test end-to-end** lintas service.
 
-## 1. Catatan Kendala di Windows Lokal
+## 1. Pengujian lokal di Windows
 
-Di mesin Windows saat ini, `cargo test --workspace` terblokir kebijakan **Windows Application Control (`os error 4551`)** saat mengeksekusi binary unsigned `target/debug/build/*/out/build_script_build`.
-Solusi resmi:
-- **Opsi A (Direkomendasikan — Arch Linux)**: Salin folder proyek ke server/VM **Arch Linux**, lalu jalankan pengujian secara native (target produksi proyek ini).
-- **Opsi B (Windows)**: Sesuaikan kebijakan *Smart App Control* secara manual di *Windows Security → App & browser control → Smart App Control* (bila berlaku di mesin Anda, lalu restart), kemudian jalankan `cargo test --workspace`.
+Jika path repositori mengandung apostrof, gunakan direktori target tanpa apostrof untuk menghindari masalah linker MinGW. Jalankan dari root repositori dalam PowerShell.
+
+```powershell
+$env:CARGO_TARGET_DIR = "$env:USERPROFILE\.eeaao-target"
+cargo test --workspace
+node --test tests/dashboard.test.cjs
+```
+
+Tes dashboard memakai Node.js 20+ tanpa dependensi npm. Data simulasi mencakup layanan bermasalah, layanan yang masih direncanakan, kegagalan memuat data, dan hasil kosong. Periksa juga layar masuk dan ringkasan pada lebar 390 dan 1280 piksel.
+
+Untuk Android di host ini, tambahkan `-I "$env:USERPROFILE\.eeaao-android-build\redirect-build.gradle"` ke perintah Gradle bila kelas tes tidak ditemukan akibat apostrof pada path. Skrip ini lokal dan tidak disertakan dalam repo.
+
+### Uji integrasi terisolasi
+
+Jalankan `cargo build --release --workspace`, lalu `node tests/isolated-smoke.mjs target/release`. Jika memakai direktori target Windows di atas, gunakan `node tests/isolated-smoke.mjs "$env:CARGO_TARGET_DIR\release"`. Skrip memakai port loopback acak, akun sementara dan SQLite terpisah. Setelah pengujian, skrip menghentikan proses yang dimulainya dan menghapus data sementara. Skenario mencakup login, status enam layanan, pengiriman WebSocket, kanal dilewati, tugas dan persetujuan AI.
 
 ## 2. Unit & Compile Test (Arch Linux)
 

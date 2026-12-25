@@ -13,9 +13,26 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: Check dashboard states
+        run: node --test tests/dashboard.test.cjs
       - name: Run unit tests
         run: cargo test --workspace
       - name: Build release binaries
-        run: cargo build --release --workspace
+        run: cargo build --locked --release --workspace
+      - name: Smoke test isolated services
+        run: node tests/isolated-smoke.mjs target/release
       - name: Report binary sizes
         run: ls -lh target/release/eeaao-*
+      - name: Verify deployment package
+        run: |
+          bash tests/deployment.sh
+          bash deploy/package.sh
+          tar -C target -xzf target/eeaao-linux-x86_64.tar.gz
+          cd target/eeaao
+          sha256sum -c SHA256SUMS
+          bash setup.sh plan assistant.example.org
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eeaao-linux-x86_64
+          path: target/eeaao-linux-x86_64.tar.gz*
+          if-no-files-found: error

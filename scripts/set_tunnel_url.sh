@@ -59,5 +59,5 @@ done
 echo ""
 echo "Selesai! Hostname statis diset ke: $RAW_URL"
 echo "Langkah berikutnya:"
-echo "  1. Set EEAAO_ALLOWED_ORIGINS=$RAW_URL di /etc/eeaao/secrets.env"
+echo "  1. Set EEAAO_ALLOWED_ORIGINS=$RAW_URL di /etc/eeaao/gateway.env"
 echo "  2. Rebuild clients/android-app, clients/android-service, dan clients/windows-app"
