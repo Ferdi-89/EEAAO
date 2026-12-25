@@ -68,10 +68,11 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
   - `node --test tests/dashboard.test.cjs`: **2/2 PASSED**.
   - `clients/windows-app/dist/EEAAO-Desktop.exe`: **38.0 KB** (0 warning).
   - Gradle `testDebugUnitTest assembleDebug`: `android-app` **3/3 PASSED** (`17.17 MB`), `android-service` **3/3 PASSED** (`3.24 MB`).
+- [x] **GitHub Releases Otomatis (`.github/workflows/ci.yml`)**: tambah trigger `tags: ["v*"]` dan job `publish-release` terpisah (`permissions: contents: write`, built-in `gh release create`/`upload --clobber`) yang mengunggah `eeaao-linux-x86_64.tar.gz` dan `.sha256` sehingga VPS Arch Linux cukup mengunduh dan menjalankan `setup.sh install`.
 - [x] Antarmuka dipisahkan. Dashboard admin di `/admin`, ruang kerja PC di `/pc` dengan alias `/` dan `/ui`, Android native untuk agenda dan perangkat. Login admin dan PC memakai kunci sesi berbeda.
 - [ ] Evaluasi pemisahan data planner per pengguna sebelum membuka pendaftaran untuk pengguna yang tidak saling percaya.
 - **Blocker / Verification Pending**: `bash tests/deployment.sh`, `tests/smoke_test.sh`, pengukuran RSS Linux/Arch Linux, uji fisik Android, dan aktivasi tunnel Cloudflare belum dijalankan di VPS. Tidak ada proses `eeaao-*` yang masih aktif/mengunci EXE.
-- **Next Exact Step**: Review & commit perubahan gabungan di working tree, lalu lanjut uji release di Arch Linux (atau mulai **Fase 4** `eeaao-health` & `eeaao-spotify`).
+- **Next Exact Step**: Push `main` (dan tag `v0.1.0` bila siap rilis) ke GitHub untuk memicu build Linux + Release, lalu pasang di VPS mengikuti `docs/DEPLOY_CLOUDFLARED.md` (atau lanjut **Fase 4** `eeaao-health` & `eeaao-spotify`).
 
 ### Catatan implementasi sebelumnya
 

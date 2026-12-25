@@ -30,8 +30,9 @@
 - [x] Pemeriksaan layanan paralel di gateway, perbaikan status dashboard, navigasi ponsel, tema web, Android dan Windows.
 - [x] **43 tes Rust**, **2 tes dashboard Node**, **6 build release Rust** (`4.19–4.65 MB`), **`tests/isolated-smoke.mjs`**, **`EEAAO-Desktop.exe` (`38.0 KB`)**, dan Gradle `testDebugUnitTest`/`assembleDebug` kedua klien Android (**3/3** & **3/3**) **lulus**.
 - [x] Build release Rust dan `tests/isolated-smoke.mjs` lulus di Windows untuk 6 layanan, UI, login, status, notifikasi, planner dan antrean AI.
+- [x] Tambahkan job `publish-release` di `.github/workflows/ci.yml` (`gh release create` saat push tag `v*`, `permissions: contents: write` hanya pada job release) untuk menerbitkan `eeaao-linux-x86_64.tar.gz` + `.sha256` siap unduh di VPS.
 - **Blocker / Verification Pending**: Verifikasi Linux/Arch Linux (`bash tests/deployment.sh`, `tests/smoke_test.sh`, pengukuran RSS cgroup/live, uji perangkat Android fisik, dan aktivasi `cloudflared`). Tidak ada proses `eeaao-*` yang masih mengunci file EXE.
-- **Next Exact Step**: Review & commit perubahan gabungan (Codex + audit fixes), lalu uji paket release Linux di Arch Linux (atau lanjut **Fase 4** `eeaao-health` & `eeaao-spotify`).
+- **Next Exact Step**: Push commit `main` (dan tag mis. `v0.1.0` untuk menerbitkan GitHub Release `eeaao-linux-x86_64.tar.gz`), lalu pasang di VPS Arch Linux sesuai `docs/DEPLOY_CLOUDFLARED.md`.
 
 ---
 
