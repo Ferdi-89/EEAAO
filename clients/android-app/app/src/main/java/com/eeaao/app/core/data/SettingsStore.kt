@@ -14,6 +14,8 @@ private val Context.eeaaoStore by preferencesDataStore(name = "eeaao_prefs")
 data class SessionState(
     val serverUrl: String = "http://10.0.2.2:8080",
     val username: String = "admin",
+    val displayName: String = "",
+    val role: String = "user",
     val token: String = "",
     val sessionId: String = "",
     val themeMode: String = "light",
@@ -24,6 +26,8 @@ data class SessionState(
 class SettingsStore(private val context: Context) {
     private val keyServer = stringPreferencesKey("server_url")
     private val keyUser = stringPreferencesKey("username")
+    private val keyDisplayName = stringPreferencesKey("display_name")
+    private val keyRole = stringPreferencesKey("role")
     private val keyEncJwt = stringPreferencesKey("enc_jwt")
     private val keySessionId = stringPreferencesKey("session_id")
     private val keyTheme = stringPreferencesKey("theme_mode")
@@ -33,6 +37,8 @@ class SettingsStore(private val context: Context) {
         SessionState(
             serverUrl = p[keyServer] ?: "http://10.0.2.2:8080",
             username = p[keyUser] ?: "admin",
+            displayName = p[keyDisplayName] ?: "",
+            role = p[keyRole] ?: "user",
             token = decrypted,
             sessionId = p[keySessionId] ?: "",
             themeMode = p[keyTheme] ?: "light",
@@ -41,11 +47,20 @@ class SettingsStore(private val context: Context) {
 
     suspend fun current(): SessionState = sessionFlow.first()
 
-    suspend fun saveLogin(serverUrl: String, username: String, token: String, sessionId: String) {
+    suspend fun saveLogin(
+        serverUrl: String,
+        username: String,
+        token: String,
+        sessionId: String,
+        displayName: String = username,
+        role: String = "user",
+    ) {
         val enc = KeystoreVault.encrypt(token)
         context.eeaaoStore.edit { p ->
             p[keyServer] = serverUrl.trim().trimEnd('/')
             p[keyUser] = username.trim()
+            p[keyDisplayName] = displayName.trim().ifBlank { username.trim() }
+            p[keyRole] = role.trim().ifBlank { "user" }
             p[keyEncJwt] = enc
             p[keySessionId] = sessionId
         }

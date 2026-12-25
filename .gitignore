@@ -28,6 +28,7 @@ clients/android-app/.gradle/
 clients/android-app/build/
 clients/android-app/*/build/
 clients/android-app/local.properties
+clients/windows-app/dist/
 
 # OS / Editor
 .DS_Store

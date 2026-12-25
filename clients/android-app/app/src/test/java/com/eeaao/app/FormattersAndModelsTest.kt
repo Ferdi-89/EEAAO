@@ -2,6 +2,8 @@ package com.eeaao.app
 
 import com.eeaao.app.core.data.AiConfigResponse
 import com.eeaao.app.core.data.ConnectionsResponse
+import com.eeaao.app.core.data.LoginResponse
+import com.eeaao.app.core.data.RegistrationStatusResponse
 import com.eeaao.app.core.util.Formatters
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -39,5 +41,18 @@ class FormattersAndModelsTest {
         )
         assertTrue(ai.configured)
         assertTrue(ai.hasApiKey)
+
+        val reg = json.decodeFromString<RegistrationStatusResponse>(
+            """{"enabled":true,"invite_required":true,"user_count":2}"""
+        )
+        assertTrue(reg.enabled)
+        assertTrue(reg.inviteRequired)
+        assertEquals(2, reg.userCount)
+
+        val auth = json.decodeFromString<LoginResponse>(
+            """{"access_token":"tok","subject":"budi_01","display_name":"Budi","email":"budi@example.com","role":"user","session_id":"s1","scopes":["planner:*"]}"""
+        )
+        assertEquals("Budi", auth.displayName)
+        assertEquals("user", auth.role)
     }
 }

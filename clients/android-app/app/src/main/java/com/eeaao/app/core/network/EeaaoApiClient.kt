@@ -69,6 +69,11 @@ class EeaaoApiClient {
     }
 
     // Auth & System
+    suspend fun getRegistrationStatus(serverUrl: String): RegistrationStatusResponse {
+        baseUrl = serverUrl.trim().trimEnd('/')
+        return getJson("/api/v1/auth/registration-status")
+    }
+
     suspend fun login(serverUrl: String, username: String, password: String): LoginResponse {
         baseUrl = serverUrl.trim().trimEnd('/')
         val body = buildJsonObject {
@@ -77,6 +82,32 @@ class EeaaoApiClient {
         }.toString()
         val raw = sendJson("POST", "/api/v1/auth/login", body)
         return json.decodeFromString(raw)
+    }
+
+    suspend fun register(
+        serverUrl: String,
+        username: String,
+        displayName: String,
+        email: String,
+        password: String,
+        confirmPassword: String,
+        inviteCode: String,
+    ): LoginResponse {
+        baseUrl = serverUrl.trim().trimEnd('/')
+        val body = buildJsonObject {
+            put("username", username.trim())
+            put("display_name", displayName.trim())
+            put("email", email.trim())
+            put("password", password)
+            put("confirm_password", confirmPassword)
+            put("invite_code", inviteCode.trim())
+        }.toString()
+        val raw = sendJson("POST", "/api/v1/auth/register", body)
+        return json.decodeFromString(raw)
+    }
+
+    suspend fun logout() {
+        runCatching { sendJson("POST", "/api/v1/auth/logout", "{}") }
     }
 
     suspend fun getMetrics(): GatewayMetrics = getJson("/metrics")

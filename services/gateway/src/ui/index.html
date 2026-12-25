@@ -114,8 +114,22 @@
     z-index: 50; padding: 20px;
   }
   .login-card {
-    width: min(400px, 100%); background: var(--panel); border: 1px solid var(--border);
-    border-radius: 22px; padding: 34px 32px; box-shadow: var(--shadow-lg);
+    width: min(420px, 100%); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 22px; padding: 32px 30px; box-shadow: var(--shadow-lg);
+  }
+  .auth-tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 4px; margin: 16px 0 4px;
+  }
+  .auth-tab {
+    border: none; background: transparent; color: var(--muted);
+    padding: 8px 10px; border-radius: 9px; font-weight: 500; font-size: 13px;
+  }
+  .auth-tab:hover { background: transparent; color: var(--text); }
+  .auth-tab.active {
+    background: var(--panel); color: var(--accent); font-weight: 600;
+    box-shadow: 0 1px 3px rgba(24, 28, 36, 0.08);
   }
   .brand {
     font-size: 17px; font-weight: 700; letter-spacing: -0.02em;
@@ -420,24 +434,62 @@
 <body>
 
 <div id="loginOverlay">
-  <form class="login-card" id="loginForm">
+  <div class="login-card">
     <div class="brand">
       <span class="brand-mark">E</span>
       <span>EEAAO</span>
     </div>
-    <p class="muted" style="margin:10px 0 6px;font-size:13.5px">Ruang kendali asisten pribadi yang tenang &amp; ringan.</p>
-    <div class="field">
-      <label>Username</label>
-      <input id="loginUser" value="admin" required autocomplete="username" />
+    <p class="muted" style="margin:8px 0 0;font-size:13px">Ruang kendali asisten pribadi yang tenang &amp; ringan.</p>
+
+    <div class="auth-tabs" id="authTabs">
+      <button type="button" class="auth-tab active" id="tabLoginBtn">Masuk</button>
+      <button type="button" class="auth-tab" id="tabRegBtn">Daftar Akun</button>
     </div>
-    <div class="field">
-      <label>Password</label>
-      <input id="loginPass" type="password" placeholder="Masukkan password admin" required autocomplete="current-password" />
-    </div>
-    <p class="muted" style="font-size:12px;margin:12px 0 18px">Default dev: <code>change-me-dev</code></p>
-    <button type="submit" class="btn-primary" style="width:100%;padding:11px;border-radius:11px">Masuk ke Dashboard</button>
-    <div id="loginErr" style="color:var(--err);font-size:12px;margin-top:10px"></div>
-  </form>
+
+    <form id="loginForm">
+      <div class="field">
+        <label>Username</label>
+        <input id="loginUser" value="admin" required autocomplete="username" />
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input id="loginPass" type="password" placeholder="Masukkan password" required autocomplete="current-password" />
+      </div>
+      <p class="muted" style="font-size:11.5px;margin:12px 0 16px">Default admin dev: <code>change-me-dev</code></p>
+      <button type="submit" class="btn-primary" style="width:100%;padding:11px;border-radius:11px">Masuk ke Dashboard</button>
+      <div id="loginErr" style="color:var(--err);font-size:12px;margin-top:10px"></div>
+    </form>
+
+    <form id="registerForm" style="display:none">
+      <div class="field">
+        <label>Nama Lengkap (opsional)</label>
+        <input id="regName" placeholder="Mis. Budi Santoso" autocomplete="name" />
+      </div>
+      <div class="field">
+        <label>Username</label>
+        <input id="regUser" placeholder="3-32 huruf/angka (mis. budi_01)" required autocomplete="username" />
+      </div>
+      <div class="field">
+        <label>Email (opsional)</label>
+        <input id="regEmail" type="email" placeholder="nama@domain.com" autocomplete="email" />
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input id="regPass" type="password" placeholder="Minimal 8 karakter" required autocomplete="new-password" />
+      </div>
+      <div class="field">
+        <label>Konfirmasi Password</label>
+        <input id="regConfirm" type="password" placeholder="Ulangi password" required autocomplete="new-password" />
+      </div>
+      <div class="field" id="regInviteWrap" style="display:none">
+        <label>Kode Undangan</label>
+        <input id="regInvite" placeholder="Masukkan kode undangan server" />
+      </div>
+      <p class="muted" id="regNote" style="font-size:11.5px;margin:12px 0 14px">Akun baru langsung aktif untuk akses Web, PC Windows, dan Android.</p>
+      <button type="submit" id="regSubmitBtn" class="btn-primary" style="width:100%;padding:11px;border-radius:11px">Daftar &amp; Masuk</button>
+      <div id="regErr" style="color:var(--err);font-size:12px;margin-top:10px"></div>
+    </form>
+  </div>
 </div>
 
 <div id="app">
@@ -651,6 +703,10 @@
 
       <!-- ACCOUNTS & TOKENS -->
       <section class="tab" id="tab-accounts">
+        <div class="card" id="usersCard" style="margin-bottom:18px;display:none">
+          <h3><span>Pengguna Terdaftar (Web / PC / Android)</span><span class="badge info" id="usersCountBadge">0 akun</span></h3>
+          <div class="list" id="usersList" style="margin-top:0;max-height:200px"></div>
+        </div>
         <div class="card" style="margin-bottom:18px">
           <h3>
             <span>Perangkat Login &amp; Terhubung ke Server (Real-Time)</span>
@@ -872,6 +928,8 @@ const tabSubtitles = {
 const state = {
   token: sessionStorage.getItem('eeaao_token') || '',
   user: sessionStorage.getItem('eeaao_user') || 'admin',
+  role: sessionStorage.getItem('eeaao_role') || 'admin',
+  displayName: sessionStorage.getItem('eeaao_display_name') || '',
   activeTab: 'overview',
   ws: null,
   tools: []
@@ -922,18 +980,59 @@ async function api(path, opts = {}) {
   return data;
 }
 
+function switchAuthTab(mode) {
+  const isLogin = mode === 'login';
+  $('tabLoginBtn').classList.toggle('active', isLogin);
+  $('tabRegBtn').classList.toggle('active', !isLogin);
+  $('loginForm').style.display = isLogin ? 'block' : 'none';
+  $('registerForm').style.display = isLogin ? 'none' : 'block';
+  $('loginErr').textContent = '';
+  $('regErr').textContent = '';
+}
+$('tabLoginBtn').onclick = () => switchAuthTab('login');
+$('tabRegBtn').onclick = () => switchAuthTab('register');
+
+async function loadRegistrationStatus() {
+  try {
+    const s = await fetch('/api/v1/auth/registration-status').then((r) => r.json());
+    if (s.enabled === false) {
+      $('tabRegBtn').disabled = true;
+      $('tabRegBtn').title = 'Registrasi dinonaktifkan oleh admin';
+      $('regSubmitBtn').disabled = true;
+      $('regNote').textContent = 'Registrasi akun baru sedang dinonaktifkan oleh admin.';
+      switchAuthTab('login');
+    } else {
+      $('tabRegBtn').disabled = false;
+      $('regSubmitBtn').disabled = false;
+      $('regInviteWrap').style.display = s.invite_required ? 'flex' : 'none';
+    }
+  } catch (_) {}
+}
+
+function saveAuthSession(data) {
+  state.token = data.access_token;
+  state.user = data.subject;
+  state.role = data.role || 'user';
+  state.displayName = data.display_name || data.subject;
+  sessionStorage.setItem('eeaao_token', state.token);
+  sessionStorage.setItem('eeaao_user', state.user);
+  sessionStorage.setItem('eeaao_role', state.role);
+  sessionStorage.setItem('eeaao_display_name', state.displayName);
+}
+
 function showLogin() {
   state.token = '';
   sessionStorage.removeItem('eeaao_token');
   if (state.ws) { state.ws.close(); state.ws = null; }
   $('loginOverlay').style.display = 'flex';
   $('app').style.display = 'none';
+  loadRegistrationStatus();
 }
 
 function showApp() {
   $('loginOverlay').style.display = 'none';
   $('app').style.display = 'block';
-  $('whoami').textContent = state.user;
+  $('whoami').textContent = `${state.displayName || state.user} (${state.role || 'user'})`;
   connectWs();
   refreshActive();
 }
@@ -967,7 +1066,7 @@ function connectWs() {
   state.ws = ws;
 }
 
-// Login & Navigation
+// Login, Register & Navigation
 $('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('loginErr').textContent = '';
@@ -976,17 +1075,46 @@ $('loginForm').addEventListener('submit', async (e) => {
       method: 'POST',
       body: JSON.stringify({ username: $('loginUser').value.trim(), password: $('loginPass').value })
     });
-    state.token = data.access_token;
-    state.user = data.subject;
-    sessionStorage.setItem('eeaao_token', state.token);
-    sessionStorage.setItem('eeaao_user', state.user);
+    saveAuthSession(data);
     showApp();
   } catch (err) {
     $('loginErr').textContent = err.message;
   }
 });
 
-$('logoutBtn').onclick = () => showLogin();
+$('registerForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('regErr').textContent = '';
+  const password = $('regPass').value;
+  const confirm = $('regConfirm').value;
+  if (password !== confirm) {
+    $('regErr').textContent = 'Konfirmasi password tidak cocok.';
+    return;
+  }
+  try {
+    const data = await api('/api/v1/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        display_name: $('regName').value.trim(),
+        username: $('regUser').value.trim(),
+        email: $('regEmail').value.trim(),
+        password,
+        confirm_password: confirm,
+        invite_code: $('regInvite').value.trim()
+      })
+    });
+    saveAuthSession(data);
+    toast('Akun berhasil dibuat & masuk!', 'ok');
+    showApp();
+  } catch (err) {
+    $('regErr').textContent = err.message;
+  }
+});
+
+$('logoutBtn').onclick = async () => {
+  try { if (state.token) await fetch('/api/v1/auth/logout', { method: 'POST', headers: { 'Authorization': `Bearer ${state.token}` } }); } catch (_) {}
+  showLogin();
+};
 $('clearWsBtn').onclick = () => { $('wsLog').textContent = ''; };
 $('refreshBtn').onclick = () => refreshActive();
 
@@ -1281,13 +1409,31 @@ document.querySelectorAll('[data-fmp]').forEach((b) => {
 
 // ACCOUNTS & TOKENS
 async function loadAccounts() {
-  const [conns, tokens, oauth, devs, alerts] = await Promise.all([
+  const [conns, tokens, users, oauth, devs, alerts] = await Promise.all([
     api('/api/v1/system/connections').catch(() => ({ summary: {}, live_ws: [], sessions: [], device_tokens: [] })),
-    api('/api/v1/auth/tokens'),
-    api('/api/v1/accounts/oauth'),
-    api('/api/v1/accounts/devices'),
-    api('/api/v1/accounts/alerts')
+    api('/api/v1/auth/tokens').catch(() => []),
+    api('/api/v1/auth/users').catch(() => null),
+    api('/api/v1/accounts/oauth').catch(() => []),
+    api('/api/v1/accounts/devices').catch(() => []),
+    api('/api/v1/accounts/alerts').catch(() => [])
   ]);
+
+  if (Array.isArray(users)) {
+    $('usersCard').style.display = 'block';
+    $('usersCountBadge').textContent = `${users.length} akun`;
+    $('usersList').innerHTML = users.map((u) => `<div class="item">
+      <div class="item-main">
+        <div class="item-title">${esc(u.display_name)} <span class="badge info">${esc(u.username)}</span></div>
+        <div class="item-sub">${esc(u.email || 'tanpa email')} · dibuat ${esc(u.created_at)}</div>
+      </div>
+      <div class="row">
+        <span class="badge ${u.disabled_at ? 'err' : 'ok'}">${u.disabled_at ? 'nonaktif' : esc(u.role)}</span>
+        ${u.disabled_at ? '' : `<button class="btn-sm btn-danger" onclick="disableUser('${u.id}')">Nonaktifkan</button>`}
+      </div>
+    </div>`).join('') || '<div class="empty">Belum ada akun terdaftar selain admin.</div>';
+  } else {
+    $('usersCard').style.display = 'none';
+  }
 
   const sum = conns.summary || {};
   $('connWsBadge').textContent = `${sum.live_ws_count ?? 0} WS online`;
@@ -1344,6 +1490,13 @@ async function loadAccounts() {
   </div>`).join('') || '<div class="empty">Belum ada alert keamanan.</div>';
 }
 window.ackAlert = async (id) => { await api(`/api/v1/accounts/alerts/${id}/ack`, { method: 'POST' }); loadAccounts(); };
+window.disableUser = async (id) => {
+  try {
+    await api(`/api/v1/auth/users/${id}/disable`, { method: 'POST', body: '{}' });
+    toast('Akun dinonaktifkan & sesi diputus', 'ok');
+    loadAccounts();
+  } catch (e) { toast(e.message, 'err'); }
+};
 window.revokeConn = async (id) => {
   try {
     await api(`/api/v1/system/connections/${id}/revoke`, { method: 'POST', body: '{}' });
@@ -1665,6 +1818,7 @@ $('mcpListBtn').onclick = async () => {
 };
 
 if (state.token) showApp();
+else loadRegistrationStatus();
 </script>
 </body>
 </html>

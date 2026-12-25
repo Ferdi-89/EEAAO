@@ -14,8 +14,18 @@ data class ApiErrorBody(val code: String = "error", val message: String = "Reque
 data class LoginResponse(
     @SerialName("access_token") val accessToken: String,
     val subject: String = "admin",
+    @SerialName("display_name") val displayName: String = "",
+    val email: String = "",
+    val role: String = "user",
     @SerialName("session_id") val sessionId: String = "",
     val scopes: List<String> = emptyList(),
+)
+
+@Serializable
+data class RegistrationStatusResponse(
+    val enabled: Boolean = true,
+    @SerialName("invite_required") val inviteRequired: Boolean = false,
+    @SerialName("user_count") val userCount: Int = 0,
 )
 
 @Serializable

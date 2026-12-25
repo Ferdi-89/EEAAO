@@ -13,6 +13,10 @@ log_level = "info"
 [auth]
 admin_username = "admin"
 jwt_ttl_secs = 3600
+# Sebelum ekspos publik via Cloudflare Tunnel, set allow_registration = false
+# atau isi registration_invite_code (env: EEAAO_ALLOW_REGISTRATION, EEAAO_INVITE_CODE)
+allow_registration = true
+registration_invite_code = ""
 
 [services]
 gateway_bind = "127.0.0.1:8080"

@@ -119,7 +119,11 @@ fun HubScreen(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().height(46.dp)
             ) {
-                Text("Keluar (${session.username})", color = p.err, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Keluar (${session.displayName.ifBlank { session.username }} · ${session.role})",
+                    color = p.err,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }

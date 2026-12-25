@@ -26,7 +26,7 @@ use eeaao_common::{
         HEADER_AUTH_SCOPES, HEADER_AUTH_SUBJECT, HEADER_INTERNAL_TOKEN,
     },
     config::EeaaoConfig,
-    crypto::{constant_time_eq, sha256_hex},
+    crypto::{constant_time_eq, hash_password, sha256_hex, verify_password},
     db::init_sqlite_pool,
     error::{AppError, AppResult},
     events::{EventEnvelope, HealthResponse},
@@ -154,6 +154,20 @@ async fn init_schema(pool: &SqlitePool) -> AppResult<()> {
             revoked_at TEXT
         );
         CREATE INDEX IF NOT EXISTS idx_active_sessions_seen ON active_sessions(last_seen_at DESC);
+
+        CREATE TABLE IF NOT EXISTS users (
+            id TEXT PRIMARY KEY,
+            username TEXT NOT NULL UNIQUE,
+            display_name TEXT NOT NULL,
+            email TEXT NOT NULL DEFAULT '',
+            password_hash TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'user',
+            scopes TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            last_login_at TEXT,
+            disabled_at TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
         "#,
     )
     .execute(pool)
@@ -178,7 +192,13 @@ fn build_router(state: AppState) -> Router {
         .route("/ui", get(serve_ui))
         .route("/healthz", get(healthz))
         .route("/metrics", get(metrics))
+        .route("/api/v1/auth/registration-status", get(registration_status))
+        .route("/api/v1/auth/register", post(auth_register))
         .route("/api/v1/auth/login", post(auth_login))
+        .route("/api/v1/auth/me", get(auth_me))
+        .route("/api/v1/auth/logout", post(auth_logout))
+        .route("/api/v1/auth/users", get(list_users))
+        .route("/api/v1/auth/users/:id/disable", post(disable_user))
         .route("/api/v1/auth/tokens", get(list_tokens).post(create_token))
         .route("/api/v1/auth/tokens/:id", delete(revoke_token))
         .route("/api/v1/system/services", get(system_services))
@@ -205,13 +225,62 @@ async fn healthz() -> Json<HealthResponse> {
 
 async fn metrics(State(state): State<AppState>, headers: HeaderMap) -> AppResult<Json<serde_json::Value>> {
     let auth = authenticate(&state, &headers, None).await?;
-    auth.require_scope("admin")?;
+    if !auth.has_scope("admin") && !auth.has_scope("system:read") {
+        return Err(AppError::Forbidden("missing required scope: admin or system:read".into()));
+    }
     Ok(Json(serde_json::json!({
         "service": "eeaao-gateway",
         "uptime_secs": state.metrics.started_at.elapsed().as_secs(),
         "requests_total": state.metrics.requests_total.load(Ordering::Relaxed),
         "ws_clients": state.metrics.ws_clients.load(Ordering::Relaxed),
     })))
+}
+
+const DEFAULT_USER_SCOPES: &[&str] = &[
+    "system:read",
+    "planner:*",
+    "notify:*",
+    "telemetry:*",
+    "fmp:*",
+    "accounts:read",
+    "ai:*",
+    "mcp:access",
+    "health:*",
+    "spotify:*",
+    "iot:*",
+    "social:*",
+];
+
+fn validate_username(raw: &str) -> AppResult<String> {
+    let u = raw.trim().to_ascii_lowercase();
+    if u.len() < 3 || u.len() > 32 {
+        return Err(AppError::BadRequest(
+            "username harus 3-32 karakter".into(),
+        ));
+    }
+    if !u
+        .bytes()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-'))
+    {
+        return Err(AppError::BadRequest(
+            "username hanya boleh huruf kecil, angka, titik, garis bawah, atau tanda hubung".into(),
+        ));
+    }
+    Ok(u)
+}
+
+#[derive(Debug, Deserialize)]
+struct RegisterRequest {
+    username: String,
+    #[serde(default)]
+    display_name: String,
+    #[serde(default)]
+    email: String,
+    password: String,
+    #[serde(default)]
+    confirm_password: Option<String>,
+    #[serde(default)]
+    invite_code: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -226,8 +295,184 @@ struct LoginResponse {
     token_type: &'static str,
     expires_in: u64,
     subject: String,
+    display_name: String,
+    email: String,
+    role: String,
     scopes: Vec<String>,
     session_id: String,
+}
+
+#[derive(Debug, Serialize)]
+struct UserSummary {
+    id: String,
+    username: String,
+    display_name: String,
+    email: String,
+    role: String,
+    scopes: Vec<String>,
+    created_at: String,
+    last_login_at: Option<String>,
+    disabled_at: Option<String>,
+}
+
+async fn registration_status(State(state): State<AppState>) -> AppResult<Json<serde_json::Value>> {
+    let user_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
+        .fetch_one(&state.pool)
+        .await?;
+    Ok(Json(serde_json::json!({
+        "enabled": state.config.auth.allow_registration,
+        "invite_required": !state.config.auth.registration_invite_code.is_empty(),
+        "user_count": user_count,
+    })))
+}
+
+async fn create_session_response(
+    state: &AppState,
+    headers: &HeaderMap,
+    username: String,
+    display_name: String,
+    email: String,
+    role: String,
+    scopes: Vec<String>,
+    event_kind: &str,
+) -> AppResult<LoginResponse> {
+    let session_id = Uuid::new_v4().to_string();
+    let token = issue_jwt_with_jti(
+        &username,
+        scopes.clone(),
+        &state.jwt_secret,
+        state.config.auth.jwt_ttl_secs,
+        Some(session_id.clone()),
+    )?;
+
+    let now = Utc::now();
+    let expires_at =
+        (now + chrono::Duration::seconds(state.config.auth.jwt_ttl_secs as i64)).to_rfc3339();
+    let (ip, ua) = extract_client_meta(headers);
+    let _ = sqlx::query(
+        "INSERT INTO active_sessions (id, subject, ip, user_agent, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(&session_id)
+    .bind(&username)
+    .bind(&ip)
+    .bind(&ua)
+    .bind(now.to_rfc3339())
+    .bind(now.to_rfc3339())
+    .bind(&expires_at)
+    .execute(&state.pool)
+    .await;
+
+    emit_connection_event(
+        state,
+        event_kind,
+        serde_json::json!({ "session_id": session_id, "subject": username, "role": role, "ip": ip, "user_agent": ua }),
+    );
+
+    Ok(LoginResponse {
+        access_token: token,
+        token_type: "Bearer",
+        expires_in: state.config.auth.jwt_ttl_secs,
+        subject: username,
+        display_name,
+        email,
+        role,
+        scopes,
+        session_id,
+    })
+}
+
+async fn auth_register(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<RegisterRequest>,
+) -> AppResult<(StatusCode, Json<LoginResponse>)> {
+    check_rate_limit(&state, &headers, 12).await?;
+    state.metrics.requests_total.fetch_add(1, Ordering::Relaxed);
+
+    if !state.config.auth.allow_registration {
+        return Err(AppError::Forbidden(
+            "registrasi akun baru sedang dinonaktifkan oleh admin".into(),
+        ));
+    }
+
+    let expected_invite = state.config.auth.registration_invite_code.trim();
+    if !expected_invite.is_empty() && !constant_time_eq(req.invite_code.trim(), expected_invite) {
+        return Err(AppError::Forbidden("kode undangan tidak valid".into()));
+    }
+
+    let username = validate_username(&req.username)?;
+    if username == state.config.auth.admin_username.to_ascii_lowercase() {
+        return Err(AppError::Conflict("username sudah digunakan".into()));
+    }
+
+    if req.password.len() < 8 || req.password.len() > 128 {
+        return Err(AppError::BadRequest(
+            "password minimal 8 dan maksimal 128 karakter".into(),
+        ));
+    }
+    if let Some(confirm) = req.confirm_password.as_deref() {
+        if !constant_time_eq(&req.password, confirm) {
+            return Err(AppError::BadRequest("konfirmasi password tidak cocok".into()));
+        }
+    }
+
+    let email = req.email.trim().to_ascii_lowercase();
+    if !email.is_empty() && (!email.contains('@') || !email.contains('.')) {
+        return Err(AppError::BadRequest("format email tidak valid".into()));
+    }
+
+    let display_name = {
+        let trimmed = req.display_name.trim();
+        if trimmed.is_empty() {
+            username.clone()
+        } else {
+            trimmed.chars().take(64).collect()
+        }
+    };
+
+    let exists: Option<String> = sqlx::query_scalar("SELECT id FROM users WHERE username = ?")
+        .bind(&username)
+        .fetch_optional(&state.pool)
+        .await?;
+    if exists.is_some() {
+        return Err(AppError::Conflict("username sudah terdaftar".into()));
+    }
+
+    let id = Uuid::new_v4().to_string();
+    let scopes: Vec<String> = DEFAULT_USER_SCOPES.iter().map(|s| s.to_string()).collect();
+    let scopes_csv = scopes.join(",");
+    let pw = req.password.clone();
+    let pw_hash = tokio::task::spawn_blocking(move || hash_password(&pw))
+        .await
+        .map_err(|e| AppError::Internal(format!("password hash task failed: {e}")))?;
+    let now = Utc::now().to_rfc3339();
+
+    sqlx::query(
+        "INSERT INTO users (id, username, display_name, email, password_hash, role, scopes, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, 'user', ?, ?, ?)",
+    )
+    .bind(&id)
+    .bind(&username)
+    .bind(&display_name)
+    .bind(&email)
+    .bind(&pw_hash)
+    .bind(&scopes_csv)
+    .bind(&now)
+    .bind(&now)
+    .execute(&state.pool)
+    .await?;
+
+    let resp = create_session_response(
+        &state,
+        &headers,
+        username,
+        display_name,
+        email,
+        "user".to_string(),
+        scopes,
+        "server.register",
+    )
+    .await?;
+    Ok((StatusCode::CREATED, Json(resp)))
 }
 
 async fn auth_login(
@@ -238,52 +483,214 @@ async fn auth_login(
     check_rate_limit(&state, &headers, 20).await?;
     state.metrics.requests_total.fetch_add(1, Ordering::Relaxed);
 
-    if req.username != state.config.auth.admin_username
-        || !constant_time_eq(&req.password, &state.admin_password)
+    let raw_user = req.username.trim();
+    if raw_user == state.config.auth.admin_username
+        && constant_time_eq(&req.password, &state.admin_password)
     {
-        return Err(AppError::Unauthorized("invalid credentials".into()));
+        return Ok(Json(
+            create_session_response(
+                &state,
+                &headers,
+                raw_user.to_string(),
+                "Administrator".to_string(),
+                String::new(),
+                "admin".to_string(),
+                vec!["admin".to_string()],
+                "server.login",
+            )
+            .await?,
+        ));
     }
 
-    let scopes = vec!["admin".to_string()];
-    let session_id = Uuid::new_v4().to_string();
-    let token = issue_jwt_with_jti(
-        &req.username,
-        scopes.clone(),
-        &state.jwt_secret,
-        state.config.auth.jwt_ttl_secs,
-        Some(session_id.clone()),
-    )?;
-
-    let now = Utc::now();
-    let expires_at = (now + chrono::Duration::seconds(state.config.auth.jwt_ttl_secs as i64)).to_rfc3339();
-    let (ip, ua) = extract_client_meta(&headers);
-    let _ = sqlx::query(
-        "INSERT INTO active_sessions (id, subject, ip, user_agent, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    let normalized = raw_user.to_ascii_lowercase();
+    let row = sqlx::query(
+        "SELECT id, username, display_name, email, password_hash, role, scopes, disabled_at FROM users WHERE username = ?",
     )
-    .bind(&session_id)
-    .bind(&req.username)
-    .bind(&ip)
-    .bind(&ua)
-    .bind(now.to_rfc3339())
-    .bind(now.to_rfc3339())
-    .bind(&expires_at)
-    .execute(&state.pool)
-    .await;
+    .bind(&normalized)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or_else(|| AppError::Unauthorized("username atau password salah".into()))?;
 
-    emit_connection_event(
-        &state,
-        "server.login",
-        serde_json::json!({ "session_id": session_id, "subject": req.username, "ip": ip, "user_agent": ua }),
-    );
+    let disabled_at: Option<String> = row.get("disabled_at");
+    if disabled_at.is_some() {
+        return Err(AppError::Forbidden("akun ini telah dinonaktifkan".into()));
+    }
 
-    Ok(Json(LoginResponse {
-        access_token: token,
-        token_type: "Bearer",
-        expires_in: state.config.auth.jwt_ttl_secs,
-        subject: req.username,
-        scopes,
-        session_id,
-    }))
+    let stored_hash: String = row.get("password_hash");
+    let pw = req.password.clone();
+    let hash_for_check = stored_hash.clone();
+    let pw_ok = tokio::task::spawn_blocking(move || verify_password(&pw, &hash_for_check))
+        .await
+        .map_err(|e| AppError::Internal(format!("password verify task failed: {e}")))?;
+    if !pw_ok {
+        return Err(AppError::Unauthorized("username atau password salah".into()));
+    }
+
+    let uid: String = row.get("id");
+    let username: String = row.get("username");
+    let display_name: String = row.get("display_name");
+    let email: String = row.get("email");
+    let role: String = row.get("role");
+    let scopes_raw: String = row.get("scopes");
+    let scopes: Vec<String> = scopes_raw
+        .split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    let _ = sqlx::query("UPDATE users SET last_login_at = ? WHERE id = ?")
+        .bind(Utc::now().to_rfc3339())
+        .bind(&uid)
+        .execute(&state.pool)
+        .await;
+
+    Ok(Json(
+        create_session_response(
+            &state,
+            &headers,
+            username,
+            display_name,
+            email,
+            role,
+            scopes,
+            "server.login",
+        )
+        .await?,
+    ))
+}
+
+async fn auth_me(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> AppResult<Json<serde_json::Value>> {
+    let auth = authenticate(&state, &headers, None).await?;
+    if auth.subject == state.config.auth.admin_username {
+        return Ok(Json(serde_json::json!({
+            "username": auth.subject,
+            "display_name": "Administrator",
+            "email": "",
+            "role": "admin",
+            "scopes": auth.scopes,
+            "session_id": auth.session_id,
+        })));
+    }
+    let row = sqlx::query("SELECT id, username, display_name, email, role FROM users WHERE username = ?")
+        .bind(&auth.subject)
+        .fetch_optional(&state.pool)
+        .await?;
+    if let Some(r) = row {
+        Ok(Json(serde_json::json!({
+            "id": r.get::<String, _>("id"),
+            "username": r.get::<String, _>("username"),
+            "display_name": r.get::<String, _>("display_name"),
+            "email": r.get::<String, _>("email"),
+            "role": r.get::<String, _>("role"),
+            "scopes": auth.scopes,
+            "session_id": auth.session_id,
+        })))
+    } else {
+        Ok(Json(serde_json::json!({
+            "username": auth.subject,
+            "display_name": auth.subject,
+            "email": "",
+            "role": "device",
+            "scopes": auth.scopes,
+            "session_id": auth.session_id,
+        })))
+    }
+}
+
+async fn auth_logout(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> AppResult<Json<serde_json::Value>> {
+    let auth = authenticate(&state, &headers, None).await?;
+    if let Some(sid) = auth.session_id.as_deref() {
+        let now = Utc::now().to_rfc3339();
+        let _ = sqlx::query(
+            "UPDATE active_sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
+        )
+        .bind(&now)
+        .bind(sid)
+        .execute(&state.pool)
+        .await;
+        let _ = state.ws_kick_tx.send(sid.to_string());
+        emit_connection_event(
+            &state,
+            "server.logout",
+            serde_json::json!({ "session_id": sid, "subject": auth.subject }),
+        );
+    }
+    Ok(Json(serde_json::json!({ "ok": true })))
+}
+
+async fn list_users(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> AppResult<Json<Vec<UserSummary>>> {
+    let auth = authenticate(&state, &headers, None).await?;
+    auth.require_scope("admin")?;
+    let rows = sqlx::query(
+        "SELECT id, username, display_name, email, role, scopes, created_at, last_login_at, disabled_at FROM users ORDER BY created_at DESC",
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    let items = rows
+        .into_iter()
+        .map(|r| {
+            let scopes_raw: String = r.get("scopes");
+            UserSummary {
+                id: r.get("id"),
+                username: r.get("username"),
+                display_name: r.get("display_name"),
+                email: r.get("email"),
+                role: r.get("role"),
+                scopes: scopes_raw
+                    .split(',')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect(),
+                created_at: r.get("created_at"),
+                last_login_at: r.get("last_login_at"),
+                disabled_at: r.get("disabled_at"),
+            }
+        })
+        .collect();
+    Ok(Json(items))
+}
+
+async fn disable_user(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> AppResult<Json<serde_json::Value>> {
+    let auth = authenticate(&state, &headers, None).await?;
+    auth.require_scope("admin")?;
+    let username: Option<String> = sqlx::query_scalar("SELECT username FROM users WHERE id = ?")
+        .bind(&id)
+        .fetch_optional(&state.pool)
+        .await?;
+    let username = username.ok_or_else(|| AppError::NotFound("user not found".into()))?;
+    let now = Utc::now().to_rfc3339();
+    sqlx::query("UPDATE users SET disabled_at = ? WHERE id = ?")
+        .bind(&now)
+        .bind(&id)
+        .execute(&state.pool)
+        .await?;
+    let sess_ids: Vec<String> =
+        sqlx::query_scalar("SELECT id FROM active_sessions WHERE subject = ? AND revoked_at IS NULL")
+            .bind(&username)
+            .fetch_all(&state.pool)
+            .await?;
+    sqlx::query("UPDATE active_sessions SET revoked_at = ? WHERE subject = ? AND revoked_at IS NULL")
+        .bind(&now)
+        .bind(&username)
+        .execute(&state.pool)
+        .await?;
+    for sid in sess_ids {
+        let _ = state.ws_kick_tx.send(sid);
+    }
+    Ok(Json(serde_json::json!({ "id": id, "username": username, "disabled_at": now })))
 }
 
 #[derive(Debug, Deserialize)]
@@ -421,8 +828,8 @@ async fn system_services(
     headers: HeaderMap,
 ) -> AppResult<Json<serde_json::Value>> {
     let auth = authenticate(&state, &headers, None).await?;
-    if !auth.has_scope("admin") && !auth.has_scope("ai:read") {
-        return Err(AppError::Forbidden("missing required scope: admin or ai:read".into()));
+    if !auth.has_scope("admin") && !auth.has_scope("ai:read") && !auth.has_scope("system:read") {
+        return Err(AppError::Forbidden("missing required scope: admin, system:read, or ai:read".into()));
     }
 
     let targets = [
@@ -584,9 +991,13 @@ async fn system_connections(
     headers: HeaderMap,
 ) -> AppResult<Json<serde_json::Value>> {
     let auth = authenticate(&state, &headers, None).await?;
-    if !auth.has_scope("admin") && !auth.has_scope("accounts:read") && !auth.has_scope("ai:read") {
+    if !auth.has_scope("admin")
+        && !auth.has_scope("accounts:read")
+        && !auth.has_scope("ai:read")
+        && !auth.has_scope("system:read")
+    {
         return Err(AppError::Forbidden(
-            "missing required scope: admin, accounts:read, or ai:read".into(),
+            "missing required scope: admin, system:read, accounts:read, or ai:read".into(),
         ));
     }
     Ok(Json(
@@ -1126,5 +1537,107 @@ mod tests {
 
         perform_revoke_connection(&state, &sid).await.unwrap();
         assert!(authenticate(&state, &headers, None).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn register_login_me_logout_and_invite_guard() {
+        let pool = init_sqlite_pool(":memory:", 2000, 5000).await.unwrap();
+        init_schema(&pool).await.unwrap();
+        let (ws_tx, _) = broadcast::channel(8);
+        let (ws_kick_tx, _) = broadcast::channel(8);
+        let mut cfg = EeaaoConfig::default();
+        cfg.auth.registration_invite_code = "INV-2026".into();
+        let state = AppState {
+            config: cfg,
+            pool: pool.clone(),
+            http: reqwest::Client::new(),
+            jwt_secret: "secret-reg-test".into(),
+            internal_token: "internal".into(),
+            admin_password: "pw".into(),
+            ws_tx,
+            ws_kick_tx,
+            live_ws: Arc::new(Mutex::new(HashMap::new())),
+            rate_limiter: Arc::new(Mutex::new(HashMap::new())),
+            metrics: Arc::new(GatewayMetrics {
+                started_at: Instant::now(),
+                requests_total: AtomicU64::new(0),
+                ws_clients: AtomicUsize::new(0),
+            }),
+        };
+
+        let headers = HeaderMap::new();
+        // Wrong invite rejected
+        let bad = auth_register(
+            State(state.clone()),
+            headers.clone(),
+            Json(RegisterRequest {
+                username: "budi_01".into(),
+                display_name: "Budi".into(),
+                email: "budi@example.com".into(),
+                password: "password123".into(),
+                confirm_password: Some("password123".into()),
+                invite_code: "WRONG".into(),
+            }),
+        )
+        .await;
+        assert!(bad.is_err());
+
+        // Valid registration auto-issues JWT + session
+        let (_, Json(reg)) = auth_register(
+            State(state.clone()),
+            headers.clone(),
+            Json(RegisterRequest {
+                username: "Budi_01".into(),
+                display_name: "Budi Santoso".into(),
+                email: "budi@example.com".into(),
+                password: "password123".into(),
+                confirm_password: Some("password123".into()),
+                invite_code: "INV-2026".into(),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(reg.subject, "budi_01");
+        assert_eq!(reg.role, "user");
+
+        // Duplicate username rejected
+        assert!(auth_register(
+            State(state.clone()),
+            headers.clone(),
+            Json(RegisterRequest {
+                username: "budi_01".into(),
+                display_name: "".into(),
+                email: "".into(),
+                password: "password123".into(),
+                confirm_password: None,
+                invite_code: "INV-2026".into(),
+            }),
+        )
+        .await
+        .is_err());
+
+        // Login works with newly registered password
+        let Json(login_res) = auth_login(
+            State(state.clone()),
+            headers.clone(),
+            Json(LoginRequest {
+                username: "budi_01".into(),
+                password: "password123".into(),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(login_res.display_name, "Budi Santoso");
+
+        // Me & logout revoke session
+        let mut auth_h = HeaderMap::new();
+        auth_h.insert(
+            axum::http::header::AUTHORIZATION,
+            HeaderValue::from_str(&format!("Bearer {}", login_res.access_token)).unwrap(),
+        );
+        let Json(me) = auth_me(State(state.clone()), auth_h.clone()).await.unwrap();
+        assert_eq!(me["username"], "budi_01");
+        let _ = auth_logout(State(state.clone()), auth_h.clone()).await.unwrap();
+        assert!(authenticate(&state, &auth_h, None).await.is_err());
     }
 }

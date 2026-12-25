@@ -60,9 +60,28 @@ private fun EeaaoRoot(container: AppContainer, session: SessionState) {
         LoginScreen(
             initialServerUrl = session.serverUrl,
             initialUsername = session.username,
+            onCheckRegistration = { url -> container.api.getRegistrationStatus(url) },
             onLogin = { url, user, pass ->
                 val res = container.api.login(url, user, pass)
-                container.settings.saveLogin(url, res.subject, res.accessToken, res.sessionId)
+                container.settings.saveLogin(
+                    url,
+                    res.subject,
+                    res.accessToken,
+                    res.sessionId,
+                    res.displayName.ifBlank { res.subject },
+                    res.role
+                )
+            },
+            onRegister = { url, user, displayName, email, pass, confirm, invite ->
+                val res = container.api.register(url, user, displayName, email, pass, confirm, invite)
+                container.settings.saveLogin(
+                    url,
+                    res.subject,
+                    res.accessToken,
+                    res.sessionId,
+                    res.displayName.ifBlank { res.subject },
+                    res.role
+                )
             }
         )
         return
@@ -106,7 +125,12 @@ private fun EeaaoRoot(container: AppContainer, session: SessionState) {
                 container = container,
                 session = session,
                 onThemeChange = { mode -> scope.launch { container.settings.updateTheme(mode) } },
-                onLogout = { scope.launch { container.settings.clearSession() } }
+                onLogout = {
+                    scope.launch {
+                        container.api.logout()
+                        container.settings.clearSession()
+                    }
+                }
             )
         }
 

@@ -21,6 +21,8 @@ pub struct EeaaoConfig {
 pub struct AuthConfig {
     pub admin_username: String,
     pub jwt_ttl_secs: u64,
+    pub allow_registration: bool,
+    pub registration_invite_code: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -94,6 +96,8 @@ impl Default for AuthConfig {
         Self {
             admin_username: "admin".to_string(),
             jwt_ttl_secs: 3600,
+            allow_registration: true,
+            registration_invite_code: String::new(),
         }
     }
 }
@@ -189,6 +193,18 @@ impl EeaaoConfig {
     }
 
     fn apply_env_overrides(&mut self) {
+        if let Ok(v) = std::env::var("EEAAO_ADMIN_USERNAME") {
+            if !v.trim().is_empty() {
+                self.auth.admin_username = v.trim().to_string();
+            }
+        }
+        if let Ok(v) = std::env::var("EEAAO_ALLOW_REGISTRATION") {
+            let norm = v.trim().to_ascii_lowercase();
+            self.auth.allow_registration = matches!(norm.as_str(), "1" | "true" | "yes" | "on");
+        }
+        if let Ok(v) = std::env::var("EEAAO_INVITE_CODE") {
+            self.auth.registration_invite_code = v;
+        }
         if let Ok(v) = std::env::var("EEAAO_DATA_DIR") {
             if !v.is_empty() {
                 self.data_dir = v;

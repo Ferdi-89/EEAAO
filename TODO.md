@@ -44,7 +44,8 @@
 - [x] Buat **Web Control UI** tertanam di `eeaao-gateway` (`services/gateway/src/ui/index.html`, zero-dependency, zero extra RAM) + skrip `scripts/start_dev.{ps1,sh}` & `scripts/stop_dev.ps1`
 - [x] Tambah monitoring perangkat login/terhubung real-time: `active_sessions` + `live_ws` + `last_used_at`/`last_ip` di `eeaao-gateway` (`GET /api/v1/system/connections`, `POST /api/v1/system/connections/:id/revoke`), 2 AI/MCP tools (`system.list_connections`, `system.revoke_session`), dan panel UI real-time di tab **Accounts & Tokens**
 - [x] Buat **`clients/android-app`** (Native Kotlin + Jetpack Compose + OkHttp + `osmdroid` pastel map ringan, 100% terpisah dari `clients/android-service` headless, mengikuti 4 mockup Google Stitch: **Home**, **AI & MCP OpenClaw Studio**, **Monitor + FMP Map**, **Planner Google Calendar View**, dan **Hub**)
-- [x] Build & test **`clients/android-app`** lokal di Windows (`testDebugUnitTest` **3/3 PASSED**, `assembleDebug` **17.09 MB**, `assembleRelease` R8 **1.71 MB**, 0 warnings)
+- [x] Tambah **multi-user Login & Register** lintas platform: `PBKDF2-HMAC-SHA256` (`100_000` rounds, zero extra deps) di `eeaao-common`, endpoint `registration-status`, `register`, `login`, `me`, `logout` (revoke server-side), `users`, `users/:id/disable` di `eeaao-gateway` (dengan `allow_registration` & `registration_invite_code`), **Web UI** (`Masuk`/`Daftar Akun` + panel Pengguna Terdaftar), **Android** (`LoginScreen.kt` + `Keystore`), dan **PC Windows** native **[clients/windows-app](clients/windows-app)** (`EEAAO-Desktop.exe` **36.0 KB**, sesi terenkripsi DPAPI + Edge `--app`)
+- [x] Build & test **`clients/android-app`** lokal di Windows (`testDebugUnitTest` **3/3 PASSED**, `assembleDebug` **17.26 MB**, `assembleRelease` R8 **1.73 MB**, 0 warnings)
 - [x] Verifikasi end-to-end live seluruh 6 service Fase 1–3 (`UI HTTP 200`, JWT, WS notify, FTS5, telemetry, FMP, OAuth zero-leak, AI `pending_approval`, MCP 32 tools; total RSS debug build **98.69 MB**)
 
 ---
@@ -64,7 +65,7 @@
 - [x] Crypto vault **AES-256-GCM** (encrypt/decrypt OAuth tokens & API keys)
 - [x] Auth helpers: JWT signing/verification + **Scoped Device API Key** helpers + internal header verification
 - [x] Kontrak event envelope & AI tool descriptor (JSON Schema + risk tier enum)
-- [x] Verifikasi compile & unit tests `eeaao-common` (`cargo test --workspace` — **7/7 PASSED**)
+- [x] Verifikasi compile & unit tests `eeaao-common` (`cargo test --workspace` — **8/8 PASSED** termasuk PBKDF2 password hash)
 
 ### 1.3 Service: `services/gateway` (`eeaao-gateway`)
 - [x] HTTP router tunggal `/api/v1/*` + `/healthz` + `/metrics` ringkas
@@ -73,7 +74,7 @@
 - [x] Internal reverse proxy ke tiap microservice (loopback HTTP; scope check per service/method)
 - [x] WebSocket hub (`/api/v1/ws`) untuk push event real-time (alarm, FMP, IoT, Spotify)
 - [x] Internal publish endpoint (`/internal/events`) untuk fan-out event ke WS klien
-- [x] Verifikasi compile & tests routing + auth scope (`cargo test --workspace` — **3/3 PASSED**)
+- [x] Verifikasi compile & tests routing + auth scope (`cargo test --workspace` — **4/4 PASSED** termasuk register/login/me/logout/invite guard)
 
 ### 1.4 Service: `services/notify` (`eeaao-notify`)
 - [x] Skema SQLite: `scheduled_jobs`, `notifications_log`
@@ -202,6 +203,8 @@
 - [ ] Tambahkan parser IMAP email opsional di `eeaao-accounts` untuk menarik email peringatan login otomatis ke `/alerts/ingest`
 - [ ] Tambahkan `gradlew` wrapper di `clients/android-service` & `clients/android-app` untuk portabilitas Linux/CI
 - [ ] Tambahkan release signing config (via env/keystore lokal, jangan di-commit) untuk `app-release-unsigned.apk` di kedua proyek Android
+- [ ] Perbarui `clients/windows-app` dengan *toggle* opsional `auto-build` release / icon `.ico` khusus bila diperlukan
+- [ ] Tambahkan `DELETE /api/v1/auth/users/:id` (hapus permanen user yang sudah dinonaktifkan) di `eeaao-gateway`
 - [ ] Catatan dev Windows: karena path `d:\Project's\Cloud\EEAAO` memiliki apostrof `'`, arahkan build dir ke folder tanpa apostrof (`CARGO_TARGET_DIR` & Gradle `-I C:\Users\fpaas\.eeaao-android-build\redirect-build.gradle`)
 - [ ] Perluas tool `system.services_status` di `eeaao-ai` untuk mengecek `/healthz` seluruh 9 microservice sekaligus (saat ini mengecek gateway `/healthz`)
 - [ ] Izinkan `eeaao-ai` membaca `EEAAO_AI_API_KEY` langsung dari vault `eeaao-accounts` selain env var

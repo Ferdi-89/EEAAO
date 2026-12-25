@@ -22,11 +22,17 @@ Seluruh endpoint publik diakses melalui `eeaao-gateway` dengan prefix `/api/v1`.
 | Method | Path | Scope | Deskripsi |
 |---|---|---|---|
 | `GET` | `/healthz` | public | Liveness check gateway |
-| `GET` | `/api/v1/system/services` | `admin` / `ai:read` | Status kesehatan semua microservice |
-| `GET` | `/api/v1/system/connections` | `admin` / `accounts:read` / `ai:read` | Daftar koneksi WebSocket live, sesi login JWT aktif, dan aktivitas `device_tokens` |
+| `GET` | `/api/v1/system/services` | `admin` / `system:read` / `ai:read` | Status kesehatan semua microservice |
+| `GET` | `/api/v1/system/connections` | `admin` / `system:read` / `accounts:read` / `ai:read` | Daftar koneksi WebSocket live, sesi login JWT aktif, dan aktivitas `device_tokens` |
 | `POST` | `/api/v1/system/connections/:id/revoke` | `admin` | Putuskan / revoke sesi login aktif atau device token secara paksa (langsung menutup WS) |
-| `GET` | `/metrics` | `admin` / loopback | Ringkasan metrik gateway (uptime, requests, WS clients) |
-| `POST` | `/api/v1/auth/login` | public | Login master, mengembalikan JWT access token |
+| `GET` | `/metrics` | `admin` / `system:read` | Ringkasan metrik gateway (uptime, requests, WS clients) |
+| `GET` | `/api/v1/auth/registration-status` | public | Cek apakah registrasi aktif (`enabled`) & butuh kode undangan (`invite_required`) |
+| `POST` | `/api/v1/auth/register` | public | Daftar akun baru (`PBKDF2-HMAC-SHA256`), langsung mengembalikan JWT + sesi |
+| `POST` | `/api/v1/auth/login` | public | Login master admin atau user terdaftar, mengembalikan JWT + sesi |
+| `GET` | `/api/v1/auth/me` | authenticated | Profil akun aktif (`username`, `display_name`, `email`, `role`, `scopes`) |
+| `POST` | `/api/v1/auth/logout` | authenticated | Revoke sesi JWT aktif di server & tutup WebSocket terkait |
+| `GET` | `/api/v1/auth/users` | `admin` | Daftar akun terdaftar (metadata only, tanpa `password_hash`) |
+| `POST` | `/api/v1/auth/users/:id/disable` | `admin` | Nonaktifkan akun user & cabut seluruh sesi aktifnya |
 | `POST` | `/api/v1/auth/tokens` | `admin` | Buat scoped device token baru |
 | `GET` | `/api/v1/ws` | authenticated | WebSocket real-time untuk alarm, FMP, Spotify, IoT |
 
