@@ -114,7 +114,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let http = reqwest::Client::builder()
-        .timeout(Duration::from_secs(30))
+        .timeout(Duration::from_secs(120))
         .build()?;
     let internal_token = load_internal_token();
     let bind_addr: SocketAddr = config.services.ai_bind.parse()?;
@@ -469,7 +469,7 @@ async fn execute_tool_with_guardrails(
             Ok((StatusCode::ACCEPTED, resp))
         }
         PolicyDecision::Allow => {
-            let outcome = run_tool_now(state, actor, &desc, &args).await;
+            let outcome = run_tool_now(state, auth, &desc, &args).await;
             let elapsed = started.elapsed().as_millis() as i64;
             match outcome {
                 Ok(result) => {
@@ -508,34 +508,50 @@ async fn execute_tool_with_guardrails(
 
 async fn run_tool_now(
     state: &AppState,
-    actor: &str,
+    auth: &eeaao_common::auth::AuthContext,
     desc: &eeaao_common::events::AiToolDescriptor,
     args: &Value,
 ) -> AppResult<Value> {
-    if desc.name == "config.update_ai_mode" {
-        let mode_raw = args["mode"].as_str().unwrap_or("confirm_high_risk");
-        if mode_raw == "full" {
-            return Err(AppError::Forbidden(
-                "ai.mode='full' may only be set manually in local server config".into(),
-            ));
+    match desc.name.as_str() {
+        "config.update_ai_mode" => {
+            let mode_raw = args["mode"].as_str().unwrap_or("confirm_high_risk");
+            if mode_raw == "full" {
+                return Err(AppError::Forbidden(
+                    "ai.mode='full' may only be set manually in local server config".into(),
+                ));
+            }
+            let next = AiMode::parse(mode_raw);
+            *state.runtime_mode.write().await = next;
+            upsert_setting(&state.pool, "ai_mode", next.as_str()).await?;
+            return Ok(json!({ "ai_mode": next.as_str() }));
         }
-        let next = AiMode::parse(mode_raw);
-        *state.runtime_mode.write().await = next;
-        sqlx::query(
-            "INSERT INTO ai_runtime_settings (key, value, updated_at) VALUES ('ai_mode', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-        )
-        .bind(next.as_str())
-        .bind(Utc::now().to_rfc3339())
-        .execute(&state.pool)
-        .await?;
-        return Ok(json!({ "ai_mode": next.as_str() }));
+        "ai.get_config" => {
+            let mode = *state.runtime_mode.read().await;
+            let cfg = state.runtime_ai.read().await;
+            return Ok(cfg.public_json(mode));
+        }
+        "ai.list_approvals" => return fetch_approvals(state, auth).await.map(Value::Array),
+        "ai.list_reports" => return fetch_reports(state).await.map(Value::Array),
+        "ai.list_audit" => {
+            let limit = args.get("limit").and_then(|v| v.as_i64()).unwrap_or(50);
+            return fetch_audit_logs(state, limit).await.map(Value::Array);
+        }
+        "ai.generate_report" => {
+            let rtype = args
+                .get("report_type")
+                .and_then(|v| v.as_str())
+                .unwrap_or("daily_digest");
+            let notify = args.get("notify").and_then(|v| v.as_bool()).unwrap_or(false);
+            return build_report(state, auth, rtype, false, notify).await;
+        }
+        _ => {}
     }
 
     tools::dispatch_http_tool(
         &state.http,
         &state.config,
         &state.internal_token,
-        actor,
+        &auth.subject,
         desc,
         args,
     )
@@ -592,6 +608,13 @@ async fn list_approvals(
 ) -> AppResult<Json<Vec<Value>>> {
     let auth = verify_internal_request(&headers, &state.internal_token)?;
     auth.require_scope("ai:read")?;
+    Ok(Json(fetch_approvals(&state, &auth).await?))
+}
+
+async fn fetch_approvals(
+    state: &AppState,
+    auth: &eeaao_common::auth::AuthContext,
+) -> AppResult<Vec<Value>> {
     let rows = if auth.has_scope("admin") {
         sqlx::query(
             "SELECT id, actor, tool_name, risk_tier, args_json, status, decided_by, expires_at, created_at, decided_at FROM ai_pending_approvals ORDER BY created_at DESC LIMIT 50",
@@ -606,26 +629,25 @@ async fn list_approvals(
         .fetch_all(&state.pool)
         .await?
     };
-    Ok(Json(
-        rows.into_iter()
-            .map(|r| {
-                let raw_args: String = r.get("args_json");
-                let parsed: Value = serde_json::from_str(&raw_args).unwrap_or(Value::Null);
-                json!({
-                    "id": r.get::<String, _>("id"),
-                    "actor": r.get::<String, _>("actor"),
-                    "tool_name": r.get::<String, _>("tool_name"),
-                    "risk_tier": r.get::<String, _>("risk_tier"),
-                    "args": redact_secrets(&parsed),
-                    "status": r.get::<String, _>("status"),
-                    "decided_by": r.get::<Option<String>, _>("decided_by"),
-                    "expires_at": r.get::<String, _>("expires_at"),
-                    "created_at": r.get::<String, _>("created_at"),
-                    "decided_at": r.get::<Option<String>, _>("decided_at"),
-                })
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            let raw_args: String = r.get("args_json");
+            let parsed: Value = serde_json::from_str(&raw_args).unwrap_or(Value::Null);
+            json!({
+                "id": r.get::<String, _>("id"),
+                "actor": r.get::<String, _>("actor"),
+                "tool_name": r.get::<String, _>("tool_name"),
+                "risk_tier": r.get::<String, _>("risk_tier"),
+                "args": redact_secrets(&parsed),
+                "status": r.get::<String, _>("status"),
+                "decided_by": r.get::<Option<String>, _>("decided_by"),
+                "expires_at": r.get::<String, _>("expires_at"),
+                "created_at": r.get::<String, _>("created_at"),
+                "decided_at": r.get::<Option<String>, _>("decided_at"),
             })
-            .collect(),
-    ))
+        })
+        .collect())
 }
 
 #[derive(Debug, Deserialize)]
@@ -703,7 +725,7 @@ async fn decide_approval(
     let desc = tools::find_tool(&tool_name)
         .ok_or_else(|| AppError::NotFound("approved tool no longer exists".into()))?;
     let started = std::time::Instant::now();
-    let result = run_tool_now(&state, &actor, &desc, &args).await?;
+    let result = run_tool_now(&state, &auth, &desc, &args).await?;
     let safe_result = redact_secrets(&result);
 
     sqlx::query("UPDATE ai_pending_approvals SET status = 'approved', decided_by = ?, decision_note = ?, decided_at = ? WHERE id = ?")
@@ -751,7 +773,11 @@ async fn list_audit_logs(
     Query(q): Query<AuditQuery>,
 ) -> AppResult<Json<Vec<Value>>> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("admin")?;
-    let limit = q.limit.unwrap_or(50).clamp(1, 200);
+    Ok(Json(fetch_audit_logs(&state, q.limit.unwrap_or(50)).await?))
+}
+
+async fn fetch_audit_logs(state: &AppState, raw_limit: i64) -> AppResult<Vec<Value>> {
+    let limit = raw_limit.clamp(1, 200);
     let rows = sqlx::query(
         "SELECT id, actor, tool_name, risk_tier, args_redacted, status, result_redacted, latency_ms, created_at FROM ai_action_logs ORDER BY created_at DESC LIMIT ?",
     )
@@ -759,25 +785,24 @@ async fn list_audit_logs(
     .fetch_all(&state.pool)
     .await?;
 
-    Ok(Json(
-        rows.into_iter()
-            .map(|r| {
-                let args_raw: String = r.get("args_redacted");
-                let res_raw: String = r.get("result_redacted");
-                json!({
-                    "id": r.get::<String, _>("id"),
-                    "actor": r.get::<String, _>("actor"),
-                    "tool_name": r.get::<String, _>("tool_name"),
-                    "risk_tier": r.get::<String, _>("risk_tier"),
-                    "args": serde_json::from_str::<Value>(&args_raw).unwrap_or(Value::Null),
-                    "status": r.get::<String, _>("status"),
-                    "result": serde_json::from_str::<Value>(&res_raw).unwrap_or(Value::Null),
-                    "latency_ms": r.get::<i64, _>("latency_ms"),
-                    "created_at": r.get::<String, _>("created_at"),
-                })
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            let args_raw: String = r.get("args_redacted");
+            let res_raw: String = r.get("result_redacted");
+            json!({
+                "id": r.get::<String, _>("id"),
+                "actor": r.get::<String, _>("actor"),
+                "tool_name": r.get::<String, _>("tool_name"),
+                "risk_tier": r.get::<String, _>("risk_tier"),
+                "args": serde_json::from_str::<Value>(&args_raw).unwrap_or(Value::Null),
+                "status": r.get::<String, _>("status"),
+                "result": serde_json::from_str::<Value>(&res_raw).unwrap_or(Value::Null),
+                "latency_ms": r.get::<i64, _>("latency_ms"),
+                "created_at": r.get::<String, _>("created_at"),
             })
-            .collect(),
-    ))
+        })
+        .collect())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -807,7 +832,7 @@ async fn log_ai_action(
     .await;
 }
 
-// --- Custom OpenAI-compatible Chat Endpoint (with bounded tool-calling loop) ---
+// --- Custom OpenAI-compatible Chat Endpoint (unlimited multi-step tool loop with duplicate-call guard) ---
 
 #[derive(Debug, Deserialize)]
 struct HistoryItem {
@@ -822,6 +847,9 @@ struct ChatRequest {
     history: Vec<HistoryItem>,
     #[serde(default)]
     system_prompt: Option<String>,
+    /// Optional explicit round cap; 0 or omitted = unlimited (protected only against identical loop stalls).
+    #[serde(default)]
+    max_tool_rounds: Option<usize>,
 }
 
 fn sanitize_history(items: &[HistoryItem]) -> Vec<ChatMessage> {
@@ -830,7 +858,7 @@ fn sanitize_history(items: &[HistoryItem]) -> Vec<ChatMessage> {
         .filter(|m| m.role == "user" || m.role == "assistant")
         .filter(|m| !m.content.trim().is_empty())
         .rev()
-        .take(20)
+        .take(60)
         .collect::<Vec<_>>()
         .into_iter()
         .rev()
@@ -841,6 +869,14 @@ fn sanitize_history(items: &[HistoryItem]) -> Vec<ChatMessage> {
             tool_call_id: None,
         })
         .collect()
+}
+
+fn build_default_system_prompt(mode: AiMode, tool_count: usize, tz: &str) -> String {
+    let now = Utc::now().to_rfc3339();
+    format!(
+        "You are EEAAO, the central personal assistant with full management tools over the user's server ({tool_count} tools available, ai_mode={}, current_utc={now}, default_timezone={tz}). You have FULL CRUD tools (list, create, update, delete) for: Kalender/Schedules (schedules + RRULE), Alarms (incl. snooze & test ring), Tasks (pending|in_progress|done), Todos, Goals/Target, Notes/Catatan (list, FTS5 search, create, update, delete, pin), Holidays & Integrations, Notifications (send, scheduled jobs, logs), Telemetry & Find My Phone/Geofences, Accounts/Devices/Sessions/Alerts, and Reports. Always invoke the appropriate tool directly to inspect, create, update, or delete data—never claim you only have read tools when a write tool exists in your catalog. Never ask for or reveal raw secrets/API keys/tokens. HighRisk tools automatically queue for human approval; clearly report approval IDs when returned. Respond concisely in the user's language (Indonesian by default).",
+        mode.as_str()
+    )
 }
 
 async fn ai_chat(
@@ -856,8 +892,12 @@ async fn ai_chat(
         return Err(AppError::Forbidden("AI control plane is disabled".into()));
     }
 
+    let catalog: Vec<_> = tools::tool_catalog()
+        .into_iter()
+        .filter(|t| auth.has_scope(&t.required_scope))
+        .collect();
     let system = req.system_prompt.unwrap_or_else(|| {
-        "You are EEAAO, a lightweight personal assistant controlling a microservice server. Use registered tools safely, never ask for or reveal raw secrets, and clearly report pending approvals.".into()
+        build_default_system_prompt(mode, catalog.len(), &state.config.planner.default_timezone)
     });
     let mut messages = vec![ChatMessage {
         role: "system".into(),
@@ -873,18 +913,18 @@ async fn ai_chat(
         tool_call_id: None,
     });
 
-    let catalog: Vec<_> = tools::tool_catalog()
-        .into_iter()
-        .filter(|t| auth.has_scope(&t.required_scope))
-        .collect();
     let (ai_cfg, api_key) = {
         let rt = state.runtime_ai.read().await;
         (rt.to_ai_config(&state.config.ai), rt.api_key.clone())
     };
+    let explicit_cap = req.max_tool_rounds.unwrap_or(0);
     let mut executed_tools = Vec::new();
     let mut pending_approvals = Vec::new();
+    let mut tool_rounds: usize = 0;
+    let mut last_round_sig = String::new();
+    let mut repeat_sig_count: usize = 0;
 
-    for _ in 0..4 {
+    loop {
         let reply = llm::chat_completions(
             &state.http,
             &ai_cfg,
@@ -898,11 +938,34 @@ async fn ai_chat(
             return Ok(Json(json!({
                 "reply": reply.content.unwrap_or_default(),
                 "ai_mode": mode.as_str(),
+                "tool_rounds": tool_rounds,
                 "executed_tools": executed_tools,
                 "pending_approvals": pending_approvals,
             })));
         };
 
+        let round_sig = calls
+            .iter()
+            .map(|c| format!("{}:{}", c.function.name, c.function.arguments))
+            .collect::<Vec<_>>()
+            .join("|");
+        if round_sig == last_round_sig {
+            repeat_sig_count += 1;
+            if repeat_sig_count >= 3 {
+                return Ok(Json(json!({
+                    "reply": "Dihentikan otomatis karena model mengulangi pemanggilan tool yang persis sama 3 kali berturut-turut.",
+                    "ai_mode": mode.as_str(),
+                    "tool_rounds": tool_rounds,
+                    "executed_tools": executed_tools,
+                    "pending_approvals": pending_approvals,
+                })));
+            }
+        } else {
+            last_round_sig = round_sig;
+            repeat_sig_count = 1;
+        }
+
+        tool_rounds += 1;
         messages.push(reply);
         for call in calls {
             let canonical_name = llm::decode_llm_tool_name(&call.function.name, &catalog);
@@ -935,13 +998,17 @@ async fn ai_chat(
                 tool_call_id: Some(call.id),
             });
         }
-    }
 
-    Ok(Json(json!({
-        "reply": "Reached tool-calling step limit (4).",
-        "executed_tools": executed_tools,
-        "pending_approvals": pending_approvals,
-    })))
+        if explicit_cap > 0 && tool_rounds >= explicit_cap {
+            return Ok(Json(json!({
+                "reply": format!("Batas max_tool_rounds ({explicit_cap}) tercapai."),
+                "ai_mode": mode.as_str(),
+                "tool_rounds": tool_rounds,
+                "executed_tools": executed_tools,
+                "pending_approvals": pending_approvals,
+            })));
+        }
+    }
 }
 
 // --- Automated Reports ---
@@ -967,15 +1034,28 @@ async fn generate_report(
 ) -> AppResult<(StatusCode, Json<Value>)> {
     let auth = verify_internal_request(&headers, &state.internal_token)?;
     auth.require_scope("ai:read")?;
+    let report = build_report(&state, &auth, &req.report_type, req.use_ai_summary, req.notify).await?;
+    Ok((StatusCode::CREATED, Json(report)))
+}
 
+async fn build_report(
+    state: &AppState,
+    auth: &eeaao_common::auth::AuthContext,
+    report_type: &str,
+    use_ai_summary: bool,
+    notify: bool,
+) -> AppResult<Value> {
     let mut sections = serde_json::Map::new();
-    let targets: &[(&str, &str)] = match req.report_type.as_str() {
+    let targets: &[(&str, &str)] = match report_type {
         "security_audit" => &[("accounts_health", "accounts.get_health"), ("alerts", "accounts.list_alerts")],
         "system_health" => &[("gateway", "system.services_status"), ("notify_logs", "notify.list_logs")],
         _ => &[
+            ("schedules", "planner.list_schedules"),
+            ("alarms", "planner.list_alarms"),
             ("tasks", "planner.list_tasks"),
             ("todos", "planner.list_todos"),
             ("goals", "planner.list_goals"),
+            ("notes", "planner.list_notes"),
             ("telemetry", "telemetry.get_summary"),
             ("accounts_health", "accounts.get_health"),
         ],
@@ -990,9 +1070,16 @@ async fn generate_report(
                 );
                 continue;
             }
-            let val = run_tool_now(&state, &auth.subject, &desc, &json!({}))
-                .await
-                .unwrap_or_else(|e| json!({ "unavailable": e.to_string() }));
+            let val = tools::dispatch_http_tool(
+                &state.http,
+                &state.config,
+                &state.internal_token,
+                &auth.subject,
+                &desc,
+                &json!({}),
+            )
+            .await
+            .unwrap_or_else(|e| json!({ "unavailable": e.to_string() }));
             sections.insert((*key).to_string(), redact_secrets(&val));
         }
     }
@@ -1000,11 +1087,11 @@ async fn generate_report(
     let snapshot = Value::Object(sections);
     let mut summary = format!(
         "EEAAO {} generated at {}",
-        req.report_type,
+        report_type,
         Utc::now().to_rfc3339()
     );
 
-    if req.use_ai_summary {
+    if use_ai_summary {
         let messages = vec![
             ChatMessage {
                 role: "system".into(),
@@ -1044,17 +1131,17 @@ async fn generate_report(
         "INSERT INTO ai_reports (id, report_type, summary_text, data_json, created_at) VALUES (?, ?, ?, ?, ?)",
     )
     .bind(&id)
-    .bind(&req.report_type)
+    .bind(report_type)
     .bind(&summary)
     .bind(snapshot.to_string())
     .bind(&now)
     .execute(&state.pool)
     .await?;
 
-    if req.notify {
+    if notify {
         let url = format!("http://{}/internal/notify", state.config.services.notify_bind);
         let nreq = NotificationRequest {
-            title: format!("EEAAO Report: {}", req.report_type),
+            title: format!("EEAAO Report: {report_type}"),
             body: summary.chars().take(350).collect(),
             priority: 3,
             channels: vec![NotificationChannel::Ntfy, NotificationChannel::Ws],
@@ -1070,16 +1157,13 @@ async fn generate_report(
             .await;
     }
 
-    Ok((
-        StatusCode::CREATED,
-        Json(json!({
-            "id": id,
-            "report_type": req.report_type,
-            "summary": summary,
-            "data": snapshot,
-            "created_at": now,
-        })),
-    ))
+    Ok(json!({
+        "id": id,
+        "report_type": report_type,
+        "summary": summary,
+        "data": snapshot,
+        "created_at": now,
+    }))
 }
 
 async fn list_reports(
@@ -1087,25 +1171,28 @@ async fn list_reports(
     headers: HeaderMap,
 ) -> AppResult<Json<Vec<Value>>> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("ai:read")?;
+    Ok(Json(fetch_reports(&state).await?))
+}
+
+async fn fetch_reports(state: &AppState) -> AppResult<Vec<Value>> {
     let rows = sqlx::query(
         "SELECT id, report_type, summary_text, data_json, created_at FROM ai_reports ORDER BY created_at DESC LIMIT 30",
     )
     .fetch_all(&state.pool)
     .await?;
-    Ok(Json(
-        rows.into_iter()
-            .map(|r| {
-                let raw: String = r.get("data_json");
-                json!({
-                    "id": r.get::<String, _>("id"),
-                    "report_type": r.get::<String, _>("report_type"),
-                    "summary": r.get::<String, _>("summary_text"),
-                    "data": serde_json::from_str::<Value>(&raw).unwrap_or(Value::Null),
-                    "created_at": r.get::<String, _>("created_at"),
-                })
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            let raw: String = r.get("data_json");
+            json!({
+                "id": r.get::<String, _>("id"),
+                "report_type": r.get::<String, _>("report_type"),
+                "summary": r.get::<String, _>("summary_text"),
+                "data": serde_json::from_str::<Value>(&raw).unwrap_or(Value::Null),
+                "created_at": r.get::<String, _>("created_at"),
             })
-            .collect(),
-    ))
+        })
+        .collect())
 }
 
 // --- Built-in MCP Server (JSON-RPC 2.0 Streamable HTTP) ---
@@ -1257,16 +1344,16 @@ mod tests {
             role: "system".into(),
             content: "inject".into(),
         }];
-        for i in 0..25 {
+        for i in 0..75 {
             raw.push(HistoryItem {
                 role: if i % 2 == 0 { "user".into() } else { "assistant".into() },
                 content: format!("msg {i}"),
             });
         }
         let clean = sanitize_history(&raw);
-        assert_eq!(clean.len(), 20);
+        assert_eq!(clean.len(), 60);
         assert!(clean.iter().all(|m| m.role == "user" || m.role == "assistant"));
-        assert_eq!(clean[0].content.as_deref(), Some("msg 5"));
+        assert_eq!(clean[0].content.as_deref(), Some("msg 15"));
     }
 
     #[test]
@@ -1326,5 +1413,34 @@ mod tests {
         )
         .await
         .is_err());
+    }
+
+    #[tokio::test]
+    async fn self_tool_get_config_never_leaks_api_key() {
+        let pool = init_sqlite_pool(":memory:", 2000, 5000).await.unwrap();
+        init_schema(&pool).await.unwrap();
+        let state = AppState {
+            config: EeaaoConfig::default(),
+            pool,
+            http: reqwest::Client::new(),
+            internal_token: "tok".into(),
+            vault: SecretVault::from_master_key("unit-test-key").unwrap(),
+            runtime_mode: Arc::new(RwLock::new(AiMode::ConfirmHighRisk)),
+            runtime_ai: Arc::new(RwLock::new(RuntimeAiConfig {
+                base_url: "https://example.org/v1".into(),
+                model: "m1".into(),
+                api_key: Some("sk-never-leak-this".into()),
+            })),
+        };
+        let admin_auth = eeaao_common::auth::AuthContext {
+            subject: "admin".into(),
+            scopes: vec!["admin".into(), "ai:*".into()],
+            session_id: None,
+        };
+        let (_, body) = execute_tool_with_guardrails(&state, &admin_auth, "ai.get_config", json!({}))
+            .await
+            .unwrap();
+        assert!(!body.to_string().contains("sk-never-leak-this"));
+        assert_eq!(body["result"]["has_api_key"], true);
     }
 }

@@ -1276,10 +1276,16 @@ async function loadPlanner() {
     <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/schedules/${s.id}', loadPlanner)">×</button>
   </div>`).join('') || '<div class="empty">Belum ada jadwal.</div>';
 
-  $('tasksList').innerHTML = tasks.map((t) => `<div class="item">
-    <div class="item-main"><div class="item-title">${esc(t.title)}</div><div class="item-sub">${esc(t.priority)} · ${esc(t.status)}</div></div>
-    <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/tasks/${t.id}', loadPlanner)">Hapus</button>
-  </div>`).join('') || '<div class="empty">Belum ada tugas.</div>';
+  $('tasksList').innerHTML = tasks.map((t) => {
+    const next = t.status === 'pending' ? 'in_progress' : t.status === 'in_progress' ? 'done' : 'pending';
+    return `<div class="item">
+    <div class="item-main"><div class="item-title" style="${t.status === 'done' ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(t.title)}</div><div class="item-sub">${esc(t.priority)} · ${esc(t.status)}${t.tags ? ' · #' + esc(t.tags) : ''}</div></div>
+    <div class="row">
+      <button class="btn-sm ${t.status === 'done' ? 'btn-ok' : 'btn-ghost'}" onclick="setTaskStatus('${t.id}', '${next}')">${esc(t.status)}</button>
+      <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/tasks/${t.id}', loadPlanner)">Hapus</button>
+    </div>
+  </div>`;
+  }).join('') || '<div class="empty">Belum ada tugas.</div>';
 
   $('todosList').innerHTML = todos.map((t) => `<div class="item">
     <div class="item-main"><div class="item-title" style="${t.done ? 'text-decoration:line-through;opacity:.55' : ''}">${esc(t.title)}</div></div>
@@ -1292,6 +1298,8 @@ async function loadPlanner() {
   $('alarmsList').innerHTML = alarms.map((a) => `<div class="item">
     <div class="item-main"><div class="item-title">${esc(a.title)}</div><div class="item-sub">${esc(new Date(a.trigger_at).toLocaleString('id-ID'))}${a.rrule ? ' · ' + esc(a.rrule) : ''}</div></div>
     <div class="row">
+      <button class="btn-sm btn-ghost" onclick="snoozeAlarm('${a.id}', 5)">+5m</button>
+      <button class="btn-sm btn-ghost" onclick="ringAlarm('${a.id}')">Ring</button>
       <button class="btn-sm ${a.enabled ? 'btn-ok' : 'btn-ghost'}" onclick="toggleAlarm('${a.id}', ${!a.enabled})">${a.enabled ? 'Aktif' : 'Nonaktif'}</button>
       <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/alarms/${a.id}', loadPlanner)">×</button>
     </div>
@@ -1311,7 +1319,10 @@ async function loadPlanner() {
 
   $('holidaysList').innerHTML = holidays.map((h) => `<div class="item">
     <div class="item-main"><div class="item-title">${esc(h.name)}</div><div class="item-sub">${esc(h.date)} · ${esc(h.country)}</div></div>
-    <span class="badge info">${esc(h.source)}</span>
+    <div class="row">
+      <span class="badge info">${esc(h.source)}</span>
+      <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/holidays/${h.id}', loadPlanner)">×</button>
+    </div>
   </div>`).join('') || '<div class="empty">Belum ada data libur.</div>';
 }
 
@@ -1323,8 +1334,11 @@ function renderNotes(notes) {
 }
 
 window.delItem = async (url, cb) => { try { await api(url, { method: 'DELETE' }); toast('Terhapus', 'ok'); cb(); } catch (e) { toast(e.message, 'err'); } };
+window.setTaskStatus = async (id, status) => { await api(`/api/v1/planner/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }); loadPlanner(); };
 window.toggleTodo = async (id, done) => { await api(`/api/v1/planner/todos/${id}`, { method: 'PATCH', body: JSON.stringify({ done }) }); loadPlanner(); };
 window.toggleAlarm = async (id, enabled) => { await api(`/api/v1/planner/alarms/${id}`, { method: 'PATCH', body: JSON.stringify({ enabled }) }); loadPlanner(); };
+window.snoozeAlarm = async (id, minutes) => { await api(`/api/v1/planner/alarms/${id}/snooze`, { method: 'POST', body: JSON.stringify({ minutes }) }); toast(`Ditunda ${minutes} mnt`, 'ok'); loadPlanner(); };
+window.ringAlarm = async (id) => { await api(`/api/v1/planner/alarms/${id}/ring`, { method: 'POST', body: '{}' }); toast('Tes dering dikirim', 'info'); };
 window.bumpGoal = async (id, current_value) => { await api(`/api/v1/planner/goals/${id}`, { method: 'PATCH', body: JSON.stringify({ current_value }) }); loadPlanner(); };
 
 $('addSchBtn').onclick = async () => {
@@ -1754,7 +1768,7 @@ async function sendAiChat() {
   try {
     const r = await api('/api/v1/ai/chat', {
       method: 'POST',
-      body: JSON.stringify({ message: msg, history: state.chatHistory.slice(-16) })
+      body: JSON.stringify({ message: msg, history: state.chatHistory.slice(-40) })
     });
     thinkingEl.remove();
     const reply = r.reply || '(Tidak ada teks balasan)';
@@ -1762,6 +1776,7 @@ async function sendAiChat() {
       executedTools: r.executed_tools || [],
       pendingApprovals: r.pending_approvals || []
     });
+    if (r.tool_rounds > 1) toast(`AI menyelesaikan ${r.executed_tools?.length || 0} alat dalam ${r.tool_rounds} putaran`, 'ok');
     state.chatHistory.push({ role: 'user', content: msg });
     state.chatHistory.push({ role: 'assistant', content: reply });
     if ((r.executed_tools && r.executed_tools.length) || (r.pending_approvals && r.pending_approvals.length)) loadAi();

@@ -112,9 +112,39 @@ try {
   }
   const mcpList = await request('/api/v1/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/list' });
   assert.ok(!mcpList.result.tools.some(t => t.name === 'system.list_connections'));
+  for (const requiredTool of ['planner.create_schedule', 'planner.update_schedule', 'planner.delete_schedule',
+    'planner.create_alarm', 'planner.snooze_alarm', 'planner.create_goal', 'planner.update_goal',
+    'planner.list_notes', 'planner.create_note', 'planner.update_note', 'planner.delete_note', 'planner.delete_holiday']) {
+    assert.ok(mcpList.result.tools.some(t => t.name === requiredTool), 'missing tool ' + requiredTool);
+  }
   await request('/api/v1/planner/tasks', {title:'PC smoke'});
   assert.ok((await request('/api/v1/planner/tasks')).some(t => t.title === 'PC smoke'));
-  console.log('PASS: admin and PC interfaces, role enforcement, planner write');
+  // End-to-end AI tool write verification (create schedule, alarm + snooze, goal, note)
+  const sch = await request('/api/v1/ai/tools/planner.create_schedule/invoke', {
+    arguments: { title: 'AI Rapat Smoke', start_at: '2026-12-26T02:00:00Z', end_at: '2026-12-26T03:00:00Z', rrule: 'FREQ=WEEKLY' },
+  });
+  assert.equal(sch.status, 'executed');
+  const alm = await request('/api/v1/ai/tools/planner.create_alarm/invoke', {
+    arguments: { title: 'AI Alarm Smoke', trigger_at: '2026-12-27T01:00:00Z' },
+  });
+  assert.equal(alm.status, 'executed');
+  const snz = await request('/api/v1/ai/tools/planner.snooze_alarm/invoke', {
+    arguments: { id: alm.result.id, minutes: 10 },
+  });
+  assert.equal(snz.result.snoozed_minutes, 10);
+  const gl = await request('/api/v1/ai/tools/planner.create_goal/invoke', {
+    arguments: { title: 'AI Goal Smoke', target_value: 10, current_value: 2, unit: 'kali' },
+  });
+  assert.equal(gl.result.progress_pct, 20);
+  const nt = await request('/api/v1/ai/tools/planner.create_note/invoke', {
+    arguments: { title: 'AI Note Smoke', body: 'Hello FTS5', tags: 'smoke', pinned: true },
+  });
+  assert.equal(nt.result.pinned, true);
+  await request('/api/v1/ai/tools/planner.delete_note/invoke', { arguments: { id: nt.result.id } });
+  await request('/api/v1/ai/tools/planner.delete_schedule/invoke', { arguments: { id: sch.result.id } });
+  await request('/api/v1/ai/tools/planner.delete_alarm/invoke', { arguments: { id: alm.result.id } });
+  await request('/api/v1/ai/tools/planner.delete_goal/invoke', { arguments: { id: gl.result.id } });
+  console.log('PASS: admin and PC interfaces, role enforcement, full AI CRUD tools, planner write');
   console.log('PASS: 6 services, UI, login, service status, skipped and mixed delivery, planner, AI');
 } finally {
   for (const server of reservations) if (server.listening) server.close();

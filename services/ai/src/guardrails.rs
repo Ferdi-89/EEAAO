@@ -90,7 +90,7 @@ pub fn redact_secrets(value: &Value) -> Value {
         Value::Object(map) => {
             let mut out = serde_json::Map::new();
             for (k, v) in map {
-                if is_sensitive_key(k) {
+                if is_sensitive_key(k) && !(k.starts_with("has_") && v.is_boolean()) {
                     out.insert(k.clone(), Value::String("[REDACTED]".to_string()));
                 } else {
                     out.insert(k.clone(), redact_secrets(v));

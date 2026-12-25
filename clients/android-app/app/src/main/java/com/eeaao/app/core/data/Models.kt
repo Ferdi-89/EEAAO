@@ -110,6 +110,7 @@ data class TaskItem(
     val priority: String = "medium",
     val status: String = "pending",
     @SerialName("due_at") val dueAt: String? = null,
+    val tags: String = "",
     val source: String = "local",
 )
 
@@ -145,10 +146,12 @@ data class ScheduleItem(
 data class GoalItem(
     val id: String = "",
     val title: String = "",
+    val description: String = "",
     @SerialName("target_value") val targetValue: Double = 1.0,
     @SerialName("current_value") val currentValue: Double = 0.0,
     @SerialName("progress_pct") val progressPct: Double = 0.0,
     val unit: String = "units",
+    val deadline: String? = null,
 )
 
 @Serializable

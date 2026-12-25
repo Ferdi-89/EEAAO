@@ -6,7 +6,7 @@ use std::{net::SocketAddr, time::Duration};
 use axum::{
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
-    routing::{get, patch, post},
+    routing::{delete, get, patch, post},
     Json, Router,
 };
 use chrono::{DateTime, Utc};
@@ -77,6 +77,8 @@ fn build_router(state: AppState) -> Router {
         // Alarms
         .route("/alarms", get(list_alarms).post(create_alarm))
         .route("/alarms/:id", patch(update_alarm).delete(delete_alarm))
+        .route("/alarms/:id/snooze", post(snooze_alarm))
+        .route("/alarms/:id/ring", post(ring_alarm))
         // Schedules & RRULE expansion
         .route("/schedules", get(list_schedules).post(create_schedule))
         .route("/schedules/expand", get(expand_schedules))
@@ -96,6 +98,7 @@ fn build_router(state: AppState) -> Router {
         .route("/notes/:id", patch(update_note).delete(delete_note))
         // National Holidays
         .route("/holidays", get(list_holidays).post(create_holiday))
+        .route("/holidays/:id", delete(delete_holiday))
         .route("/holidays/sync", post(sync_holidays))
         // External Calendar / Workspace Integrations
         .route("/integrations/google-calendar/sync", post(sync_google_cal))
@@ -394,6 +397,77 @@ async fn delete_alarm(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[derive(Debug, Deserialize)]
+struct SnoozeAlarmRequest {
+    #[serde(default = "default_snooze_minutes")]
+    minutes: i64,
+}
+
+fn default_snooze_minutes() -> i64 {
+    5
+}
+
+async fn snooze_alarm(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    req: Option<Json<SnoozeAlarmRequest>>,
+) -> AppResult<Json<serde_json::Value>> {
+    verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:write")?;
+    let minutes = req.map(|Json(r)| r.minutes).unwrap_or(5).clamp(1, 1440);
+    let next_at = (Utc::now() + chrono::Duration::minutes(minutes)).to_rfc3339();
+    let now = Utc::now().to_rfc3339();
+    let res = sqlx::query("UPDATE alarms SET trigger_at = ?, enabled = 1, updated_at = ? WHERE id = ?")
+        .bind(&next_at)
+        .bind(&now)
+        .bind(&id)
+        .execute(&state.pool)
+        .await?;
+    if res.rows_affected() == 0 {
+        return Err(AppError::NotFound("alarm not found".into()));
+    }
+    publish_planner_change(&state, "alarms", "update", id.clone());
+    Ok(Json(serde_json::json!({
+        "id": id,
+        "trigger_at": next_at,
+        "enabled": true,
+        "snoozed_minutes": minutes,
+    })))
+}
+
+async fn ring_alarm(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> AppResult<Json<serde_json::Value>> {
+    verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:write")?;
+    let row = sqlx::query("SELECT title FROM alarms WHERE id = ?")
+        .bind(&id)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or_else(|| AppError::NotFound("alarm not found".into()))?;
+    let title: String = row.get("title");
+    let url = format!("http://{}/internal/notify", state.config.services.notify_bind);
+    let nreq = NotificationRequest {
+        title: format!("Alarm (Tes): {title}"),
+        body: "Pengingat tes dikirim dari server EEAAO.".into(),
+        priority: 5,
+        channels: vec![NotificationChannel::Ntfy, NotificationChannel::Ws],
+        topic: None,
+        data: serde_json::json!({ "kind": "alarm_test", "alarm_id": id }),
+    };
+    let dispatched = state
+        .http
+        .post(&url)
+        .header(HEADER_INTERNAL_TOKEN, &state.internal_token)
+        .json(&nreq)
+        .send()
+        .await
+        .map(|r| r.status().is_success())
+        .unwrap_or(false);
+    Ok(Json(serde_json::json!({ "id": id, "title": title, "dispatched": dispatched })))
+}
+
 async fn alarm_loop(state: AppState) {
     let mut ticker = tokio::time::interval(Duration::from_secs(15));
     loop {
@@ -572,6 +646,11 @@ async fn create_schedule(
     if req.title.trim().is_empty() {
         return Err(AppError::BadRequest("title is required".into()));
     }
+    if let Some(end) = req.end_at {
+        if end < req.start_at {
+            return Err(AppError::BadRequest("end_at must be >= start_at".into()));
+        }
+    }
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
     let start_at = req.start_at.to_rfc3339();
@@ -716,12 +795,30 @@ async fn list_tasks(
     ))
 }
 
+fn validate_task_priority(prio: &str) -> AppResult<&str> {
+    match prio {
+        "low" | "medium" | "high" => Ok(prio),
+        _ => Err(AppError::BadRequest("priority must be low, medium, or high".into())),
+    }
+}
+
+fn validate_task_status(status: &str) -> AppResult<&str> {
+    match status {
+        "pending" | "in_progress" | "done" => Ok(status),
+        _ => Err(AppError::BadRequest("status must be pending, in_progress, or done".into())),
+    }
+}
+
 async fn create_task(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<CreateTaskRequest>,
 ) -> AppResult<(StatusCode, Json<serde_json::Value>)> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:write")?;
+    if req.title.trim().is_empty() {
+        return Err(AppError::BadRequest("title is required".into()));
+    }
+    let priority = validate_task_priority(req.priority.trim())?;
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
     let due_at = req.due_at.map(|d| d.to_rfc3339());
@@ -731,7 +828,7 @@ async fn create_task(
     .bind(&id)
     .bind(req.title.trim())
     .bind(&req.description)
-    .bind(&req.priority)
+    .bind(priority)
     .bind(&due_at)
     .bind(&req.tags)
     .bind(&now)
@@ -742,7 +839,7 @@ async fn create_task(
     Ok((
         StatusCode::CREATED,
         Json(serde_json::json!({
-            "id": id, "title": req.title.trim(), "priority": req.priority,
+            "id": id, "title": req.title.trim(), "description": req.description, "priority": priority,
             "status": "pending", "due_at": due_at, "tags": req.tags
         })),
     ))
@@ -764,6 +861,8 @@ async fn update_task(
     let description = req.description.unwrap_or_else(|| existing.get("description"));
     let priority = req.priority.unwrap_or_else(|| existing.get("priority"));
     let status = req.status.unwrap_or_else(|| existing.get("status"));
+    validate_task_priority(&priority)?;
+    validate_task_status(&status)?;
     let due_at = req
         .due_at
         .map(|d| d.to_rfc3339())
@@ -925,9 +1024,19 @@ struct CreateGoalRequest {
 #[derive(Debug, Deserialize)]
 struct UpdateGoalRequest {
     title: Option<String>,
+    description: Option<String>,
     current_value: Option<f64>,
     target_value: Option<f64>,
+    unit: Option<String>,
     deadline: Option<String>,
+}
+
+fn compute_progress_pct(current: f64, target: f64) -> f64 {
+    if target <= 0.0 {
+        0.0
+    } else {
+        ((current / target) * 100.0).clamp(0.0, 100.0)
+    }
 }
 
 fn default_unit() -> String {
@@ -973,8 +1082,14 @@ async fn create_goal(
     Json(req): Json<CreateGoalRequest>,
 ) -> AppResult<(StatusCode, Json<serde_json::Value>)> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:write")?;
+    if req.title.trim().is_empty() {
+        return Err(AppError::BadRequest("title is required".into()));
+    }
     if req.target_value <= 0.0 {
         return Err(AppError::BadRequest("target_value must be > 0".into()));
+    }
+    if req.current_value < 0.0 {
+        return Err(AppError::BadRequest("current_value must be >= 0".into()));
     }
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
@@ -992,10 +1107,11 @@ async fn create_goal(
     .bind(&now)
     .execute(&state.pool)
     .await?;
+    let progress_pct = compute_progress_pct(req.current_value, req.target_value);
     publish_planner_change(&state, "goals", "create", id.clone());
     Ok((StatusCode::CREATED, Json(serde_json::json!({
-        "id": id, "title": req.title.trim(), "target_value": req.target_value,
-        "current_value": req.current_value, "unit": req.unit, "deadline": req.deadline
+        "id": id, "title": req.title.trim(), "description": req.description, "target_value": req.target_value,
+        "current_value": req.current_value, "progress_pct": progress_pct, "unit": req.unit, "deadline": req.deadline
     }))))
 }
 
@@ -1006,28 +1122,37 @@ async fn update_goal(
     Json(req): Json<UpdateGoalRequest>,
 ) -> AppResult<Json<serde_json::Value>> {
     verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:write")?;
-    let existing = sqlx::query("SELECT title, target_value, current_value, deadline FROM goals WHERE id = ?")
+    let existing = sqlx::query("SELECT title, description, target_value, current_value, unit, deadline FROM goals WHERE id = ?")
         .bind(&id)
         .fetch_optional(&state.pool)
         .await?
         .ok_or_else(|| AppError::NotFound("goal not found".into()))?;
     let title = req.title.unwrap_or_else(|| existing.get("title"));
+    let description = req.description.unwrap_or_else(|| existing.get("description"));
     let target = req.target_value.unwrap_or_else(|| existing.get("target_value"));
     let current = req.current_value.unwrap_or_else(|| existing.get("current_value"));
+    let unit = req.unit.unwrap_or_else(|| existing.get("unit"));
     let deadline = req.deadline.or_else(|| existing.get("deadline"));
+    if target <= 0.0 || current < 0.0 {
+        return Err(AppError::BadRequest("target_value must be > 0 and current_value >= 0".into()));
+    }
     let now = Utc::now().to_rfc3339();
-    sqlx::query("UPDATE goals SET title = ?, target_value = ?, current_value = ?, deadline = ?, updated_at = ? WHERE id = ?")
+    sqlx::query("UPDATE goals SET title = ?, description = ?, target_value = ?, current_value = ?, unit = ?, deadline = ?, updated_at = ? WHERE id = ?")
         .bind(&title)
+        .bind(&description)
         .bind(target)
         .bind(current)
+        .bind(&unit)
         .bind(&deadline)
         .bind(&now)
         .bind(&id)
         .execute(&state.pool)
         .await?;
+    let progress_pct = compute_progress_pct(current, target);
     publish_planner_change(&state, "goals", "update", id.clone());
     Ok(Json(serde_json::json!({
-        "id": id, "title": title, "target_value": target, "current_value": current, "deadline": deadline
+        "id": id, "title": title, "description": description, "target_value": target,
+        "current_value": current, "progress_pct": progress_pct, "unit": unit, "deadline": deadline
     })))
 }
 
@@ -1305,6 +1430,23 @@ async fn create_holiday(
     Ok((StatusCode::CREATED, Json(serde_json::to_value(entry).unwrap())))
 }
 
+async fn delete_holiday(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> AppResult<StatusCode> {
+    verify_internal_request(&headers, &state.internal_token)?.require_scope("planner:write")?;
+    let res = sqlx::query("DELETE FROM holidays WHERE id = ?")
+        .bind(&id)
+        .execute(&state.pool)
+        .await?;
+    if res.rows_affected() == 0 {
+        return Err(AppError::NotFound("holiday not found".into()));
+    }
+    publish_planner_change(&state, "holidays", "delete", id);
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn sync_holidays(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -1396,5 +1538,16 @@ mod tests {
 
         let miss = search_notes_fts(&pool, "Tokyo").await.unwrap();
         assert!(miss.is_empty());
+    }
+
+    #[test]
+    fn validates_task_fields_and_goal_progress() {
+        assert!(validate_task_priority("high").is_ok());
+        assert!(validate_task_priority("urgent").is_err());
+        assert!(validate_task_status("in_progress").is_ok());
+        assert!(validate_task_status("archived").is_err());
+        assert_eq!(compute_progress_pct(5.0, 10.0), 50.0);
+        assert_eq!(compute_progress_pct(25.0, 10.0), 100.0);
+        assert_eq!(compute_progress_pct(1.0, 0.0), 0.0);
     }
 }

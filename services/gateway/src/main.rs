@@ -1295,12 +1295,14 @@ async fn forward_to_service(
     req: Request,
 ) -> AppResult<Response> {
     state.metrics.requests_total.fetch_add(1, Ordering::Relaxed);
-    check_rate_limit(&state, req.headers(), 180).await?;
+    let auth = authenticate(&state, req.headers(), None).await?;
+    // Keep brute-force limits on login/register & auth; remove tool-request limits on authenticated AI/MCP.
+    if !matches!(service, "ai" | "mcp") {
+        check_rate_limit(&state, req.headers(), 600).await?;
+    }
 
     let (bind, scope_ns, keep_prefix) = resolve_target(&state.config, service)
         .ok_or_else(|| AppError::NotFound(format!("unknown service route: {service}")))?;
-
-    let auth = authenticate(&state, req.headers(), None).await?;
     if service == "ai" && matches!(subpath.trim_end_matches('/'), "/config" | "/models/fetch" | "/audit") {
         auth.require_scope("admin")?;
     }
@@ -1466,7 +1468,7 @@ async fn check_rate_limit(state: &AppState, headers: &HeaderMap, max_per_min: u3
     let client_ip = format!("{max_per_min}:{ip}");
 
     let mut map = state.rate_limiter.lock().await;
-    if map.len() >= 2048 && !map.contains_key(&client_ip) {
+    if map.len() >= 1024 && !map.contains_key(&client_ip) {
         map.retain(|_, (_, ts)| ts.elapsed() < Duration::from_secs(60));
         if map.len() >= 2048 {
             return Err(AppError::RateLimited("too many clients; retry later".into()));

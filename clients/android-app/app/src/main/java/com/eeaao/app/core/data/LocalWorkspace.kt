@@ -71,9 +71,9 @@ class LocalWorkspaceStore(private val context: Context) {
 
             return LocalWorkspaceSnapshot(
                 tasks = listOf(
-                    TaskItem(newId("task"), "Hubungkan VPS Cloudflare Tunnel", "Isi URL HTTPS server di Pengaturan atau Login", "high", "pending", at(0, 10), "local"),
-                    TaskItem(newId("task"), "Tinjau jadwal mingguan", "Atur prioritas dan target minggu ini", "medium", "pending", at(0, 14), "local"),
-                    TaskItem(newId("task"), "Uji aplikasi EEAAO di HP", "Coba buat tugas, alarm, catatan, dan peta", "low", "done", at(0, 9), "local"),
+                    TaskItem(newId("task"), "Hubungkan VPS Cloudflare Tunnel", "Isi URL HTTPS server di Pengaturan atau Login", "high", "pending", at(0, 10), "vps,setup", "local"),
+                    TaskItem(newId("task"), "Tinjau jadwal mingguan", "Atur prioritas dan target minggu ini", "medium", "in_progress", at(0, 14), "rencana", "local"),
+                    TaskItem(newId("task"), "Uji aplikasi EEAAO di HP", "Coba buat tugas, alarm, catatan, dan peta", "low", "done", at(0, 9), "android", "local"),
                 ),
                 todos = listOf(
                     TodoItem(newId("todo"), "Cek backup konfigurasi /etc/eeaao", false),
@@ -90,8 +90,8 @@ class LocalWorkspaceStore(private val context: Context) {
                     ScheduleItem(newId("sch"), "Olahraga ringan", "Target 30 menit", at(1, 7, 0), at(1, 7, 45), "FREQ=DAILY", "local"),
                 ),
                 goals = listOf(
-                    GoalItem(newId("goal"), "Selesaikan setup VPS EEAAO", 5.0, 3.0, 60.0, "langkah"),
-                    GoalItem(newId("goal"), "Catatan harian konsisten", 7.0, 2.0, 28.6, "hari"),
+                    GoalItem(newId("goal"), "Selesaikan setup VPS EEAAO", "Deploy binary Rust & cloudflared", 5.0, 3.0, 60.0, "langkah", today.plusDays(7).toString()),
+                    GoalItem(newId("goal"), "Catatan harian konsisten", "Tulis refleksi singkat tiap malam", 7.0, 2.0, 28.6, "hari", today.plusDays(14).toString()),
                 ),
                 notes = listOf(
                     NoteItem(newId("note"), "Selamat datang di EEAAO Mode Lokal", "Anda dapat langsung mencoba membuat tugas, alarm, jadwal, target, dan catatan. Saat VPS Cloudflare Tunnel aktif, hubungkan dari tab Pengaturan → Masuk ke Server.", "panduan,lokal", true, at(0, 8)),
