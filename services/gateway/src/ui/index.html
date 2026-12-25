@@ -3,144 +3,266 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>EEAAO — Personal Assistant Control Panel</title>
+<title>EEAAO — Personal Assistant</title>
 <style>
   :root {
-    --bg: #0b0e14;
-    --panel: #121722;
-    --panel-2: #171d2b;
-    --border: #242d40;
-    --text: #e6ecf5;
-    --muted: #8b98b2;
-    --accent: #5b8cff;
-    --accent-2: #7c5cff;
-    --ok: #2bd576;
-    --warn: #f5b942;
-    --err: #ff5d6c;
-    --radius: 12px;
+    --bg: #f6f6f3;
+    --sidebar: #fbfbf9;
+    --panel: #ffffff;
+    --panel-2: #f3f3ef;
+    --panel-hover: #ecece6;
+    --border: #e6e4de;
+    --border-strong: #d5d2ca;
+    --text: #252932;
+    --muted: #6f7683;
+    --soft-muted: #9aa0ac;
+    --accent: #5b76a3;
+    --accent-hover: #4c658f;
+    --accent-soft: #ecf0f7;
+    --ok: #2e7d54;
+    --ok-soft: #e9f5ee;
+    --warn: #9a6921;
+    --warn-soft: #fcf3e3;
+    --err: #ad3f4f;
+    --err-soft: #fcecef;
+    --info: #4b6899;
+    --info-soft: #edf2f9;
+    --shadow: 0 1px 2px rgba(24, 28, 36, 0.03), 0 10px 28px rgba(24, 28, 36, 0.04);
+    --shadow-lg: 0 24px 64px rgba(24, 28, 36, 0.08);
+    --radius: 16px;
+    --radius-sm: 10px;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
+
+  [data-theme="dark"] {
+    --bg: #15171c;
+    --sidebar: #191c22;
+    --panel: #1f232a;
+    --panel-2: #262b34;
+    --panel-hover: #2d333d;
+    --border: #2f3540;
+    --border-strong: #3c4452;
+    --text: #e4e7ee;
+    --muted: #98a0af;
+    --soft-muted: #6f7787;
+    --accent: #86a3d4;
+    --accent-hover: #9ab3df;
+    --accent-soft: rgba(134, 163, 212, 0.14);
+    --ok: #78c99c;
+    --ok-soft: rgba(120, 201, 156, 0.13);
+    --warn: #e2b86d;
+    --warn-soft: rgba(226, 184, 109, 0.14);
+    --err: #e48a97;
+    --err-soft: rgba(228, 138, 151, 0.14);
+    --info: #8fb0e3;
+    --info-soft: rgba(143, 176, 227, 0.14);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 10px 28px rgba(0, 0, 0, 0.22);
+    --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.45);
+  }
+
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; }
-  a { color: var(--accent); }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: var(--sans); font-size: 14px; line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Scrollbar halus */
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
   button, input, select, textarea {
     font-family: inherit; font-size: 13px; color: var(--text);
     background: var(--panel-2); border: 1px solid var(--border);
-    border-radius: 8px; padding: 8px 10px; outline: none;
+    border-radius: var(--radius-sm); padding: 9px 12px; outline: none;
+    transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
   }
-  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
-  textarea { font-family: var(--mono); width: 100%; min-height: 76px; resize: vertical; }
-  button { cursor: pointer; transition: 0.15s ease; }
-  button:hover { border-color: var(--accent); background: #1c2436; }
-  .btn-primary {
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    border: none; color: #fff; font-weight: 600;
+  input::placeholder, textarea::placeholder { color: var(--soft-muted); }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+    background: var(--panel);
+    box-shadow: 0 0 0 3px var(--accent-soft);
   }
-  .btn-primary:hover { filter: brightness(1.08); }
-  .btn-danger { border-color: rgba(255,93,108,.45); color: var(--err); }
-  .btn-danger:hover { background: rgba(255,93,108,.12); }
-  .btn-ok { border-color: rgba(43,213,118,.45); color: var(--ok); }
-  .btn-sm { padding: 4px 8px; font-size: 12px; border-radius: 6px; }
+  textarea { font-family: var(--mono); font-size: 12.5px; width: 100%; min-height: 84px; resize: vertical; }
+  button { cursor: pointer; font-weight: 500; background: var(--panel); }
+  button:hover { background: var(--panel-hover); border-color: var(--border-strong); }
+  button:active { transform: scale(0.99); }
 
-  /* Login Gate */
+  .btn-primary {
+    background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600;
+  }
+  .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  [data-theme="dark"] .btn-primary { color: #11151d; }
+
+  .btn-danger { background: var(--err-soft); border-color: transparent; color: var(--err); }
+  .btn-danger:hover { border-color: var(--err); background: var(--err-soft); }
+  .btn-ok { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+  .btn-ok:hover { border-color: var(--ok); background: var(--ok-soft); }
+  .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  .btn-ghost:hover { background: var(--panel-2); border-color: transparent; color: var(--text); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+
+  /* Login Overlay */
   #loginOverlay {
     position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(circle at 20% 20%, rgba(91,140,255,.16), transparent 40%),
-                radial-gradient(circle at 80% 80%, rgba(124,92,255,.16), transparent 40%), var(--bg);
-    z-index: 50;
+    background:
+      radial-gradient(circle at 18% 22%, rgba(91, 118, 163, 0.11), transparent 46%),
+      radial-gradient(circle at 82% 78%, rgba(120, 179, 150, 0.10), transparent 48%),
+      var(--bg);
+    z-index: 50; padding: 20px;
   }
   .login-card {
-    width: min(390px, 92vw); background: var(--panel); border: 1px solid var(--border);
-    border-radius: 16px; padding: 28px; box-shadow: 0 24px 60px rgba(0,0,0,.5);
+    width: min(400px, 100%); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 22px; padding: 34px 32px; box-shadow: var(--shadow-lg);
   }
-  .brand { font-size: 20px; font-weight: 800; letter-spacing: .5px; display: flex; align-items: center; gap: 10px; }
-  .brand-dot {
-    width: 12px; height: 12px; border-radius: 99px;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    box-shadow: 0 0 14px rgba(91,140,255,.7);
+  .brand {
+    font-size: 17px; font-weight: 700; letter-spacing: -0.02em;
+    display: flex; align-items: center; gap: 10px; color: var(--text);
+  }
+  .brand-mark {
+    width: 28px; height: 28px; border-radius: 9px; display: inline-flex;
+    align-items: center; justify-content: center; font-size: 13px; font-weight: 800;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid var(--border);
   }
   .muted { color: var(--muted); }
-  .field { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
-  .field label { font-size: 12px; color: var(--muted); }
-
-  /* App Layout */
-  #app { display: none; height: 100%; }
-  .shell { display: grid; grid-template-columns: 230px 1fr; height: 100%; }
-  aside {
-    background: var(--panel); border-right: 1px solid var(--border);
-    padding: 18px 14px; display: flex; flex-direction: column; gap: 14px;
+  .field { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+  .field label { font-size: 12px; font-weight: 500; color: var(--muted); }
+  code {
+    font-family: var(--mono); font-size: 11.5px;
+    background: var(--panel-2); padding: 2px 6px; border-radius: 6px; color: var(--text);
   }
-  nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+
+  /* App Shell */
+  #app { display: none; height: 100%; }
+  .shell { display: grid; grid-template-columns: 244px 1fr; height: 100%; }
+
+  aside {
+    background: var(--sidebar); border-right: 1px solid var(--border);
+    padding: 22px 16px; display: flex; flex-direction: column; gap: 18px;
+  }
+  .ws-pill {
+    display: flex; align-items: center; gap: 8px; padding: 8px 11px;
+    border-radius: 10px; background: var(--panel); border: 1px solid var(--border);
+    font-size: 12px; color: var(--muted);
+  }
+  .ws-dot { width: 7px; height: 7px; border-radius: 99px; background: var(--soft-muted); flex-shrink: 0; }
+  .ws-dot.on { background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); }
+
+  nav { display: flex; flex-direction: column; gap: 3px; flex: 1; }
   nav button {
     text-align: left; background: transparent; border: 1px solid transparent;
-    padding: 10px 12px; border-radius: 10px; color: var(--muted); font-weight: 500;
+    padding: 10px 12px; border-radius: 11px; color: var(--muted); font-weight: 500;
     display: flex; align-items: center; justify-content: space-between;
   }
-  nav button:hover { color: var(--text); background: var(--panel-2); border-color: var(--border); }
-  nav button.active { color: #fff; background: rgba(91,140,255,.15); border-color: rgba(91,140,255,.4); }
-  .badge {
-    display: inline-flex; align-items: center; justify-content: center;
-    padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 600;
-    background: rgba(139,152,178,.16); color: var(--muted);
+  nav button:hover { color: var(--text); background: var(--panel-2); border-color: transparent; }
+  nav button.active {
+    color: var(--accent); background: var(--accent-soft);
+    border-color: transparent; font-weight: 600;
   }
-  .badge.ok { background: rgba(43,213,118,.15); color: var(--ok); }
-  .badge.warn { background: rgba(245,185,66,.15); color: var(--warn); }
-  .badge.err { background: rgba(255,93,108,.15); color: var(--err); }
-  .badge.info { background: rgba(91,140,255,.18); color: var(--accent); }
 
-  main { padding: 22px 26px; overflow-y: auto; }
-  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; gap: 12px; flex-wrap: wrap; }
-  .topbar h1 { margin: 0; font-size: 20px; }
-  .grid { display: grid; gap: 14px; }
-  .cols-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-  .cols-3 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-  .cols-4 { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .aside-footer {
+    border-top: 1px solid var(--border); padding-top: 14px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+
+  /* Badges */
+  .badge {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 600;
+    background: var(--panel-2); color: var(--muted); white-space: nowrap;
+  }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.err { background: var(--err-soft); color: var(--err); }
+  .badge.info { background: var(--info-soft); color: var(--info); }
+
+  /* Main Canvas */
+  main { padding: 30px 36px; overflow-y: auto; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 24px; gap: 12px; flex-wrap: wrap;
+  }
+  .topbar h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.025em; }
+  .topbar-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+  .grid { display: grid; gap: 18px; }
+  .cols-2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+  .cols-4 { grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); }
+
   .card {
     background: var(--panel); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 16px;
+    border-radius: var(--radius); padding: 20px 22px; box-shadow: var(--shadow);
   }
-  .card h3 { margin: 0 0 10px; font-size: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .stat { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .card h3 {
+    margin: 0 0 14px; font-size: 14px; font-weight: 600; letter-spacing: -0.01em;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .kpi-label { font-size: 12px; font-weight: 500; color: var(--muted); }
+  .stat {
+    font-size: 28px; font-weight: 700; letter-spacing: -0.03em; margin-top: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .row > input, .row > select { flex: 1; min-width: 110px; }
-  .list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; max-height: 290px; overflow-y: auto; }
+
+  .list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; max-height: 295px; overflow-y: auto; }
   .item {
-    background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px;
-    padding: 9px 11px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: var(--panel-2); border: 1px solid transparent; border-radius: 12px;
+    padding: 11px 13px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    transition: background 0.15s ease, border-color 0.15s ease;
   }
+  .item:hover { background: var(--panel); border-color: var(--border); }
   .item-main { min-width: 0; flex: 1; }
-  .item-title { font-weight: 600; word-break: break-word; }
-  .item-sub { font-size: 12px; color: var(--muted); word-break: break-word; }
-  .progress { height: 6px; background: #0c1018; border-radius: 99px; overflow: hidden; margin-top: 6px; }
-  .progress > span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--ok)); }
-  pre.out {
-    background: #090c12; border: 1px solid var(--border); border-radius: 9px;
-    padding: 10px; font-family: var(--mono); font-size: 12px;
-    max-height: 250px; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 10px 0 0;
+  .item-title { font-weight: 600; font-size: 13.5px; word-break: break-word; }
+  .item-sub { font-size: 12px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+
+  .progress {
+    height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; margin-top: 8px;
   }
-  .tab { display: none; }
+  .progress > span { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.3s ease; }
+
+  pre.out {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 14px; font-family: var(--mono); font-size: 12px; line-height: 1.5;
+    max-height: 250px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+    margin: 12px 0 0; color: var(--text);
+  }
+
+  .tab { display: none; animation: fadeIn 0.2s ease; }
   .tab.active { display: block; }
-  .ws-dot { width: 8px; height: 8px; border-radius: 99px; display: inline-block; background: var(--err); }
-  .ws-dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
   #toast {
-    position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 99;
+    position: fixed; right: 22px; bottom: 22px;
+    display: flex; flex-direction: column; gap: 8px; z-index: 99;
   }
   .toast-msg {
     background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--accent);
-    padding: 10px 14px; border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.45); max-width: 340px;
+    padding: 11px 15px; border-radius: 12px; box-shadow: var(--shadow-lg);
+    max-width: 340px; font-size: 13px; color: var(--text);
   }
   .toast-msg.err { border-left-color: var(--err); }
   .toast-msg.ok { border-left-color: var(--ok); }
+
   .secret-box {
-    margin-top: 10px; padding: 10px; border-radius: 8px; font-family: var(--mono); font-size: 12px;
-    background: rgba(245,185,66,.1); border: 1px solid rgba(245,185,66,.4); word-break: break-all; display: none;
+    margin-top: 12px; padding: 11px 13px; border-radius: 10px;
+    font-family: var(--mono); font-size: 12px;
+    background: var(--warn-soft); border: 1px solid rgba(154, 105, 33, 0.25);
+    color: var(--warn); word-break: break-all; display: none;
   }
-  @media (max-width: 780px) {
+  .empty {
+    font-size: 12.5px; color: var(--soft-muted); padding: 14px 4px; text-align: center;
+  }
+
+  @media (max-width: 820px) {
     .shell { grid-template-columns: 1fr; }
-    aside { border-right: none; border-bottom: 1px solid var(--border); }
-    nav { flex-direction: row; overflow-x: auto; }
+    aside { border-right: none; border-bottom: 1px solid var(--border); padding: 16px; gap: 12px; }
+    nav { flex-direction: row; overflow-x: auto; padding-bottom: 2px; }
     nav button { white-space: nowrap; }
+    main { padding: 20px 18px; }
   }
 </style>
 </head>
@@ -148,18 +270,21 @@
 
 <div id="loginOverlay">
   <form class="login-card" id="loginForm">
-    <div class="brand"><span class="brand-dot"></span> EEAAO Control</div>
-    <p class="muted" style="margin:6px 0 0">Personal Assistant Microservices · Test Console</p>
+    <div class="brand">
+      <span class="brand-mark">E</span>
+      <span>EEAAO</span>
+    </div>
+    <p class="muted" style="margin:10px 0 6px;font-size:13.5px">Ruang kendali asisten pribadi yang tenang &amp; ringan.</p>
     <div class="field">
       <label>Username</label>
       <input id="loginUser" value="admin" required autocomplete="username" />
     </div>
     <div class="field">
       <label>Password</label>
-      <input id="loginPass" type="password" placeholder="EEAAO_ADMIN_PASSWORD" required autocomplete="current-password" />
+      <input id="loginPass" type="password" placeholder="Masukkan password admin" required autocomplete="current-password" />
     </div>
-    <p class="muted" style="font-size:12px;margin:10px 0 14px">Dev default: <code>change-me-dev</code> (atau nilai <code>EEAAO_ADMIN_PASSWORD</code>)</p>
-    <button type="submit" class="btn-primary" style="width:100%;padding:10px">Masuk</button>
+    <p class="muted" style="font-size:12px;margin:12px 0 18px">Default dev: <code>change-me-dev</code></p>
+    <button type="submit" class="btn-primary" style="width:100%;padding:11px;border-radius:11px">Masuk ke Dashboard</button>
     <div id="loginErr" style="color:var(--err);font-size:12px;margin-top:10px"></div>
   </form>
 </div>
@@ -167,11 +292,16 @@
 <div id="app">
   <div class="shell">
     <aside>
-      <div class="brand"><span class="brand-dot"></span> EEAAO</div>
-      <div class="muted" style="font-size:12px;display:flex;align-items:center;gap:6px">
-        <span class="ws-dot" id="wsDot"></span>
-        <span id="wsText">WebSocket disconnected</span>
+      <div class="brand">
+        <span class="brand-mark">E</span>
+        <span>EEAAO</span>
       </div>
+
+      <div class="ws-pill">
+        <span class="ws-dot" id="wsDot"></span>
+        <span id="wsText">WebSocket offline</span>
+      </div>
+
       <nav id="nav">
         <button data-tab="overview" class="active">Overview</button>
         <button data-tab="planner">Planner &amp; Notes</button>
@@ -180,36 +310,43 @@
         <button data-tab="accounts">Accounts &amp; Tokens</button>
         <button data-tab="ai">AI &amp; MCP <span class="badge warn" id="approvalBadge" style="display:none">0</span></button>
       </nav>
-      <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:6px">
-        <div class="muted" style="font-size:12px">Signed in as <strong id="whoami" style="color:var(--text)">admin</strong></div>
-        <button id="logoutBtn" class="btn-sm btn-danger">Logout</button>
+
+      <div class="aside-footer">
+        <div class="row" style="justify-content:space-between">
+          <span class="muted" style="font-size:12px">Akun: <strong id="whoami" style="color:var(--text)">admin</strong></span>
+          <button id="themeBtn" class="btn-sm btn-ghost" title="Ubah tema">Dark</button>
+        </div>
+        <button id="logoutBtn" class="btn-sm btn-danger" style="width:100%">Keluar</button>
       </div>
     </aside>
 
     <main>
       <div class="topbar">
-        <h1 id="pageTitle">Overview</h1>
+        <div>
+          <h1 id="pageTitle">Overview</h1>
+          <div class="topbar-sub" id="pageSub">Ringkasan status layanan dan aktivitas real-time.</div>
+        </div>
         <div class="row">
-          <button id="refreshBtn" class="btn-sm">↻ Refresh</button>
+          <button id="refreshBtn" class="btn-sm">↻ Muat Ulang</button>
         </div>
       </div>
 
       <!-- OVERVIEW -->
       <section class="tab active" id="tab-overview">
         <div class="grid cols-4" id="kpiRow">
-          <div class="card"><div class="muted">Gateway Uptime</div><div class="stat" id="kpiUptime">-</div></div>
-          <div class="card"><div class="muted">Total Requests</div><div class="stat" id="kpiReqs">-</div></div>
-          <div class="card"><div class="muted">WS Clients</div><div class="stat" id="kpiWs">-</div></div>
-          <div class="card"><div class="muted">Pending AI Approvals</div><div class="stat" id="kpiApprovals">-</div></div>
+          <div class="card"><div class="kpi-label">Gateway Uptime</div><div class="stat" id="kpiUptime">-</div></div>
+          <div class="card"><div class="kpi-label">Total Requests</div><div class="stat" id="kpiReqs">-</div></div>
+          <div class="card"><div class="kpi-label">WS Clients</div><div class="stat" id="kpiWs">-</div></div>
+          <div class="card"><div class="kpi-label">AI Approvals</div><div class="stat" id="kpiApprovals">-</div></div>
         </div>
-        <div class="grid cols-2" style="margin-top:14px">
+        <div class="grid cols-2" style="margin-top:18px">
           <div class="card">
             <h3>Status Microservices</h3>
             <div class="list" id="servicesList"></div>
           </div>
           <div class="card">
-            <h3>Live WebSocket Event Stream <button class="btn-sm" id="clearWsBtn">Clear</button></h3>
-            <pre class="out" id="wsLog" style="height:280px;max-height:280px">Menunggu event real-time (alarm, FMP, approval, notify)...</pre>
+            <h3>Live Event Stream <button class="btn-sm btn-ghost" id="clearWsBtn">Bersihkan</button></h3>
+            <pre class="out" id="wsLog" style="height:285px;max-height:285px">Menunggu event real-time (alarm, FMP, approval, notify)...</pre>
           </div>
         </div>
       </section>
@@ -221,8 +358,8 @@
             <h3>Tasks</h3>
             <div class="row">
               <input id="taskTitle" placeholder="Judul tugas..." />
-              <select id="taskPrio"><option value="medium">medium</option><option value="high">high</option><option value="low">low</option></select>
-              <button class="btn-primary btn-sm" id="addTaskBtn">+ Task</button>
+              <select id="taskPrio" style="max-width:105px"><option value="medium">medium</option><option value="high">high</option><option value="low">low</option></select>
+              <button class="btn-primary btn-sm" id="addTaskBtn">+ Tambah</button>
             </div>
             <div class="list" id="tasksList"></div>
           </div>
@@ -230,7 +367,7 @@
             <h3>Todos Cepat</h3>
             <div class="row">
               <input id="todoTitle" placeholder="Tambah todo..." />
-              <button class="btn-primary btn-sm" id="addTodoBtn">+ Todo</button>
+              <button class="btn-primary btn-sm" id="addTodoBtn">+ Tambah</button>
             </div>
             <div class="list" id="todosList"></div>
           </div>
@@ -239,44 +376,44 @@
             <div class="row">
               <input id="alarmTitle" placeholder="Nama alarm..." />
               <input id="alarmAt" type="datetime-local" />
-              <button class="btn-primary btn-sm" id="addAlarmBtn">+ Alarm</button>
+              <button class="btn-primary btn-sm" id="addAlarmBtn">+ Set</button>
             </div>
             <div class="list" id="alarmsList"></div>
           </div>
           <div class="card">
             <h3>Target (Goals)</h3>
             <div class="row">
-              <input id="goalTitle" placeholder="Target..." />
-              <input id="goalTarget" type="number" placeholder="Target" style="max-width:90px" />
-              <input id="goalUnit" placeholder="unit" value="jam" style="max-width:75px" />
-              <button class="btn-primary btn-sm" id="addGoalBtn">+ Goal</button>
+              <input id="goalTitle" placeholder="Target baru..." />
+              <input id="goalTarget" type="number" placeholder="Angka" style="max-width:85px" />
+              <input id="goalUnit" placeholder="unit" value="jam" style="max-width:72px" />
+              <button class="btn-primary btn-sm" id="addGoalBtn">+ Buat</button>
             </div>
             <div class="list" id="goalsList"></div>
           </div>
           <div class="card">
-            <h3>Catatan + FTS5 Search</h3>
-            <div class="row" style="margin-bottom:8px">
-              <input id="noteSearch" placeholder="Cari catatan (FTS5)..." />
+            <h3>Catatan &amp; Pencarian FTS5</h3>
+            <div class="row" style="margin-bottom:10px">
+              <input id="noteSearch" placeholder="Cari catatan..." />
               <button class="btn-sm" id="searchNoteBtn">Cari</button>
-              <button class="btn-sm" id="resetNoteBtn">Semua</button>
+              <button class="btn-sm btn-ghost" id="resetNoteBtn">Reset</button>
             </div>
             <div class="row">
               <input id="noteTitle" placeholder="Judul catatan..." />
               <input id="noteTags" placeholder="tags (koma)" style="max-width:130px" />
             </div>
-            <textarea id="noteBody" placeholder="Isi catatan..." style="margin-top:8px"></textarea>
-            <button class="btn-primary btn-sm" id="addNoteBtn" style="margin-top:8px">+ Simpan Catatan</button>
+            <textarea id="noteBody" placeholder="Tulis catatan Anda..." style="margin-top:8px"></textarea>
+            <button class="btn-primary btn-sm" id="addNoteBtn" style="margin-top:8px">Simpan Catatan</button>
             <div class="list" id="notesList"></div>
           </div>
           <div class="card">
-            <h3>Libur Nasional &amp; Sinkronisasi Kalender</h3>
+            <h3>Libur Nasional &amp; Sinkronisasi</h3>
             <div class="row">
               <input id="holDate" type="date" />
-              <input id="holName" placeholder="Nama libur..." />
-              <button class="btn-primary btn-sm" id="addHolBtn">+ Libur</button>
+              <input id="holName" placeholder="Nama hari libur..." />
+              <button class="btn-primary btn-sm" id="addHolBtn">+ Tambah</button>
             </div>
-            <div class="row" style="margin-top:8px">
-              <button class="btn-sm" id="syncHolBtn">Sync Libur Nasional</button>
+            <div class="row" style="margin-top:10px">
+              <button class="btn-sm" id="syncHolBtn">Sync Libur</button>
               <button class="btn-sm" id="syncGcalBtn">Sync Google Cal</button>
               <button class="btn-sm" id="syncNotionBtn">Sync Notion</button>
             </div>
@@ -292,20 +429,20 @@
             <h3>Kirim Notifikasi Instan</h3>
             <div class="field"><label>Judul</label><input id="nTitle" value="Test dari UI EEAAO" /></div>
             <div class="field"><label>Isi Pesan</label><textarea id="nBody">Notifikasi uji coba melalui gateway → eeaao-notify</textarea></div>
-            <div class="row" style="margin-top:8px">
+            <div class="row" style="margin-top:10px">
               <select id="nChannel">
-                <option value="ws">WebSocket saja (aman lokal)</option>
+                <option value="ws">WebSocket saja (lokal)</option>
                 <option value="ws,ntfy">WebSocket + ntfy</option>
                 <option value="ntfy">ntfy saja</option>
               </select>
-              <select id="nPrio" style="max-width:95px"><option value="3">P3</option><option value="4">P4</option><option value="5">P5</option></select>
+              <select id="nPrio" style="max-width:88px"><option value="3">P3</option><option value="4">P4</option><option value="5">P5</option></select>
               <button class="btn-primary" id="sendNotifyBtn">Kirim</button>
             </div>
             <pre class="out" id="notifyOut">Hasil pengiriman tampil di sini.</pre>
           </div>
           <div class="card">
-            <h3>Log Pengiriman Notifikasi</h3>
-            <div class="list" id="notifyLogsList" style="max-height:360px"></div>
+            <h3>Riwayat Notifikasi</h3>
+            <div class="list" id="notifyLogsList" style="max-height:365px"></div>
           </div>
         </div>
       </section>
@@ -314,24 +451,24 @@
       <section class="tab" id="tab-telemetry">
         <div class="grid cols-2">
           <div class="card">
-            <h3>Device Telemetry (Batch &amp; Summary)</h3>
+            <h3>Device Telemetry (7 Hari)</h3>
             <div class="row">
               <input id="tDevice" value="pixel-demo" placeholder="device_id" />
               <input id="tApp" value="com.eeaao.demo" placeholder="app_package" />
-              <input id="tSecs" type="number" value="180" style="max-width:90px" />
-              <button class="btn-primary btn-sm" id="sendTelemBtn">Kirim Sample</button>
+              <input id="tSecs" type="number" value="180" style="max-width:88px" />
+              <button class="btn-primary btn-sm" id="sendTelemBtn">Kirim</button>
             </div>
             <div class="list" id="telemSummaryList"></div>
           </div>
           <div class="card">
-            <h3>Find My Phone (Lokasi &amp; Perintah)</h3>
+            <h3>Find My Phone</h3>
             <div class="row">
               <input id="fmpDevice" value="pixel-demo" placeholder="device_id" />
-              <input id="fmpLat" type="number" step="0.0001" value="-6.2088" style="max-width:110px" />
-              <input id="fmpLon" type="number" step="0.0001" value="106.8456" style="max-width:110px" />
-              <button class="btn-primary btn-sm" id="pingFmpBtn">Ping Lokasi</button>
+              <input id="fmpLat" type="number" step="0.0001" value="-6.2088" style="max-width:108px" />
+              <input id="fmpLon" type="number" step="0.0001" value="106.8456" style="max-width:108px" />
+              <button class="btn-primary btn-sm" id="pingFmpBtn">Ping</button>
             </div>
-            <div class="row" style="margin-top:8px">
+            <div class="row" style="margin-top:10px">
               <button class="btn-sm" data-fmp="locate">Locate</button>
               <button class="btn-sm" data-fmp="ring">Ring</button>
               <button class="btn-sm btn-danger" data-fmp="lost_mode">Lost Mode</button>
@@ -347,21 +484,21 @@
       <section class="tab" id="tab-accounts">
         <div class="grid cols-2">
           <div class="card">
-            <h3>Scoped Device API Tokens (Gateway)</h3>
+            <h3>Device API Tokens</h3>
             <div class="row">
               <input id="tokName" placeholder="Nama device (mis. pixel-utama)" />
               <input id="tokScopes" value="telemetry:write,fmp:*,mcp:access" placeholder="scopes" />
-              <button class="btn-primary btn-sm" id="createTokBtn">+ Buat Token</button>
+              <button class="btn-primary btn-sm" id="createTokBtn">+ Buat</button>
             </div>
             <div class="secret-box" id="newTokenBox"></div>
             <div class="list" id="tokensList"></div>
           </div>
           <div class="card">
-            <h3>OAuth Connections (Metadata Only)</h3>
+            <h3>Koneksi OAuth (Metadata)</h3>
             <div class="row">
-              <input id="oaProv" value="spotify" placeholder="provider" style="max-width:110px" />
-              <input id="oaLabel" value="main" placeholder="label" style="max-width:100px" />
-              <input id="oaSecret" type="password" placeholder="secret (dienkripsi AES-GCM)" />
+              <input id="oaProv" value="spotify" placeholder="provider" style="max-width:108px" />
+              <input id="oaLabel" value="main" placeholder="label" style="max-width:96px" />
+              <input id="oaSecret" type="password" placeholder="secret (AES-256-GCM)" />
               <button class="btn-primary btn-sm" id="addOaBtn">Simpan</button>
             </div>
             <div class="list" id="oauthList"></div>
@@ -371,7 +508,7 @@
             <div class="row">
               <input id="devName" placeholder="Nama perangkat..." />
               <input id="devPlat" value="android" style="max-width:100px" />
-              <button class="btn-primary btn-sm" id="addDevBtn">+ Daftarkan</button>
+              <button class="btn-primary btn-sm" id="addDevBtn">+ Daftar</button>
             </div>
             <div class="list" id="devicesList"></div>
           </div>
@@ -380,7 +517,7 @@
             <div class="row">
               <input id="alProv" value="google" style="max-width:95px" />
               <input id="alTitle" placeholder="New sign-in detected" />
-              <button class="btn-primary btn-sm" id="addAlertBtn">Simulasikan Alert</button>
+              <button class="btn-primary btn-sm" id="addAlertBtn">Simulasi</button>
             </div>
             <div class="list" id="alertsList"></div>
           </div>
@@ -391,41 +528,41 @@
       <section class="tab" id="tab-ai">
         <div class="grid cols-2">
           <div class="card">
-            <h3>AI Chat (Custom OpenAI-Compatible API)</h3>
+            <h3>AI Chat (Custom API)</h3>
             <div class="row">
-              <input id="aiChatInput" placeholder="Tulis perintah ke AI..." />
+              <input id="aiChatInput" placeholder="Tulis instruksi ke AI..." />
               <button class="btn-primary btn-sm" id="aiChatBtn">Kirim</button>
             </div>
-            <pre class="out" id="aiChatOut">Konfigurasikan EEAAO_AI_BASE_URL &amp; EEAAO_AI_API_KEY untuk chat LLM nyata. Tool Registry &amp; MCP tetap aktif tanpa LLM eksternal.</pre>
+            <pre class="out" id="aiChatOut">Atur EEAAO_AI_BASE_URL &amp; EEAAO_AI_API_KEY untuk chat LLM eksternal. Tool Registry &amp; MCP tetap berjalan penuh.</pre>
           </div>
           <div class="card">
-            <h3>Pending Approvals (Human-in-the-Loop)</h3>
+            <h3>Pending Approvals</h3>
             <div class="list" id="approvalsList"></div>
           </div>
           <div class="card">
-            <h3>Invoke AI Tool &amp; Guardrails Tester</h3>
+            <h3>Tool Invoker &amp; Guardrails</h3>
             <div class="row">
               <select id="aiToolSelect"></select>
-              <button class="btn-primary btn-sm" id="aiInvokeBtn">Invoke</button>
+              <button class="btn-primary btn-sm" id="aiInvokeBtn">Jalankan</button>
             </div>
-            <textarea id="aiToolArgs" style="margin-top:8px">{}</textarea>
-            <pre class="out" id="aiToolOut">Pilih tool (mis. fmp.send_command untuk menguji pending_approval).</pre>
+            <textarea id="aiToolArgs" style="margin-top:10px">{}</textarea>
+            <pre class="out" id="aiToolOut">Pilih tool (mis. fmp.send_command untuk uji approval manusia).</pre>
           </div>
           <div class="card">
-            <h3>Reports &amp; MCP Tester</h3>
+            <h3>Laporan &amp; MCP</h3>
             <div class="row">
               <select id="repType">
                 <option value="daily_digest">daily_digest</option>
                 <option value="security_audit">security_audit</option>
                 <option value="system_health">system_health</option>
               </select>
-              <button class="btn-primary btn-sm" id="genRepBtn">Generate Report</button>
+              <button class="btn-primary btn-sm" id="genRepBtn">Generate</button>
               <button class="btn-sm" id="mcpListBtn">MCP tools/list</button>
             </div>
-            <pre class="out" id="aiRepOut">Laporan &amp; respons MCP tampil di sini.</pre>
+            <pre class="out" id="aiRepOut">Laporan sistem &amp; respons MCP tampil di sini.</pre>
           </div>
         </div>
-        <div class="card" style="margin-top:14px">
+        <div class="card" style="margin-top:18px">
           <h3>AI Audit Log (Secret Redacted)</h3>
           <div class="list" id="aiAuditList"></div>
         </div>
@@ -437,6 +574,15 @@
 <div id="toast"></div>
 
 <script>
+const tabSubtitles = {
+  overview: 'Ringkasan status layanan dan aktivitas real-time.',
+  planner: 'Kelola tugas, todo, alarm, target, catatan FTS5, dan libur nasional.',
+  notify: 'Uji pengiriman notifikasi WebSocket & ntfy serta pantau log.',
+  telemetry: 'Log pemakaian perangkat dan kendali Find My Phone.',
+  accounts: 'Manajemen token perangkat, koneksi OAuth terenkripsi, dan alert login.',
+  ai: 'Kontrol AI, antrean persetujuan manusia, laporan, dan MCP Server.'
+};
+
 const state = {
   token: sessionStorage.getItem('eeaao_token') || '',
   user: sessionStorage.getItem('eeaao_user') || 'admin',
@@ -449,6 +595,23 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 }[c]));
+
+// Theme toggle (default: soft light)
+function applyTheme(t) {
+  if (t === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    $('themeBtn').textContent = 'Light';
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+    $('themeBtn').textContent = 'Dark';
+  }
+  localStorage.setItem('eeaao_theme', t);
+}
+applyTheme(localStorage.getItem('eeaao_theme') || 'light');
+$('themeBtn').onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  applyTheme(cur === 'dark' ? 'light' : 'dark');
+};
 
 function toast(msg, kind = 'info') {
   const el = document.createElement('div');
@@ -495,18 +658,18 @@ function connectWs() {
   const ws = new WebSocket(`${proto}//${location.host}/api/v1/ws?token=${encodeURIComponent(state.token)}`);
   ws.onopen = () => {
     $('wsDot').classList.add('on');
-    $('wsText').textContent = 'WebSocket connected';
+    $('wsText').textContent = 'WebSocket terhubung';
   };
   ws.onclose = () => {
     $('wsDot').classList.remove('on');
-    $('wsText').textContent = 'WebSocket disconnected';
+    $('wsText').textContent = 'WebSocket terputus';
   };
   ws.onmessage = (ev) => {
     const line = `[${new Date().toLocaleTimeString()}] ${ev.data}\n`;
     const box = $('wsLog');
     if (box.textContent.startsWith('Menunggu')) box.textContent = '';
     box.textContent = line + box.textContent;
-    toast('Event real-time diterima via WebSocket', 'ok');
+    toast('Event real-time diterima', 'ok');
     if (state.activeTab === 'ai') loadAi();
   };
   state.ws = ws;
@@ -543,6 +706,7 @@ document.querySelectorAll('#nav button').forEach((btn) => {
     state.activeTab = btn.dataset.tab;
     $(`tab-${state.activeTab}`).classList.add('active');
     $('pageTitle').textContent = btn.childNodes[0].textContent.trim();
+    $('pageSub').textContent = tabSubtitles[state.activeTab] || '';
     refreshActive();
   };
 });
@@ -602,47 +766,47 @@ async function loadPlanner() {
   $('tasksList').innerHTML = tasks.map((t) => `<div class="item">
     <div class="item-main"><div class="item-title">${esc(t.title)}</div><div class="item-sub">${esc(t.priority)} · ${esc(t.status)}</div></div>
     <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/tasks/${t.id}', loadPlanner)">Hapus</button>
-  </div>`).join('') || '<div class="muted">Belum ada task.</div>';
+  </div>`).join('') || '<div class="empty">Belum ada tugas.</div>';
 
   $('todosList').innerHTML = todos.map((t) => `<div class="item">
-    <div class="item-main"><div class="item-title" style="${t.done ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(t.title)}</div></div>
+    <div class="item-main"><div class="item-title" style="${t.done ? 'text-decoration:line-through;opacity:.55' : ''}">${esc(t.title)}</div></div>
     <div class="row">
-      <button class="btn-sm ${t.done ? '' : 'btn-ok'}" onclick="toggleTodo('${t.id}', ${!t.done})">${t.done ? 'Undo' : 'Done'}</button>
+      <button class="btn-sm ${t.done ? 'btn-ghost' : 'btn-ok'}" onclick="toggleTodo('${t.id}', ${!t.done})">${t.done ? 'Undo' : 'Selesai'}</button>
       <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/todos/${t.id}', loadPlanner)">×</button>
     </div>
-  </div>`).join('') || '<div class="muted">Belum ada todo.</div>';
+  </div>`).join('') || '<div class="empty">Belum ada todo.</div>';
 
   $('alarmsList').innerHTML = alarms.map((a) => `<div class="item">
     <div class="item-main"><div class="item-title">${esc(a.title)}</div><div class="item-sub">${esc(a.trigger_at)}</div></div>
     <div class="row">
-      <span class="badge ${a.enabled ? 'ok' : ''}">${a.enabled ? 'ON' : 'OFF'}</span>
+      <span class="badge ${a.enabled ? 'ok' : ''}">${a.enabled ? 'Aktif' : 'Nonaktif'}</span>
       <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/alarms/${a.id}', loadPlanner)">×</button>
     </div>
-  </div>`).join('') || '<div class="muted">Belum ada alarm.</div>';
+  </div>`).join('') || '<div class="empty">Belum ada alarm.</div>';
 
   $('goalsList').innerHTML = goals.map((g) => `<div class="item" style="flex-direction:column;align-items:stretch">
-    <div style="display:flex;justify-content:space-between;gap:8px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
       <div class="item-title">${esc(g.title)}</div>
       <div class="row"><span class="badge info">${g.current_value}/${g.target_value} ${esc(g.unit)}</span>
       <button class="btn-sm" onclick="bumpGoal('${g.id}', ${g.current_value + 1})">+1</button>
       <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/goals/${g.id}', loadPlanner)">×</button></div>
     </div>
     <div class="progress"><span style="width:${Math.min(100, g.progress_pct || 0)}%"></span></div>
-  </div>`).join('') || '<div class="muted">Belum ada goal.</div>';
+  </div>`).join('') || '<div class="empty">Belum ada target.</div>';
 
   renderNotes(notes);
 
   $('holidaysList').innerHTML = holidays.map((h) => `<div class="item">
     <div class="item-main"><div class="item-title">${esc(h.name)}</div><div class="item-sub">${esc(h.date)} · ${esc(h.country)}</div></div>
     <span class="badge info">${esc(h.source)}</span>
-  </div>`).join('') || '<div class="muted">Belum ada data libur.</div>';
+  </div>`).join('') || '<div class="empty">Belum ada data libur.</div>';
 }
 
 function renderNotes(notes) {
   $('notesList').innerHTML = notes.map((n) => `<div class="item">
-    <div class="item-main"><div class="item-title">${esc(n.title)}</div><div class="item-sub">${esc(n.body)}</div><div class="muted" style="font-size:11px">${esc(n.tags)}</div></div>
+    <div class="item-main"><div class="item-title">${esc(n.title)}</div><div class="item-sub">${esc(n.body)}</div><div class="muted" style="font-size:11px;margin-top:2px">${esc(n.tags)}</div></div>
     <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/notes/${n.id}', loadPlanner)">×</button>
-  </div>`).join('') || '<div class="muted">Tidak ada catatan.</div>';
+  </div>`).join('') || '<div class="empty">Tidak ada catatan.</div>';
 }
 
 window.delItem = async (url, cb) => { try { await api(url, { method: 'DELETE' }); toast('Terhapus', 'ok'); cb(); } catch (e) { toast(e.message, 'err'); } };
@@ -669,7 +833,7 @@ $('addGoalBtn').onclick = async () => {
   const title = $('goalTitle').value.trim(); const target_value = Number($('goalTarget').value);
   if (!title || !target_value) return toast('Isi target > 0', 'err');
   await api('/api/v1/planner/goals', { method: 'POST', body: JSON.stringify({ title, target_value, unit: $('goalUnit').value }) });
-  $('goalTitle').value = ''; toast('Goal dibuat', 'ok'); loadPlanner();
+  $('goalTitle').value = ''; toast('Target dibuat', 'ok'); loadPlanner();
 };
 $('addNoteBtn').onclick = async () => {
   const title = $('noteTitle').value.trim(); if (!title) return;
@@ -697,7 +861,7 @@ async function loadNotify() {
   $('notifyLogsList').innerHTML = logs.map((l) => `<div class="item">
     <div class="item-main"><div class="item-title">[${esc(l.channel)}] ${esc(l.title)}</div><div class="item-sub">${esc(l.body)} · ${esc(l.created_at)}</div></div>
     <span class="badge ${l.status === 'sent' ? 'ok' : 'err'}">${esc(l.status)}</span>
-  </div>`).join('') || '<div class="muted">Belum ada log.</div>';
+  </div>`).join('') || '<div class="empty">Belum ada riwayat.</div>';
 }
 $('sendNotifyBtn').onclick = async () => {
   try {
@@ -722,9 +886,9 @@ async function loadTelemetry() {
     api(`/api/v1/fmp/${encodeURIComponent(dev)}/commands?status=pending`).catch(() => [])
   ]);
   $('telemSummaryList').innerHTML = (summary.items || []).map((it) => `<div class="item">
-    <div class="item-main"><div class="item-title">${esc(it.device_id)} · ${esc(it.app_package)}</div><div class="item-sub">${esc(it.day)} · samples: ${it.sample_count}</div></div>
+    <div class="item-main"><div class="item-title">${esc(it.device_id)} · ${esc(it.app_package)}</div><div class="item-sub">${esc(it.day)} · sample: ${it.sample_count}</div></div>
     <span class="badge info">${it.total_duration_secs}s</span>
-  </div>`).join('') || '<div class="muted">Belum ada data telemetri.</div>';
+  </div>`).join('') || '<div class="empty">Belum ada data telemetri.</div>';
 
   try {
     const latest = await api(`/api/v1/fmp/${encodeURIComponent(dev)}/latest`);
@@ -735,7 +899,7 @@ async function loadTelemetry() {
   $('fmpCmdList').innerHTML = cmds.map((c) => `<div class="item">
     <div class="item-main"><div class="item-title">${esc(c.command)}</div><div class="item-sub">${esc(c.created_at)}</div></div>
     <button class="btn-sm btn-ok" onclick="ackFmp('${esc(dev)}','${c.id}')">Ack</button>
-  </div>`).join('') || '<div class="muted">Tidak ada perintah pending.</div>';
+  </div>`).join('') || '<div class="empty">Tidak ada perintah pending.</div>';
 }
 window.ackFmp = async (dev, id) => { await api(`/api/v1/fmp/${encodeURIComponent(dev)}/commands/${id}/ack`, { method: 'POST' }); toast('Command acknowledged', 'ok'); loadTelemetry(); };
 $('sendTelemBtn').onclick = async () => {
@@ -775,17 +939,17 @@ async function loadAccounts() {
   $('tokensList').innerHTML = tokens.map((t) => `<div class="item">
     <div class="item-main"><div class="item-title">${esc(t.name)}</div><div class="item-sub">${esc((t.scopes||[]).join(', '))}</div></div>
     ${t.revoked_at ? '<span class="badge err">revoked</span>' : `<button class="btn-sm btn-danger" onclick="delItem('/api/v1/auth/tokens/${t.id}', loadAccounts)">Revoke</button>`}
-  </div>`).join('') || '<div class="muted">Belum ada device token.</div>';
+  </div>`).join('') || '<div class="empty">Belum ada device token.</div>';
 
   $('oauthList').innerHTML = oauth.map((o) => `<div class="item">
-    <div class="item-main"><div class="item-title">${esc(o.provider)} (${esc(o.account_label)})</div><div class="item-sub">has_secret: ${o.has_secret} · status: ${esc(o.status)}</div></div>
+    <div class="item-main"><div class="item-title">${esc(o.provider)} (${esc(o.account_label)})</div><div class="item-sub">secret tersimpan: ${o.has_secret ? 'ya' : 'tidak'} · ${esc(o.status)}</div></div>
     <span class="badge ${o.health === 'healthy' ? 'ok' : 'warn'}">${esc(o.health)}</span>
-  </div>`).join('') || '<div class="muted">Belum ada koneksi OAuth.</div>';
+  </div>`).join('') || '<div class="empty">Belum ada koneksi OAuth.</div>';
 
   $('devicesList').innerHTML = devs.map((d) => `<div class="item">
     <div class="item-main"><div class="item-title">${esc(d.name)}</div><div class="item-sub">${esc(d.platform)} · ${esc(d.device_type)}</div></div>
     ${d.revoked_at ? '<span class="badge err">revoked</span>' : `<button class="btn-sm btn-danger" onclick="delItem('/api/v1/accounts/devices/${d.id}', loadAccounts)">Revoke</button>`}
-  </div>`).join('') || '<div class="muted">Belum ada perangkat.</div>';
+  </div>`).join('') || '<div class="empty">Belum ada perangkat.</div>';
 
   $('alertsList').innerHTML = alerts.map((a) => `<div class="item">
     <div class="item-main"><div class="item-title">[${esc(a.provider)}] ${esc(a.title)}</div><div class="item-sub">${esc(a.message)}</div></div>
@@ -793,7 +957,7 @@ async function loadAccounts() {
       <span class="badge ${a.severity === 'high' || a.severity === 'critical' ? 'err' : 'warn'}">${esc(a.severity)}</span>
       ${a.acknowledged ? '' : `<button class="btn-sm btn-ok" onclick="ackAlert('${a.id}')">Ack</button>`}
     </div>
-  </div>`).join('') || '<div class="muted">Belum ada alert keamanan.</div>';
+  </div>`).join('') || '<div class="empty">Belum ada alert keamanan.</div>';
 }
 window.ackAlert = async (id) => { await api(`/api/v1/accounts/alerts/${id}/ack`, { method: 'POST' }); loadAccounts(); };
 
@@ -804,7 +968,7 @@ $('createTokBtn').onclick = async () => {
   const r = await api('/api/v1/auth/tokens', { method: 'POST', body: JSON.stringify({ name, scopes }) });
   const box = $('newTokenBox');
   box.style.display = 'block';
-  box.textContent = `Token (tampil sekali saja): ${r.token}`;
+  box.textContent = `Token (tampil sekali): ${r.token}`;
   $('tokName').value = ''; toast('Token dibuat', 'ok'); loadAccounts();
 };
 $('addOaBtn').onclick = async () => {
@@ -812,7 +976,7 @@ $('addOaBtn').onclick = async () => {
     method: 'POST',
     body: JSON.stringify({ provider: $('oaProv').value, account_label: $('oaLabel').value, secret_payload: $('oaSecret').value || undefined, scopes: ['basic'] })
   });
-  $('oaSecret').value = ''; toast('OAuth metadata disimpan (secret terenkripsi)', 'ok'); loadAccounts();
+  $('oaSecret').value = ''; toast('OAuth tersimpan (secret terenkripsi)', 'ok'); loadAccounts();
 };
 $('addDevBtn').onclick = async () => {
   const name = $('devName').value.trim(); if (!name) return;
@@ -844,21 +1008,21 @@ async function loadAi() {
   $('approvalsList').innerHTML = approvals.map((a) => `<div class="item">
     <div class="item-main">
       <div class="item-title">${esc(a.tool_name)} <span class="badge ${a.risk_tier === 'highrisk' ? 'err' : 'warn'}">${esc(a.risk_tier)}</span></div>
-      <div class="item-sub">${esc(JSON.stringify(a.args))} · status: ${esc(a.status)}</div>
+      <div class="item-sub">${esc(JSON.stringify(a.args))} · ${esc(a.status)}</div>
     </div>
     ${a.status === 'pending' ? `<div class="row">
-      <button class="btn-sm btn-ok" onclick="decideAppr('${a.id}','approve')">Approve</button>
-      <button class="btn-sm btn-danger" onclick="decideAppr('${a.id}','reject')">Reject</button>
+      <button class="btn-sm btn-ok" onclick="decideAppr('${a.id}','approve')">Setuju</button>
+      <button class="btn-sm btn-danger" onclick="decideAppr('${a.id}','reject')">Tolak</button>
     </div>` : `<span class="badge">${esc(a.status)}</span>`}
-  </div>`).join('') || '<div class="muted">Tidak ada permintaan approval.</div>';
+  </div>`).join('') || '<div class="empty">Tidak ada permintaan approval.</div>';
 
   $('aiAuditList').innerHTML = audit.map((l) => `<div class="item">
     <div class="item-main">
       <div class="item-title">${esc(l.tool_name)} <span class="badge ${l.status === 'executed' || l.status === 'approved_and_executed' ? 'ok' : (l.status === 'pending_approval' ? 'warn' : 'err')}">${esc(l.status)}</span></div>
       <div class="item-sub">actor: ${esc(l.actor)} · args: ${esc(JSON.stringify(l.args))}</div>
     </div>
-    <span class="muted" style="font-size:11px">${l.latency_ms}ms</span>
-  </div>`).join('') || '<div class="muted">Belum ada log AI.</div>';
+    <span class="muted" style="font-size:11.5px">${l.latency_ms}ms</span>
+  </div>`).join('') || '<div class="empty">Belum ada log AI.</div>';
 }
 
 window.decideAppr = async (id, decision) => {
