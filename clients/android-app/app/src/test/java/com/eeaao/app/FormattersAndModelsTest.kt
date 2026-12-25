@@ -7,12 +7,26 @@ import com.eeaao.app.core.data.RegistrationStatusResponse
 import com.eeaao.app.core.util.Formatters
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
 class FormattersAndModelsTest {
     private val json = Json { ignoreUnknownKeys = true }
+
+    @Test
+    fun matchesRecurringRulesAndLabels() {
+        val anchor = "2026-12-25T01:30:00Z"
+        assertEquals("Setiap hari", Formatters.rruleLabelId("FREQ=DAILY"))
+        assertEquals("Mingguan", Formatters.rruleLabelId("FREQ=WEEKLY"))
+        assertEquals("Sekali", Formatters.rruleLabelId(null))
+        assertTrue(Formatters.matchesRruleOnDate(anchor, "FREQ=DAILY", LocalDate.of(2026, 12, 28)))
+        assertFalse(Formatters.matchesRruleOnDate(anchor, "FREQ=DAILY", LocalDate.of(2026, 12, 20)))
+        assertTrue(Formatters.matchesRruleOnDate(anchor, "FREQ=WEEKLY", LocalDate.of(2027, 1, 1)))
+        assertFalse(Formatters.matchesRruleOnDate(anchor, "FREQ=WEEKLY", LocalDate.of(2026, 12, 29)))
+        assertTrue(Formatters.matchesRruleOnDate(anchor, "FREQ=MONTHLY", LocalDate.of(2027, 1, 25)))
+    }
 
     @Test
     fun formatsUptimeAndDurationCleanly() {

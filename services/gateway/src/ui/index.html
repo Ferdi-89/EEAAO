@@ -604,6 +604,19 @@
       <section class="tab" id="tab-planner">
         <div class="grid cols-2">
           <div class="card">
+            <h3>Kalender / Jadwal</h3>
+            <div class="row" style="margin-bottom:8px">
+              <input id="schTitle" placeholder="Judul jadwal..." />
+              <select id="schRrule" style="max-width:125px"><option value="">Sekali</option><option value="FREQ=DAILY">Harian</option><option value="FREQ=WEEKLY">Mingguan</option><option value="FREQ=MONTHLY">Bulanan</option></select>
+            </div>
+            <div class="row">
+              <input id="schStart" type="datetime-local" />
+              <input id="schEnd" type="datetime-local" />
+              <button class="btn-primary btn-sm" id="addSchBtn">+ Set</button>
+            </div>
+            <div class="list" id="schedulesList"></div>
+          </div>
+          <div class="card">
             <h3>Tasks</h3>
             <div class="row">
               <input id="taskTitle" placeholder="Judul tugas..." />
@@ -1083,6 +1096,9 @@ function connectWs() {
         if (state.activeTab === 'overview') refreshActive();
       },1000);
     }
+    if (event.topic === 'planner.changed' && !document.hidden && state.activeTab === 'planner') {
+      loadPlanner().catch(() => {});
+    }
 
   };
   state.ws = ws;
@@ -1246,7 +1262,8 @@ window.decideApprOv = async (id, decision) => {
 
 // PLANNER
 async function loadPlanner() {
-  const [tasks, todos, alarms, goals, notes, holidays] = await Promise.all([
+  const [schedules, tasks, todos, alarms, goals, notes, holidays] = await Promise.all([
+    api('/api/v1/planner/schedules'),
     api('/api/v1/planner/tasks'),
     api('/api/v1/planner/todos'),
     api('/api/v1/planner/alarms'),
@@ -1254,6 +1271,11 @@ async function loadPlanner() {
     api('/api/v1/planner/notes'),
     api('/api/v1/planner/holidays')
   ]);
+  $('schedulesList').innerHTML = schedules.map((s) => `<div class="item">
+    <div class="item-main"><div class="item-title">${esc(s.title)}</div><div class="item-sub">${esc(new Date(s.start_at).toLocaleString('id-ID'))}${s.rrule ? ' · ' + esc(s.rrule) : ''}</div></div>
+    <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/schedules/${s.id}', loadPlanner)">×</button>
+  </div>`).join('') || '<div class="empty">Belum ada jadwal.</div>';
+
   $('tasksList').innerHTML = tasks.map((t) => `<div class="item">
     <div class="item-main"><div class="item-title">${esc(t.title)}</div><div class="item-sub">${esc(t.priority)} · ${esc(t.status)}</div></div>
     <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/tasks/${t.id}', loadPlanner)">Hapus</button>
@@ -1268,9 +1290,9 @@ async function loadPlanner() {
   </div>`).join('') || '<div class="empty">Belum ada todo.</div>';
 
   $('alarmsList').innerHTML = alarms.map((a) => `<div class="item">
-    <div class="item-main"><div class="item-title">${esc(a.title)}</div><div class="item-sub">${esc(a.trigger_at)}</div></div>
+    <div class="item-main"><div class="item-title">${esc(a.title)}</div><div class="item-sub">${esc(new Date(a.trigger_at).toLocaleString('id-ID'))}${a.rrule ? ' · ' + esc(a.rrule) : ''}</div></div>
     <div class="row">
-      <span class="badge ${a.enabled ? 'ok' : ''}">${a.enabled ? 'Aktif' : 'Nonaktif'}</span>
+      <button class="btn-sm ${a.enabled ? 'btn-ok' : 'btn-ghost'}" onclick="toggleAlarm('${a.id}', ${!a.enabled})">${a.enabled ? 'Aktif' : 'Nonaktif'}</button>
       <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/alarms/${a.id}', loadPlanner)">×</button>
     </div>
   </div>`).join('') || '<div class="empty">Belum ada alarm.</div>';
@@ -1302,7 +1324,17 @@ function renderNotes(notes) {
 
 window.delItem = async (url, cb) => { try { await api(url, { method: 'DELETE' }); toast('Terhapus', 'ok'); cb(); } catch (e) { toast(e.message, 'err'); } };
 window.toggleTodo = async (id, done) => { await api(`/api/v1/planner/todos/${id}`, { method: 'PATCH', body: JSON.stringify({ done }) }); loadPlanner(); };
+window.toggleAlarm = async (id, enabled) => { await api(`/api/v1/planner/alarms/${id}`, { method: 'PATCH', body: JSON.stringify({ enabled }) }); loadPlanner(); };
 window.bumpGoal = async (id, current_value) => { await api(`/api/v1/planner/goals/${id}`, { method: 'PATCH', body: JSON.stringify({ current_value }) }); loadPlanner(); };
+
+$('addSchBtn').onclick = async () => {
+  const title = $('schTitle').value.trim(); const s = $('schStart').value; const e = $('schEnd').value;
+  if (!title || !s) return toast('Isi judul & waktu mulai jadwal', 'err');
+  const body = { title, start_at: new Date(s).toISOString(), rrule: $('schRrule').value || null };
+  if (e) body.end_at = new Date(e).toISOString();
+  await api('/api/v1/planner/schedules', { method: 'POST', body: JSON.stringify(body) });
+  $('schTitle').value = ''; toast('Jadwal disimpan', 'ok'); loadPlanner();
+};
 
 $('addTaskBtn').onclick = async () => {
   const title = $('taskTitle').value.trim(); if (!title) return;

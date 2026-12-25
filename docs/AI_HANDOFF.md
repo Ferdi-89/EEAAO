@@ -52,7 +52,14 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
 
 ## 4. Latest Handoff Log
 
-- **Last Updated**: 2026-12-25 (Android v0.2 UX/Offline-First Overhaul & Port Move `5555–5564`)
+- **Last Updated**: 2026-12-25 (Cross-Platform Parity: Kalender, Alarm, Todo, Catatan + Live Sync WS)
+- [x] **Kesetaraan Fitur & Sinkronisasi Real-Time Lintas Platform (`planner.changed`)**:
+  - `services/planner/src/main.rs`: tambah helper non-blocking `publish_planner_change` ke `http://{gateway_bind}/internal/events` (`EventEnvelope`, `topic: "planner.changed"`) pada seluruh mutasi `alarms`, `schedules`, `tasks`, `todos`, `goals`, `notes`, dan `holidays` + `sync_holidays`.
+  - `clients/android-app`: `Formatters.kt` (`matchesRruleOnDate`, `rruleLabelId`), `PlannerScreen.kt` dirombak ke **5 tab langsung (`Kalender | Alarm | Todo | Catatan | Target`)** dengan **Month Calendar Grid** default + toggle `Bulan ⇄ Hari`, `Alarm` ala Google Clock, `Todo` quick-add + filter, `Catatan` penuh + tag + FTS5, `Target` progres; `HomeScreen.kt` menampilkan 4 kartu pintasan langsung (`Kalender`, `Alarm`, `Todo`, `Catatan` + jumlah live) & pratinjau catatan; `WorkspaceState.kt` auto-refresh saat WS menerima `planner.changed`.
+  - `services/gateway/src/ui/pc.html` (juga dipakai `EEAAO-Desktop.exe` melalui Edge `--app`): dirombak menjadi 5 tab (`Kalender | Alarm | Todo | Catatan | Tugas`) dengan Month Grid + libur nasional + RRULE, toggle/RRULE alarm, edit & FTS5 search catatan, serta auto-reconnect WS `planner.changed` (`Tersinkron`).
+  - `services/gateway/src/ui/index.html` (Admin): tambah kartu **Kalender / Jadwal** (`schedules`), tombol toggle aktif/nonaktif alarm, dan auto-refresh tab Agenda pada event WS `planner.changed`.
+  - `clients/windows-app/EeaaoDesktop.cs`: label diperjelas bahwa ruang kerja PC memuat Kalender, Alarm, Todo, Catatan & Tugas tersinkron real-time.
+  - **Verifikasi**: `cargo test -p eeaao-planner -p eeaao-gateway` (**4/4** & **4/4**, 0 warning), `node --test tests/dashboard.test.cjs` (**2/2**), `vm.Script` JS OK (`pc.html` & `index.html`), `EEAAO-Desktop.exe` (**38.0 KB**), Android `testDebugUnitTest assembleDebug` (**4/4 PASSED** `0.268s`, **`17.44 MB`**).
 - [x] **Redesign Menyeluruh `clients/android-app` v0.2 (Material 3 + Offline-First)**:
   - `core/data/LocalWorkspace.kt` & `WorkspaceState.kt`: persistensi JSON lokal ringan (`eeaao_workspace_cache.json`, tanpa Room) dengan data contoh Mode Lokal + `WorkspaceController` berbasis `StateFlow`/`SharedFlow` lintas tab.
   - `LoginScreen.kt`: tab **Masuk | Daftar Akun** selalu terlihat, tombol **Tes** koneksi dengan latensi `ms`, preset URL (`HTTPS Tunnel`, `LAN :5555`, `Emulator :5555`), serta tombol **Masuk Mode Lokal (Offline)**.
@@ -82,7 +89,7 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
 - [x] Antarmuka dipisahkan. Dashboard admin di `/admin`, ruang kerja PC di `/pc` dengan alias `/` dan `/ui`, Android native untuk agenda dan perangkat. Login admin dan PC memakai kunci sesi berbeda.
 - [ ] Evaluasi pemisahan data planner per pengguna sebelum membuka pendaftaran untuk pengguna yang tidak saling percaya.
 - **Blocker / Verification Pending**: `adb devices -l` kosong saat akan memasang Android v0.2 ke HP fisik `22071219CG` (`com.eeaao.service` sebelumnya gagal karena `INSTALL_FAILED_USER_RESTRICTED` pada popup MIUI/HyperOS). Verifikasi Linux/Arch Linux (`bash tests/deployment.sh`, `tests/smoke_test.sh`, pengukuran RSS live, dan aktivasi tunnel Cloudflare) juga belum dijalankan di VPS. Tidak ada proses `eeaao-*` yang masih aktif/mengunci EXE.
-- **Next Exact Step**: Hubungkan kembali & buka kunci layar HP untuk `adb install -r` `app-debug.apk` v0.2 + inspeksi screenshot live (serta retry `com.eeaao.service` jika diminta), lalu push `main` + tag `v0.1.1` agar GitHub Releases menerbitkan bundle Linux VPS dengan port **`5555–5564`**.
+- **Next Exact Step**: Hubungkan kembali & buka kunci layar HP untuk `adb install -r` `app-debug.apk` terbaru (`17.44 MB`) + inspeksi screenshot live (serta retry `com.eeaao.service` jika diminta), lalu push `main` + tag `v0.1.1` agar GitHub Releases menerbitkan bundle Linux VPS dengan port **`5555–5564`** dan sinkronisasi `planner.changed`.
 
 ### Catatan implementasi sebelumnya
 

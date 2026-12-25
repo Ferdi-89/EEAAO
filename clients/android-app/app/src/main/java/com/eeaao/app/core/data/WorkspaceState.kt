@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -54,6 +55,29 @@ class WorkspaceController(private val container: AppContainer) {
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     private var activeSession: SessionState = SessionState()
+    private var wsSyncStarted = false
+
+    init {
+        startWsSyncListener()
+    }
+
+    private fun startWsSyncListener() {
+        if (wsSyncStarted) return
+        wsSyncStarted = true
+        scope.launch {
+            var lastRefreshMs = 0L
+            container.ws.events.collect { raw ->
+                if (!activeSession.isLocalMode && activeSession.token.isNotBlank() && raw.contains("planner.changed")) {
+                    val now = System.currentTimeMillis()
+                    if (now - lastRefreshMs > 600L) {
+                        lastRefreshMs = now
+                        delay(150L)
+                        refreshAll(userInitiated = false)
+                    }
+                }
+            }
+        }
+    }
 
     fun bindSession(session: SessionState) {
         val modeChanged = activeSession.isLocalMode != session.isLocalMode ||

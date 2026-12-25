@@ -15,7 +15,7 @@ use eeaao_common::{
     config::EeaaoConfig,
     db::init_sqlite_pool,
     error::{AppError, AppResult},
-    events::{HealthResponse, NotificationChannel, NotificationRequest},
+    events::{EventEnvelope, HealthResponse, NotificationChannel, NotificationRequest},
     logging::init_logging,
 };
 use serde::Deserialize;
@@ -226,6 +226,27 @@ async fn healthz() -> Json<HealthResponse> {
     Json(HealthResponse::ok("eeaao-planner"))
 }
 
+fn publish_planner_change(state: &AppState, resource: &'static str, action: &'static str, id: String) {
+    let url = format!("http://{}/internal/events", state.config.services.gateway_bind);
+    let token = state.internal_token.clone();
+    let http = state.http.clone();
+    let event = EventEnvelope {
+        id: Uuid::new_v4().to_string(),
+        topic: "planner.changed".into(),
+        source: "eeaao-planner".into(),
+        timestamp: Utc::now(),
+        payload: serde_json::json!({ "resource": resource, "action": action, "id": id }),
+    };
+    tokio::spawn(async move {
+        let _ = http
+            .post(&url)
+            .header(HEADER_INTERNAL_TOKEN, token)
+            .json(&event)
+            .send()
+            .await;
+    });
+}
+
 // --- Alarms ---
 
 #[derive(Debug, Deserialize)]
@@ -301,6 +322,7 @@ async fn create_alarm(
     .bind(&now)
     .execute(&state.pool)
     .await?;
+    publish_planner_change(&state, "alarms", "create", id.clone());
     Ok((
         StatusCode::CREATED,
         Json(serde_json::json!({
@@ -349,6 +371,7 @@ async fn update_alarm(
         .execute(&state.pool)
         .await?;
 
+    publish_planner_change(&state, "alarms", "update", id.clone());
     Ok(Json(serde_json::json!({
         "id": id, "title": title, "trigger_at": trigger_at, "rrule": rrule, "enabled": enabled != 0, "updated_at": now
     })))
@@ -367,6 +390,7 @@ async fn delete_alarm(
     if res.rows_affected() == 0 {
         return Err(AppError::NotFound("alarm not found".into()));
     }
+    publish_planner_change(&state, "alarms", "delete", id);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -569,6 +593,7 @@ async fn create_schedule(
     .bind(&now)
     .execute(&state.pool)
     .await?;
+    publish_planner_change(&state, "schedules", "create", id.clone());
     Ok((
         StatusCode::CREATED,
         Json(serde_json::json!({
@@ -612,6 +637,7 @@ async fn update_schedule(
         .bind(&id)
         .execute(&state.pool)
         .await?;
+    publish_planner_change(&state, "schedules", "update", id.clone());
     Ok(Json(serde_json::json!({
         "id": id, "title": title, "description": description, "start_at": start_at, "end_at": end_at, "rrule": rrule
     })))
@@ -630,6 +656,7 @@ async fn delete_schedule(
     if res.rows_affected() == 0 {
         return Err(AppError::NotFound("schedule not found".into()));
     }
+    publish_planner_change(&state, "schedules", "delete", id);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -711,6 +738,7 @@ async fn create_task(
     .bind(&now)
     .execute(&state.pool)
     .await?;
+    publish_planner_change(&state, "tasks", "create", id.clone());
     Ok((
         StatusCode::CREATED,
         Json(serde_json::json!({
@@ -753,6 +781,7 @@ async fn update_task(
         .bind(&id)
         .execute(&state.pool)
         .await?;
+    publish_planner_change(&state, "tasks", "update", id.clone());
     Ok(Json(serde_json::json!({
         "id": id, "title": title, "priority": priority, "status": status, "due_at": due_at, "tags": tags
     })))
@@ -771,6 +800,7 @@ async fn delete_task(
     if res.rows_affected() == 0 {
         return Err(AppError::NotFound("task not found".into()));
     }
+    publish_planner_change(&state, "tasks", "delete", id);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -827,6 +857,7 @@ async fn create_todo(
         .bind(&now)
         .execute(&state.pool)
         .await?;
+    publish_planner_change(&state, "todos", "create", id.clone());
     Ok((StatusCode::CREATED, Json(serde_json::json!({ "id": id, "title": req.title.trim(), "done": false, "due_at": due_at }))))
 }
 
@@ -855,6 +886,7 @@ async fn update_todo(
         .bind(&id)
         .execute(&state.pool)
         .await?;
+    publish_planner_change(&state, "todos", "update", id.clone());
     Ok(Json(serde_json::json!({ "id": id, "title": title, "done": done != 0 })))
 }
 
@@ -871,6 +903,7 @@ async fn delete_todo(
     if res.rows_affected() == 0 {
         return Err(AppError::NotFound("todo not found".into()));
     }
+    publish_planner_change(&state, "todos", "delete", id);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -959,6 +992,7 @@ async fn create_goal(
     .bind(&now)
     .execute(&state.pool)
     .await?;
+    publish_planner_change(&state, "goals", "create", id.clone());
     Ok((StatusCode::CREATED, Json(serde_json::json!({
         "id": id, "title": req.title.trim(), "target_value": req.target_value,
         "current_value": req.current_value, "unit": req.unit, "deadline": req.deadline
@@ -991,6 +1025,7 @@ async fn update_goal(
         .bind(&id)
         .execute(&state.pool)
         .await?;
+    publish_planner_change(&state, "goals", "update", id.clone());
     Ok(Json(serde_json::json!({
         "id": id, "title": title, "target_value": target, "current_value": current, "deadline": deadline
     })))
@@ -1009,6 +1044,7 @@ async fn delete_goal(
     if res.rows_affected() == 0 {
         return Err(AppError::NotFound("goal not found".into()));
     }
+    publish_planner_change(&state, "goals", "delete", id);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -1123,6 +1159,7 @@ async fn create_note(
         .bind(&now)
         .execute(&state.pool)
         .await?;
+    publish_planner_change(&state, "notes", "create", id.clone());
     Ok((StatusCode::CREATED, Json(serde_json::json!({
         "id": id, "title": req.title.trim(), "body": req.body, "tags": req.tags, "pinned": req.pinned, "created_at": now
     }))))
@@ -1157,6 +1194,7 @@ async fn update_note(
         .bind(&id)
         .execute(&state.pool)
         .await?;
+    publish_planner_change(&state, "notes", "update", id.clone());
     Ok(Json(serde_json::json!({
         "id": id, "title": title, "body": body, "tags": tags, "pinned": pinned != 0, "updated_at": now
     })))
@@ -1175,6 +1213,7 @@ async fn delete_note(
     if res.rows_affected() == 0 {
         return Err(AppError::NotFound("note not found".into()));
     }
+    publish_planner_change(&state, "notes", "delete", id);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -1262,6 +1301,7 @@ async fn create_holiday(
         source: "manual".into(),
     };
     integrations::upsert_holidays(&state.pool, std::slice::from_ref(&entry)).await?;
+    publish_planner_change(&state, "holidays", "create", entry.date.clone());
     Ok((StatusCode::CREATED, Json(serde_json::to_value(entry).unwrap())))
 }
 
@@ -1283,6 +1323,7 @@ async fn sync_holidays(
         .feed_url
         .unwrap_or_else(|| state.config.planner.holiday_feed_url.clone());
     let result = integrations::sync_holidays_from_url(&state.http, &state.pool, &feed_url, &country, req.year).await?;
+    publish_planner_change(&state, "holidays", "sync", country);
     Ok(Json(result))
 }
 

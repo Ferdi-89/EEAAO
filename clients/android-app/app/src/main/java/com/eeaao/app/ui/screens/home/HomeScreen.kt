@@ -31,6 +31,7 @@ import com.eeaao.app.core.data.*
 import com.eeaao.app.core.theme.EeaaoColors
 import com.eeaao.app.core.util.Formatters
 import com.eeaao.app.ui.components.*
+import com.eeaao.app.ui.screens.planner.PlannerSection
 import java.time.LocalTime
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,7 +46,7 @@ fun HomeScreen(
     onToggleTodo: (TodoItem) -> Unit,
     onBumpGoal: (GoalItem, Double) -> Unit,
     onDecideApproval: (String, String) -> Unit,
-    onNavigatePlanner: () -> Unit,
+    onNavigatePlanner: (PlannerSection) -> Unit,
     onNavigateAi: () -> Unit,
     onNavigateMonitor: () -> Unit,
     onNavigateHub: () -> Unit,
@@ -187,7 +188,7 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(22.dp))
                         .background(Brush.linearGradient(listOf(Color(0xFF141E3A), Color(0xFF453FB0))))
-                        .clickable(onClick = onNavigatePlanner)
+                        .clickable { onNavigatePlanner(PlannerSection.Calendar) }
                         .padding(20.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -228,13 +229,31 @@ fun HomeScreen(
                 }
             }
 
+            // Core Modules Grid: Kalender, Alarm, Todo, Catatan (always 1-tap visible)
+            item(key = "modules") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ModuleShortcutTile(Icons.Outlined.CalendarMonth, "Kalender", "${uiState.schedules.size}", p.info, Modifier.weight(1f)) {
+                        onNavigatePlanner(PlannerSection.Calendar)
+                    }
+                    ModuleShortcutTile(Icons.Outlined.Alarm, "Alarm", "${uiState.alarms.count { it.enabled }}", p.warn, Modifier.weight(1f)) {
+                        onNavigatePlanner(PlannerSection.Alarm)
+                    }
+                    ModuleShortcutTile(Icons.Outlined.CheckBox, "Todo", "${uiState.todos.count { !it.done } + openTasks.size}", p.accent, Modifier.weight(1f)) {
+                        onNavigatePlanner(PlannerSection.Todo)
+                    }
+                    ModuleShortcutTile(Icons.Outlined.Description, "Catatan", "${uiState.notes.size}", p.ok, Modifier.weight(1f)) {
+                        onNavigatePlanner(PlannerSection.Notes)
+                    }
+                }
+            }
+
             // Quick Actions Carousel (1-tap command center)
             item(key = "actions") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    item { QuickActionChip(Icons.Outlined.AddTask, "Tugas", p.accent) { onQuickCapture("task") } }
-                    item { QuickActionChip(Icons.Outlined.AlarmAdd, "Alarm", p.warn) { onQuickCapture("alarm") } }
-                    item { QuickActionChip(Icons.Outlined.EditNote, "Catatan", p.ok) { onQuickCapture("note") } }
-                    item { QuickActionChip(Icons.Outlined.CheckBox, "Todo", p.info) { onQuickCapture("todo") } }
+                    item { QuickActionChip(Icons.Outlined.AddTask, "+ Tugas", p.accent) { onQuickCapture("task") } }
+                    item { QuickActionChip(Icons.Outlined.AlarmAdd, "+ Alarm", p.warn) { onQuickCapture("alarm") } }
+                    item { QuickActionChip(Icons.Outlined.EditNote, "+ Catatan", p.ok) { onQuickCapture("note") } }
+                    item { QuickActionChip(Icons.Outlined.CheckBox, "+ Todo", p.info) { onQuickCapture("todo") } }
                     item { QuickActionChip(Icons.Outlined.AutoAwesome, "Tanya AI", p.accent, onNavigateAi) }
                     item { QuickActionChip(Icons.Outlined.LocationOn, "Cari HP", p.err, onNavigateMonitor) }
                 }
@@ -243,8 +262,8 @@ fun HomeScreen(
             // KPI Strip (clickable)
             item(key = "kpis") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MiniKpiCard("Tugas Terbuka", openTasks.size.toString(), Icons.Outlined.TaskAlt, p.accent, Modifier.weight(1f).clickable(onClick = onNavigatePlanner))
-                    MiniKpiCard("Alarm Aktif", uiState.alarms.count { it.enabled }.toString(), Icons.Outlined.Alarm, p.warn, Modifier.weight(1f).clickable(onClick = onNavigatePlanner))
+                    MiniKpiCard("Tugas Terbuka", openTasks.size.toString(), Icons.Outlined.TaskAlt, p.accent, Modifier.weight(1f).clickable { onNavigatePlanner(PlannerSection.Todo) })
+                    MiniKpiCard("Alarm Aktif", uiState.alarms.count { it.enabled }.toString(), Icons.Outlined.Alarm, p.warn, Modifier.weight(1f).clickable { onNavigatePlanner(PlannerSection.Alarm) })
                     MiniKpiCard(
                         "Approval AI",
                         pendingApprovals.size.toString(),
@@ -303,7 +322,7 @@ fun HomeScreen(
             // Interactive Tasks Card
             item(key = "tasks") {
                 SoftCard {
-                    SectionHeader("Fokus Tugas", "Lihat semua", onNavigatePlanner)
+                    SectionHeader("Fokus Tugas", "Lihat semua", onAction = { onNavigatePlanner(PlannerSection.Todo) })
                     Spacer(Modifier.height(8.dp))
                     if (uiState.tasks.isEmpty()) {
                         EmptyState("Belum ada tugas. Ketuk chip + Tugas di atas.")
@@ -387,7 +406,7 @@ fun HomeScreen(
             // Active Goal Glance with live +1 bump
             uiState.goals.firstOrNull()?.let { g ->
                 item(key = "goal") {
-                    SoftCard {
+                    SoftCard(modifier = Modifier.clickable { onNavigatePlanner(PlannerSection.Goals) }) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Target Aktif", fontSize = 11.5.sp, color = p.textMuted, fontWeight = FontWeight.Medium)
@@ -405,6 +424,50 @@ fun HomeScreen(
                     }
                 }
             }
+
+            // Recent Notes Glance
+            if (uiState.notes.isNotEmpty()) {
+                item(key = "notes") {
+                    SoftCard {
+                        SectionHeader("Catatan Terbaru", "Lihat semua", onAction = { onNavigatePlanner(PlannerSection.Notes) })
+                        Spacer(Modifier.height(6.dp))
+                        uiState.notes.take(2).forEachIndexed { idx, n ->
+                            if (idx > 0) HairlineDivider(Modifier.padding(vertical = 8.dp))
+                            Column(Modifier.fillMaxWidth().clickable { onNavigatePlanner(PlannerSection.Notes) }) {
+                                Text(n.title, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (n.body.isNotBlank()) {
+                                    Text(n.body, fontSize = 12.sp, color = p.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModuleShortcutTile(
+    icon: ImageVector,
+    label: String,
+    count: String,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val p = EeaaoColors.current
+    SoftCard(modifier = modifier.clickable(onClick = onClick), padding = 10.dp, cornerRadius = 15.dp) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+            Box(
+                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(tint.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, maxLines = 1)
+            Text(count, fontSize = 10.5.sp, color = p.textMuted, maxLines = 1)
         }
     }
 }

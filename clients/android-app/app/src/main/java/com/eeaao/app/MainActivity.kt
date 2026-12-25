@@ -30,6 +30,7 @@ import com.eeaao.app.ui.screens.hub.HubScreen
 import com.eeaao.app.ui.screens.login.LoginScreen
 import com.eeaao.app.ui.screens.monitor.MonitorScreen
 import com.eeaao.app.ui.screens.planner.PlannerScreen
+import com.eeaao.app.ui.screens.planner.PlannerSection
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -111,6 +112,7 @@ private fun EeaaoRoot(container: AppContainer, session: SessionState) {
     }
 
     var activeTab by remember { mutableStateOf(AppTab.Home) }
+    var plannerSection by remember { mutableStateOf(PlannerSection.Calendar) }
     var quickCaptureKind by remember { mutableStateOf<String?>(null) }
     val wsConnected by container.ws.connected.collectAsState()
 
@@ -147,7 +149,10 @@ private fun EeaaoRoot(container: AppContainer, session: SessionState) {
                     onToggleTodo = { controller.toggleTodo(it) },
                     onBumpGoal = { g, v -> controller.updateGoalValue(g, v) },
                     onDecideApproval = { id, d -> controller.decideApproval(id, d) },
-                    onNavigatePlanner = { activeTab = AppTab.Planner },
+                    onNavigatePlanner = { sec ->
+                        plannerSection = sec
+                        activeTab = AppTab.Planner
+                    },
                     onNavigateAi = { activeTab = AppTab.AI },
                     onNavigateMonitor = { activeTab = AppTab.Monitor },
                     onNavigateHub = { activeTab = AppTab.Hub },
@@ -156,6 +161,8 @@ private fun EeaaoRoot(container: AppContainer, session: SessionState) {
                     container = container,
                     uiState = uiState,
                     controller = controller,
+                    selectedSection = plannerSection,
+                    onSelectSection = { plannerSection = it },
                     onRefresh = { controller.refreshAll(userInitiated = true) }
                 )
                 AppTab.AI -> AiStudioScreen(

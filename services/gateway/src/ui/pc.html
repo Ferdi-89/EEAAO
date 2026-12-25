@@ -6,88 +6,119 @@
 <title>EEAAO · Ruang kerja</title>
 <style>
 * {box-sizing:border-box}
-:root{font:15px/1.5 "Segoe UI",system-ui,sans-serif; color:#172238; background:#f6f7fb; --ink:#18233c; --muted:#606e86; --line:#e2e6f0; --brand:#504bd1; --tint:#efefff}
-body,h1,h2,p{margin:0}
+:root{font:15px/1.5 "Segoe UI",system-ui,sans-serif; color:#172238; background:#f6f7fb; --ink:#18233c; --muted:#606e86; --line:#e2e6f0; --brand:#504bd1; --tint:#efefff; --ok:#18745b; --ok-bg:#e6f6f0; --warn:#a15d00; --warn-bg:#fff5e0; --info:#2a58a8; --info-bg:#ebf2ff; --err:#b34031; --err-bg:#ffefed}
+body,h1,h2,h3,p{margin:0}
 button,input,textarea,select{font:inherit;color:inherit;min-width:0}
 button,select{cursor:pointer}
 button{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:transparent;border:0;border-radius:9px;padding:9px 12px;font-size:14px;font-weight:500}
 button:hover{background:#edf0f7}button:disabled{cursor:wait;opacity:.6}
 button.primary{color:white;background:var(--brand);font-weight:600}
 button.primary:hover{background:#403aae}
+button.soft{background:var(--tint);color:var(--brand);font-weight:600}
 :focus-visible{outline:3px solid #8884ec;outline-offset:2px}
-#workspace{min-height:100dvh;display:grid;grid-template-columns:232px minmax(0,1fr)}
-aside{background:#fff;border-right:1px solid var(--line);padding:30px 18px;display:flex;flex-direction:column;gap:36px;height:100dvh;position:sticky;top:0}
+#workspace{min-height:100dvh;display:grid;grid-template-columns:236px minmax(0,1fr)}
+aside{background:#fff;border-right:1px solid var(--line);padding:26px 16px;display:flex;flex-direction:column;gap:30px;height:100dvh;position:sticky;top:0}
 aside .ee-word{padding-left:10px}
-nav{display:grid;gap:5px}
-nav button{justify-content:start;padding:12px 15px;gap:14px;color:#53607a;text-align:left}
+nav{display:grid;gap:4px}
+nav button{justify-content:start;padding:11px 14px;gap:12px;color:#53607a;text-align:left}
 nav [aria-pressed=true]{background:var(--tint);color:var(--brand);font-weight:650}
 .caption{text-transform:uppercase;font-size:11px;font-weight:650;color:#707b94;letter-spacing:.12em;margin:0 0 7px 14px}
-#profile{margin-top:auto;border-top:1px solid var(--line);padding:18px 4px 0;display:flex;align-items:center;gap:10px}
+#profile{margin-top:auto;border-top:1px solid var(--line);padding:16px 4px 0;display:flex;align-items:center;gap:10px}
 #avatar{background:#dff4ec;color:#096754;border-radius:50%;flex:none;width:34px;height:34px;display:grid;place-items:center;font-weight:700}
 #name{overflow:hidden;text-overflow:ellipsis;font-size:14px;white-space:nowrap}
 #logout{margin-left:auto;padding:8px;color:var(--muted)}
-main{min-width:0;padding:clamp(24px,3.7vw,64px);width:100%;max-width:1550px;margin:0 auto}
+main{min-width:0;padding:clamp(22px,3.2vw,52px);width:100%;max-width:1550px;margin:0 auto}
 .row{display:flex;align-items:center;gap:10px}
-header{justify-content:space-between;margin-bottom:32px}
-h1{font-size:clamp(27px,2.6vw,38px);letter-spacing:-.045em;line-height:1.25}
-#date,#subtitle,small{color:var(--muted);font-size:14px}
-#date{margin-top:6px}
-#refresh{border:1px solid var(--line);background:white;color:var(--muted);padding:10px}
+header{justify-content:space-between;margin-bottom:24px;flex-wrap:wrap}
+h1{font-size:clamp(25px,2.4vw,36px);letter-spacing:-.04em;line-height:1.2}
+#date,#subtitle,small{color:var(--muted);font-size:13.5px}
+#date{margin-top:4px}
+#syncPill{font-size:12px;font-weight:600;padding:6px 11px;border-radius:999px;background:#eef1f7;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+#syncPill.on{background:var(--ok-bg);color:var(--ok)}
+#syncDot{width:7px;height:7px;border-radius:50%;background:#98a4b8}
+#syncPill.on #syncDot{background:var(--ok)}
+#refresh{border:1px solid var(--line);background:white;color:var(--muted);padding:9px}
 #refresh:hover{color:var(--brand)}
-#columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,33%);align-items:start;gap:24px}
+#columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,31%);align-items:start;gap:22px}
 article{background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 3px 10px #13295c04;min-width:0;overflow:hidden}
-.list-head{padding:23px 24px 18px}
+.list-head{padding:22px 24px 16px}
 h2{font-size:18px;font-weight:650;letter-spacing:-.02em}
+h3{font-size:15px;font-weight:650}
 #count{margin-left:auto;padding:3px 10px;background:var(--tint);border-radius:6px;color:var(--brand);font-weight:600;font-size:13px}
-#progress{width:100%;height:6px;background:#eceef7;border-radius:20px;overflow:hidden;margin-top:14px}
+#progress{width:100%;height:6px;background:#eceef7;border-radius:20px;overflow:hidden;margin-top:12px}
 #progress span{display:block;height:100%;background:#5b56d9;border-radius:20px}
-#add{margin:0 24px;padding:6px 8px 6px 14px;border:1px solid #d9deeb;border-radius:12px;box-shadow:0 2px 4px #1c2c5005}
+#add{margin:0 24px;padding:8px 10px 8px 14px;border:1px solid #d9deeb;border-radius:12px;box-shadow:0 2px 4px #1c2c5005;display:grid;gap:8px}
 #add:focus-within,#ask:focus-within{border-color:#7773e2;box-shadow:0 0 0 3px #5652d811}
-#add input,#add textarea,#ask textarea,#search{background:transparent;border:none;outline:none;width:100%;padding:8px 0}
+#add input,#add textarea,#search{background:transparent;border:none;outline:none;width:100%;padding:6px 0}
 #add textarea,#ask textarea{display:block;resize:vertical}
-#add select{flex:none;padding:5px;border:0;border-radius:6px;color:var(--muted);font-size:13px;background:#f4f6fa}
-#add button{padding:8px 12px;white-space:nowrap;flex:none}
-.tools{margin:20px 24px 4px;justify-content:space-between}
+#add select{flex:none;padding:6px 8px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:13px;background:#f4f6fa}
+#add input[type=datetime-local]{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#f4f6fa;font-size:13px}
+#add button{padding:8px 13px;white-space:nowrap;flex:none}
+.extra-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.extra-row[hidden],#body[hidden],#priority[hidden],#time[hidden],#endTime[hidden],#rrule[hidden],#noteTags[hidden],#cancelEdit[hidden],#calendarPane[hidden],#listPane[hidden]{display:none!important}
+.tools{margin:18px 24px 4px;justify-content:space-between}
 .tools button{font-size:13px;color:var(--muted);padding:6px 10px}
 .tools [aria-pressed=true]{background:var(--tint);color:var(--brand)}
-.find{width:clamp(95px,32%,210px);font-size:13px;color:var(--muted)}
+.find{width:clamp(110px,36%,240px);font-size:13px;color:var(--muted)}
 .find:focus-within{box-shadow:0 2px var(--brand)}
 .find svg{flex:none}
-#items{min-height:234px;padding:4px 24px 18px}
-.entry{padding:18px 0;border-top:1px solid #e9ecf4;display:flex;align-items:center;gap:12px;overflow-wrap:anywhere}
+#items{min-height:220px;padding:4px 24px 18px}
+.entry{padding:16px 0;border-top:1px solid #e9ecf4;display:flex;align-items:center;gap:12px;overflow-wrap:anywhere}
 .entry>span{flex:1;white-space:pre-wrap;min-width:0}
-.entry small{display:block;margin-top:5px}
+.entry small{display:block;margin-top:4px}
 .entry .done{text-decoration:line-through;color:#79849a}
+.entry .bigtime{font-size:22px;font-weight:750;letter-spacing:-.02em;line-height:1.1;margin-right:4px}
 .check{flex:none;width:20px;height:20px;border-radius:7px;border:1.5px solid #a3adc2;padding:1px}
 .check[aria-pressed=true]{background:#5854d7;color:#fff;border-color:#5854d7}
-.priority{font-size:11.5px;font-weight:600;padding:3px 9px;color:#516181;background:#f1f4fa;border-radius:6px}
-.high{background:#ffefed;color:#b34031}.low{background:#e6f6f0;color:#18745b}
-.delete{color:#7e899f;padding:6px}.delete:hover{color:#ae3940;background:#fff0ee}
-.empty{text-align:center;color:var(--muted);padding:62px 12px;font-size:14px}
-.empty svg{display:block;width:32px;height:32px;margin:0 auto 14px;color:#8885d7}
+.toggle{padding:5px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line);background:#f4f6fa;color:var(--muted)}
+.toggle.on{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.pill{font-size:11.5px;font-weight:600;padding:3px 9px;color:#516181;background:#f1f4fa;border-radius:6px;white-space:nowrap}
+.high{background:var(--err-bg);color:var(--err)}.low{background:var(--ok-bg);color:var(--ok)}.warn{background:var(--warn-bg);color:var(--warn)}.info{background:var(--info-bg);color:var(--info)}
+.act{color:#7e899f;padding:6px}.act:hover{color:var(--brand);background:var(--tint)}
+.delete{color:#7e899f;padding:6px}.delete:hover{color:var(--err);background:var(--err-bg)}
+.empty{text-align:center;color:var(--muted);padding:48px 12px;font-size:14px}
+/* Calendar month grid */
+#calendarPane{padding:0 24px 24px}
+.cal-bar{display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px;gap:8px;flex-wrap:wrap}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal-dow{text-align:center;font-size:11.5px;font-weight:650;color:var(--muted);padding:4px 0}
+.cal-dow.sun{color:var(--err)}
+.cal-cell{min-height:66px;border:1px solid var(--line);border-radius:11px;padding:6px 7px;background:#fff;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px;font-size:13px;font-weight:600;text-align:left}
+.cal-cell:hover{border-color:#b5b3ec;background:#fafaff}
+.cal-cell.other{opacity:.35}
+.cal-cell.today{border-color:var(--brand);background:var(--tint);color:var(--brand)}
+.cal-cell.sel{background:var(--brand);border-color:var(--brand);color:#fff}
+.cal-dots{display:flex;gap:4px;flex-wrap:wrap;margin-top:auto}
+.dot{width:6px;height:6px;border-radius:50%}
+.dot.sch{background:var(--info)}.dot.alm{background:var(--warn)}.dot.tsk{background:var(--ok)}.dot.hol{background:var(--err)}
+.cal-cell.sel .dot{outline:1px solid #fff8}
+.cal-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:10px 0 16px}
+.cal-legend span{display:inline-flex;align-items:center;gap:5px}
+.day-detail{border-top:1px solid var(--line);padding-top:14px}
+.day-item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eff2f8}
+.stripe{width:4px;height:30px;border-radius:4px;flex:none}
 #assistant{display:flex;flex-direction:column;min-height:440px}
-.ai-intro{padding:23px;background:radial-gradient(ellipse at top right,#e4e1ff,transparent 70%),linear-gradient(0deg,#fff,#f0f3ff)}
+.ai-intro{padding:22px;background:radial-gradient(ellipse at top right,#e4e1ff,transparent 70%),linear-gradient(0deg,#fff,#f0f3ff)}
 .ai-intro span{width:34px;height:34px;background:var(--brand);color:#fff;display:grid;place-items:center;border-radius:11px}
-.ai-intro p{margin:18px 0 0;color:#535d78;font-size:14px}
-#suggestions{padding:0 22px 24px;display:grid;gap:10px}
+.ai-intro p{margin:14px 0 0;color:#535d78;font-size:14px}
+#suggestions{padding:0 20px 20px;display:grid;gap:9px}
 #suggestions button{border:1px solid var(--line);font-size:13px;text-align:left;justify-content:space-between}
 #suggestions button:after{content:'↗';color:var(--brand)}
 #messages{max-height:45vh;overflow:auto;padding:0 20px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 #messages p{margin:12px 0}.question{background:var(--tint);padding:10px 14px;border-radius:14px 14px 4px 14px}
 #ask{border:1px solid #d9deeb;border-radius:14px;padding:5px 12px 10px;margin:auto 18px 18px;display:flex;align-items:end;gap:8px;font-size:14px}
 #ask button{padding:9px;border-radius:10px;flex:none}
-#error:not(:empty){padding:14px 18px;background:#ffefed;color:#9c3427;border-radius:10px;margin-bottom:20px}
-@media(max-width:1200px){#workspace{grid-template-columns:190px minmax(0,1fr)}main{padding:26px}#columns{gap:16px}.tools{flex-wrap:wrap}.tools .find{width:100%}aside{padding-inline:12px}}
+#error:not(:empty){padding:12px 16px;background:var(--err-bg);color:var(--err);border-radius:10px;margin-bottom:18px}
+@media(max-width:1200px){#workspace{grid-template-columns:196px minmax(0,1fr)}main{padding:24px}#columns{gap:16px}.tools{flex-wrap:wrap}.tools .find{width:100%}aside{padding-inline:12px}}
 @media(max-width:1040px){#columns{grid-template-columns:minmax(0,1fr)}#assistant{min-height:0}#suggestions{display:flex;flex-wrap:wrap}}
 @media(max-width:740px){
-  #workspace{display:block}aside{position:static;height:auto;padding:16px;display:grid;grid-template-columns:auto 1fr;gap:18px;border:0;border-bottom:1px solid var(--line)}
-  aside .ee-word{padding:0;font-size:15px}.caption{display:none}nav{grid-column:1/-1;display:flex;justify-content:space-around;gap:0}
-  nav button{flex-direction:column;font-size:12px;gap:4px;padding:9px;flex:1;white-space:nowrap}
+  #workspace{display:block}aside{position:static;height:auto;padding:14px;display:grid;grid-template-columns:auto 1fr;gap:14px;border:0;border-bottom:1px solid var(--line)}
+  aside .ee-word{padding:0;font-size:15px}.caption{display:none}nav{grid-column:1/-1;display:flex;justify-content:space-between;gap:2px;overflow-x:auto}
+  nav button{flex-direction:column;font-size:11.5px;gap:3px;padding:8px 6px;flex:1;white-space:nowrap;min-width:60px}
   #profile{grid-row:1;grid-column:2;border:none;padding:0;justify-self:end;min-width:0}
-  #name{max-width:22vw}main{padding:24px 14px}header{margin-bottom:20px}
-  .list-head{padding:18px 14px}#add,.tools{margin-inline:12px}#items{padding-inline:14px}
-  #add .row{flex-wrap:wrap}#title{flex:1 0 100%;}#add select{margin-right:auto}#add button{margin-left:auto}
-  .entry{gap:8px}.tools button{padding-inline:7px}
+  #name{max-width:22vw}main{padding:20px 12px}header{margin-bottom:18px}
+  .list-head{padding:18px 14px}#add,.tools{margin-inline:12px}#items,#calendarPane{padding-inline:12px}
+  .cal-cell{min-height:48px;padding:4px}
 }
 </style>
 <link rel="stylesheet" href="/assets/identity.css">
@@ -99,7 +130,7 @@ h2{font-size:18px;font-weight:650;letter-spacing:-.02em}
     <img src="/assets/orbit.svg" alt="" width="660" height="480">
     <div>
       <strong>Satu tempat untuk<br>rencana hari ini.</strong>
-      <p>Susun tugas, simpan ide, dan atur pengingat bersama asisten AI.</p>
+      <p>Kalender, alarm, todo, catatan, dan tugas yang selalu tersinkron lintas perangkat.</p>
     </div>
   </div>
   <div class="ee-auth">
@@ -125,51 +156,92 @@ h2{font-size:18px;font-weight:650;letter-spacing:-.02em}
     <div class="ee-word"><span class="ee-mark" aria-hidden="true"></span>EEAAO</div>
     <nav aria-label="Ruang kerja">
       <div class="caption">Ruang kerja</div>
-      <button data-kind="tasks" aria-pressed="true"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12l5 5L21 5M20 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>Tugas</button>
-      <button data-kind="todos" aria-pressed="false"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1"/></svg>Daftar cek</button>
-      <button data-kind="notes" aria-pressed="false"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 3h12a2 2 0 012 2v10l-6 6H6a2 2 0 01-2-2V5a2 2 0 012-2M14 21v-6h6M8 8h8M8 12h4"/></svg>Catatan</button>
-      <button data-kind="alarms" aria-pressed="false"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 14a8 8 0 11-16 0 8 8 0 0116 0M12 10v4l3 2M3 6l3-3m12 0 3 3"/></svg>Alarm</button>
+      <button data-kind="calendar" aria-pressed="true"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>Kalender</button>
+      <button data-kind="alarms" aria-pressed="false"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M20 14a8 8 0 11-16 0 8 8 0 0116 0M12 10v4l3 2M3 6l3-3m12 0 3 3"/></svg>Alarm</button>
+      <button data-kind="todos" aria-pressed="false"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1"/></svg>Todo</button>
+      <button data-kind="notes" aria-pressed="false"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h12a2 2 0 012 2v10l-6 6H6a2 2 0 01-2-2V5a2 2 0 012-2M14 21v-6h6M8 8h8M8 12h4"/></svg>Catatan</button>
+      <button data-kind="tasks" aria-pressed="false"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 12l5 5L21 5M20 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>Tugas</button>
     </nav>
     <div id="profile"><span id="avatar"></span><strong id="name"></strong>
-      <button id="logout" title="Keluar" aria-label="Keluar"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-4-4 4 4-4 4"/></svg></button>
+      <button id="logout" title="Keluar" aria-label="Keluar"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M10 4H4v16h6m-1-8h12m-4-4 4 4-4 4"/></svg></button>
     </div>
   </aside>
   <main>
     <header class="row">
-      <div><h1 id="sectionName">Tugas saya</h1><div id="date"></div></div>
-      <button id="refresh" class="row" title="Perbarui" aria-label="Perbarui"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 11a8 8 0 0114-5l2 2m0-5v5h-5M20 13a8 8 0 01-14 5l-2-2m0 5v-5h5"/></svg></button>
+      <div><h1 id="sectionName">Kalender</h1><div id="date"></div></div>
+      <div class="row">
+        <span id="syncPill"><span id="syncDot"></span><span id="syncText">Menghubungkan…</span></span>
+        <button id="refresh" class="row" title="Sinkronkan ulang" aria-label="Sinkronkan ulang"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 11a8 8 0 0114-5l2 2m0-5v5h-5M20 13a8 8 0 01-14 5l-2-2m0 5v-5h5"/></svg></button>
+      </div>
     </header>
     <div id="error" role="alert"></div>
     <div id="columns">
       <article>
         <div class="list-head">
-          <div class="row"><h2 id="listTitle">Progres tugas</h2><span id="count">—</span></div>
-          <div id="progress"><span id="bar"></span></div>
+          <div class="row"><h2 id="listTitle">Agenda &amp; Kalender</h2><span id="count">—</span></div>
+          <div id="progress" hidden><span id="bar"></span></div>
         </div>
         <form id="add">
           <div class="row">
-            <input id="title" aria-label="Judul" placeholder="Tulis tugas baru…" required>
-            <select id="priority" aria-label="Prioritas"><option value="low">Rendah</option><option value="medium" selected>Sedang</option><option value="high">Tinggi</option></select>
-            <button class="primary" title="Tambahkan">＋ Tambah</button>
+            <input id="title" aria-label="Judul" placeholder="Tambah jadwal baru…" required>
+            <button type="button" id="cancelEdit" class="soft" hidden>Batal</button>
+            <button class="primary" id="addBtn" title="Simpan">＋ Tambah</button>
           </div>
-          <textarea id="body" aria-label="Isi catatan" placeholder="Isi catatan" hidden></textarea>
-          <input id="time" aria-label="Waktu alarm" type="datetime-local" hidden>
+          <textarea id="body" aria-label="Isi catatan" placeholder="Isi catatan…" rows="3" hidden></textarea>
+          <div class="extra-row" id="extraRow">
+            <select id="priority" aria-label="Prioritas" hidden><option value="low">Rendah</option><option value="medium" selected>Sedang</option><option value="high">Tinggi</option></select>
+            <input id="noteTags" placeholder="Tag (pisah koma)" hidden style="max-width:190px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#f4f6fa">
+            <input id="time" aria-label="Waktu mulai" type="datetime-local">
+            <input id="endTime" aria-label="Waktu selesai" type="datetime-local">
+            <select id="rrule" aria-label="Pengulangan">
+              <option value="">Sekali</option>
+              <option value="FREQ=DAILY">Setiap hari</option>
+              <option value="FREQ=WEEKLY">Mingguan</option>
+              <option value="FREQ=MONTHLY">Bulanan</option>
+            </select>
+          </div>
         </form>
-        <div class="tools row">
-          <div id="filters"><button data-status="all" aria-pressed="true">Semua</button><button data-status="open">Aktif</button><button data-status="done">Selesai</button></div>
-          <label class="row find"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M17 10a7 7 0 11-14 0 7 7 0 0114 0m-2 5 6 6"/></svg><input id="search" type="search" aria-label="Cari" placeholder="Cari…"></label>
+
+        <div id="calendarPane">
+          <div class="cal-bar">
+            <div class="row">
+              <button type="button" id="prevMonth" aria-label="Bulan sebelumnya">‹</button>
+              <h3 id="calMonthLabel"></h3>
+              <button type="button" id="nextMonth" aria-label="Bulan berikutnya">›</button>
+            </div>
+            <button type="button" class="soft" id="goToday">Hari Ini</button>
+          </div>
+          <div class="cal-grid" id="calGrid"></div>
+          <div class="cal-legend">
+            <span><i class="dot sch"></i>Jadwal</span>
+            <span><i class="dot alm"></i>Alarm</span>
+            <span><i class="dot tsk"></i>Tugas</span>
+            <span><i class="dot hol"></i>Libur Nasional</span>
+          </div>
+          <div class="day-detail">
+            <h3 id="dayTitle" style="margin-bottom:8px"></h3>
+            <div id="dayItems"></div>
+          </div>
         </div>
-        <div id="items" aria-live="polite"></div>
+
+        <div id="listPane" hidden>
+          <div class="tools row">
+            <div id="filters" hidden><button data-status="all" aria-pressed="true">Semua</button><button data-status="open">Aktif</button><button data-status="done">Selesai</button></div>
+            <label class="row find"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M17 10a7 7 0 11-14 0 7 7 0 0114 0m-2 5 6 6"/></svg><input id="search" type="search" aria-label="Cari" placeholder="Cari…"></label>
+          </div>
+          <div id="items" aria-live="polite"></div>
+        </div>
       </article>
+
       <article id="assistant">
         <div class="ai-intro">
-          <div class="row"><span><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m11 2 2.5 7.5L21 12l-7.5 2.5L11 22l-2.5-7.5L1 12l7.5-2.5L11 2ZM20 2v5m-2.5-2.5h5"/></svg></span><h2>Asisten AI</h2></div>
+          <div class="row"><span><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m11 2 2.5 7.5L21 12l-7.5 2.5L11 22l-2.5-7.5L1 12l7.5-2.5L11 2ZM20 2v5m-2.5-2.5h5"/></svg></span><h2>Asisten AI</h2></div>
           <p id="intro">Apa yang ingin Anda kerjakan hari ini?</p>
         </div>
-        <div id="suggestions"><button>Susun prioritas tugas saya</button><button>Ringkas agenda hari ini</button><button>Bantu buat rencana mingguan</button></div>
+        <div id="suggestions"><button>Susun prioritas tugas saya</button><button>Ringkas agenda hari ini</button><button>Buatkan catatan ide baru</button></div>
         <div id="messages" role="log"></div>
         <form id="ask"><textarea id="prompt" aria-label="Pesan" placeholder="Tanya asisten…" required></textarea>
-          <button class="primary" title="Kirim" aria-label="Kirim"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+          <button class="primary" title="Kirim" aria-label="Kirim"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
         </form>
       </article>
     </div>
@@ -179,19 +251,45 @@ h2{font-size:18px;font-weight:650;letter-spacing:-.02em}
 const $ = id => document.getElementById(id);
 const storageKey = 'eeaao_pc_token';
 let token = sessionStorage.getItem(storageKey);
-let register = false, inviteRequired = false, kind = 'tasks', revision = 0;
+let register = false, inviteRequired = false, kind = 'calendar', filter = 'all', editingNoteId = null;
+let ws = null, wsTimer = null, searchTimer = null;
+const data = { schedules: [], alarms: [], todos: [], notes: [], tasks: [], holidays: [] };
+let noteResults = null;
+const today = new Date();
+let selectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+let visibleMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 const historyLog = [];
+const monthsId = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const rruleLabel = r => !r ? 'Sekali' : /DAILY/i.test(r) ? 'Setiap hari' : /WEEKLY/i.test(r) ? 'Mingguan' : /MONTHLY/i.test(r) ? 'Bulanan' : r;
+const dayKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const localDateOf = iso => { if (!iso) return null; if (iso.length === 10) return new Date(iso + 'T00:00:00'); const d = new Date(iso); return isNaN(d) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+const matchesRrule = (iso, rrule, target) => {
+  const anchor = localDateOf(iso);
+  if (!anchor) return false;
+  if (dayKey(anchor) === dayKey(target)) return true;
+  if (!rrule || target < anchor) return false;
+  if (/DAILY/i.test(rrule)) return true;
+  if (/WEEKLY/i.test(rrule)) return target.getDay() === anchor.getDay();
+  if (/MONTHLY/i.test(rrule)) return target.getDate() === anchor.getDate();
+  if (/YEARLY/i.test(rrule)) return target.getMonth() === anchor.getMonth() && target.getDate() === anchor.getDate();
+  return false;
+};
+
 $('showPass').onchange = () => { $('pass').type = $('showPass').checked ? 'text' : 'password'; };
 function exit() {
+  if (wsTimer) clearTimeout(wsTimer);
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
   sessionStorage.removeItem(storageKey);
   location.replace('/pc');
 }
-async function api(path, data, method = data ? 'POST' : 'GET') {
+async function api(path, bodyData, method = bodyData !== undefined ? 'POST' : 'GET') {
   const headers = {'Content-Type':'application/json'};
   if (token) headers.Authorization = 'Bearer ' + token;
-  const res = await fetch('/api/v1/' + path, {method, headers, body:JSON.stringify(data)});
+  const opts = {method, headers};
+  if (bodyData !== undefined && method !== 'GET' && method !== 'DELETE') opts.body = JSON.stringify(bodyData);
+  const res = await fetch('/api/v1/' + path, opts);
   if (res.status === 401 && token) exit();
-  if (res.status === 204) return;
+  if (res.status === 204) return null;
   const result = await res.json().catch(() => null);
   if (!res.ok) throw Error(result?.error?.message || 'Permintaan gagal (' + res.status + ')');
   return result;
@@ -204,19 +302,40 @@ async function run(action, button) {
   finally { if (button) button.disabled = false; }
 }
 function form(id, action) {
-  $(id).onsubmit = event => {
-    event.preventDefault();
-    run(action, event.submitter);
+  $(id).onsubmit = event => { event.preventDefault(); run(action, event.submitter); };
+}
+
+function connectSyncWs() {
+  if (wsTimer) { clearTimeout(wsTimer); wsTimer = null; }
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  if (!token) return;
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/api/v1/ws?token=${encodeURIComponent(token)}`);
+  ws.onopen = () => { $('syncPill').classList.add('on'); $('syncText').textContent = 'Tersinkron'; };
+  ws.onclose = () => {
+    $('syncPill').classList.remove('on');
+    $('syncText').textContent = 'Menghubungkan…';
+    if (token) wsTimer = setTimeout(connectSyncWs, 5000);
+  };
+  ws.onmessage = ev => {
+    try {
+      const evt = JSON.parse(ev.data);
+      if (evt.topic === 'planner.changed' && !document.hidden) loadAll().catch(() => {});
+    } catch {}
   };
 }
+
 function enter(profile) {
   $('name').textContent = profile.display_name || profile.username || profile.subject;
   $('access').hidden = true;
   $('avatar').textContent = $('name').textContent.slice(0,1).toUpperCase();
   $('workspace').hidden = $('name').hidden = $('logout').hidden = false;
   $('date').textContent = new Date().toLocaleDateString('id-ID',{dateStyle:'full'});
-  return load();
+  connectSyncWs();
+  applyKindUi();
+  return loadAll();
 }
+
 $('mode').onclick = () => {
   register = !register;
   ($('access').hidden ? $('error') : $('authError')).textContent = '';
@@ -241,143 +360,294 @@ form('login', async () => {
   await enter(profile);
 });
 $('logout').onclick = () => api('auth/logout',{}).catch(() => {}).finally(exit);
-let entries = [], filter = 'all';
-const drafts = {};
-const kinds = {
-  tasks:['Tugas saya','Progres tugas','Tulis tugas baru…'],
-  todos:['Daftar cek','Progres daftar','Tambah butir…'],
-  notes:['Catatan','Semua catatan','Judul catatan…'],
-  alarms:['Alarm','Pengingat','Nama pengingat…']
+
+const meta = {
+  calendar: ['Kalender','Agenda & Jadwal','Tambah jadwal baru…'],
+  alarms: ['Alarm','Daftar Alarm','Nama alarm…'],
+  todos: ['Todo','Checklist Todo','Tambah butir todo…'],
+  notes: ['Catatan','Catatan & Pencarian FTS5','Judul catatan…'],
+  tasks: ['Tugas','Daftar Tugas','Tulis tugas baru…']
 };
-const taskList = () => kind === 'tasks' || kind === 'todos';
-const completed = row => kind === 'todos' ? row.done : row.status === 'done';
-const url = row => 'planner/' + kind + '/' + encodeURIComponent(row.id);
-const checkMark = '<svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
-function paint() {
+function applyKindUi() {
+  [$('sectionName').textContent,$('listTitle').textContent,$('title').placeholder] = meta[kind];
+  $('calendarPane').hidden = kind !== 'calendar';
+  $('listPane').hidden = kind === 'calendar';
+  $('priority').hidden = kind !== 'tasks';
+  $('body').hidden = $('noteTags').hidden = kind !== 'notes';
+  $('time').hidden = !(kind === 'alarms' || kind === 'calendar');
+  $('time').required = kind === 'alarms' || kind === 'calendar';
+  $('endTime').hidden = kind !== 'calendar';
+  $('rrule').hidden = !(kind === 'alarms' || kind === 'calendar');
+  $('progress').hidden = $('filters').hidden = !(kind === 'tasks' || kind === 'todos');
+  $('extraRow').hidden = kind === 'todos';
+  if (kind !== 'notes') clearNoteEdit();
+  $('search').placeholder = kind === 'notes' ? 'Cari catatan (FTS5)…' : 'Cari…';
+}
+function clearNoteEdit() {
+  editingNoteId = null;
+  $('cancelEdit').hidden = true;
+  $('addBtn').textContent = '＋ Tambah';
+}
+$('cancelEdit').onclick = () => {
+  clearNoteEdit();
+  $('title').value = ''; $('body').value = ''; $('noteTags').value = '';
+};
+
+async function loadAll() {
+  const [schedules, alarms, todos, notes, tasks, holidays] = await Promise.all([
+    api('planner/schedules'),
+    api('planner/alarms'),
+    api('planner/todos'),
+    api('planner/notes'),
+    api('planner/tasks'),
+    api('planner/holidays')
+  ]);
+  Object.assign(data, { schedules, alarms, todos, notes, tasks, holidays });
+  render();
+}
+
+function renderCalendar() {
+  $('count').textContent = data.schedules.length + ' jadwal · ' + data.holidays.length + ' libur';
+  const y = visibleMonth.getFullYear(), m = visibleMonth.getMonth();
+  $('calMonthLabel').textContent = monthsId[m] + ' ' + y;
+  const grid = $('calGrid');
+  grid.replaceChildren();
+  ['Sen','Sel','Rab','Kam','Jum','Sab','Min'].forEach((d, idx) => {
+    const el = document.createElement('div');
+    el.className = 'cal-dow' + (idx === 6 ? ' sun' : '');
+    el.textContent = d;
+    grid.append(el);
+  });
+  const firstDow = (new Date(y, m, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const totalCells = Math.ceil((firstDow + daysInMonth) / 7) * 7;
+  for (let i = 0; i < totalCells; i++) {
+    const cellDate = new Date(y, m, i - firstDow + 1);
+    const inMonth = cellDate.getMonth() === m;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cal-cell'
+      + (inMonth ? '' : ' other')
+      + (dayKey(cellDate) === dayKey(today) ? ' today' : '')
+      + (dayKey(cellDate) === dayKey(selectedDate) ? ' sel' : '');
+    const num = document.createElement('span');
+    num.textContent = String(cellDate.getDate());
+    const dots = document.createElement('div');
+    dots.className = 'cal-dots';
+    if (data.schedules.some(s => matchesRrule(s.start_at, s.rrule, cellDate))) dots.append(Object.assign(document.createElement('i'), {className:'dot sch'}));
+    if (data.alarms.some(a => matchesRrule(a.trigger_at, a.rrule, cellDate))) dots.append(Object.assign(document.createElement('i'), {className:'dot alm'}));
+    if (data.tasks.some(t => dayKey(localDateOf(t.due_at) || new Date(0)) === dayKey(cellDate))) dots.append(Object.assign(document.createElement('i'), {className:'dot tsk'}));
+    if (data.holidays.some(h => h.date === dayKey(cellDate))) dots.append(Object.assign(document.createElement('i'), {className:'dot hol'}));
+    btn.append(num, dots);
+    btn.onclick = () => { selectedDate = cellDate; visibleMonth = new Date(cellDate.getFullYear(), cellDate.getMonth(), 1); renderCalendar(); };
+    grid.append(btn);
+  }
+  $('dayTitle').textContent = selectedDate.toLocaleDateString('id-ID', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+  const box = $('dayItems');
+  box.replaceChildren();
+  const hols = data.holidays.filter(h => h.date === dayKey(selectedDate));
+  const schs = data.schedules.filter(s => matchesRrule(s.start_at, s.rrule, selectedDate));
+  const alms = data.alarms.filter(a => matchesRrule(a.trigger_at, a.rrule, selectedDate));
+  const tsks = data.tasks.filter(t => dayKey(localDateOf(t.due_at) || new Date(0)) === dayKey(selectedDate));
+  hols.forEach(h => {
+    const row = document.createElement('div'); row.className = 'day-item';
+    row.innerHTML = '<span class="stripe" style="background:var(--err)"></span>';
+    const info = document.createElement('span'); info.style.flex = '1'; info.innerHTML = '<strong></strong><br><small>Libur Nasional</small>';
+    info.querySelector('strong').textContent = h.name;
+    row.append(info); box.append(row);
+  });
+  schs.forEach(s => {
+    const row = document.createElement('div'); row.className = 'day-item';
+    row.innerHTML = '<span class="stripe" style="background:var(--info)"></span>';
+    const info = document.createElement('span'); info.style.flex = '1';
+    const t = document.createElement('strong'); t.textContent = s.title;
+    const sub = document.createElement('small');
+    sub.textContent = new Date(s.start_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}) + (s.end_at ? '–' + new Date(s.end_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}) : '') + ' · ' + rruleLabel(s.rrule);
+    info.append(t, document.createElement('br'), sub);
+    const del = makeDeleteBtn('Hapus jadwal', () => deleteEntry('planner/schedules/' + encodeURIComponent(s.id), s.title));
+    row.append(info, del); box.append(row);
+  });
+  alms.forEach(a => {
+    const row = document.createElement('div'); row.className = 'day-item';
+    row.innerHTML = '<span class="stripe" style="background:var(--warn)"></span>';
+    const info = document.createElement('span'); info.style.flex = '1';
+    const t = document.createElement('strong'); t.textContent = 'Alarm · ' + a.title;
+    const sub = document.createElement('small'); sub.textContent = new Date(a.trigger_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}) + ' · ' + rruleLabel(a.rrule);
+    info.append(t, document.createElement('br'), sub);
+    const tog = document.createElement('button'); tog.className = 'toggle' + (a.enabled ? ' on' : ''); tog.textContent = a.enabled ? 'Aktif' : 'Nonaktif';
+    tog.onclick = () => run(async () => { await api('planner/alarms/' + encodeURIComponent(a.id), {enabled:!a.enabled}, 'PATCH'); await loadAll(); }, tog);
+    row.append(info, tog); box.append(row);
+  });
+  tsks.forEach(t => {
+    const row = document.createElement('div'); row.className = 'day-item';
+    row.innerHTML = '<span class="stripe" style="background:var(--ok)"></span>';
+    const info = document.createElement('span'); info.style.flex = '1';
+    const lbl = document.createElement('strong'); lbl.textContent = t.title;
+    const sub = document.createElement('small'); sub.textContent = 'Tugas · ' + t.priority + ' · ' + t.status;
+    info.append(lbl, document.createElement('br'), sub);
+    row.append(info); box.append(row);
+  });
+  if (!box.children.length) box.innerHTML = '<div class="empty">Tidak ada jadwal di tanggal ini. Tambahkan di atas.</div>';
+}
+
+function makeDeleteBtn(ariaLabel, fn) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'delete'; b.title = 'Hapus'; b.setAttribute('aria-label', ariaLabel);
+  b.innerHTML = '<svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>';
+  b.onclick = fn;
+  return b;
+}
+function deleteEntry(path, label) {
+  if (!confirm('Hapus “' + label + '”?')) return;
+  run(async () => { await api(path, undefined, 'DELETE'); await loadAll(); });
+}
+
+function renderList() {
   const list = $('items');
-  const done = entries.filter(completed).length;
-  $('count').textContent = taskList() ? done + ' dari ' + entries.length + ' selesai' : entries.length + ' entri';
-  $('bar').style.width = (entries.length ? done / entries.length * 100 : 0) + '%';
   list.replaceChildren();
-  const search = $('search').value.toLowerCase().trim();
-  for (const row of entries) {
-    if (filter !== 'all' && completed(row) !== (filter === 'done')) continue;
-    if (!(row.title + ' ' + (row.body || '')).toLowerCase().includes(search)) continue;
+  const q = $('search').value.toLowerCase().trim();
+  const rows = kind === 'notes' && noteResults !== null ? noteResults : data[kind];
+  const isCheck = kind === 'tasks' || kind === 'todos';
+  const isDone = r => kind === 'todos' ? r.done : r.status === 'done';
+  if (isCheck) {
+    const done = rows.filter(isDone).length;
+    $('count').textContent = done + ' dari ' + rows.length + ' selesai';
+    $('bar').style.width = (rows.length ? done / rows.length * 100 : 0) + '%';
+  } else {
+    $('count').textContent = rows.length + ' entri';
+  }
+  for (const row of rows) {
+    if (isCheck && filter !== 'all' && isDone(row) !== (filter === 'done')) continue;
+    if (kind !== 'notes' && q && !(row.title + ' ' + (row.body || '') + ' ' + (row.tags || '')).toLowerCase().includes(q)) continue;
     const item = document.createElement('div');
     item.className = 'entry';
+    if (isCheck) {
+      const done = isDone(row);
+      const chk = document.createElement('button');
+      chk.type = 'button'; chk.className = 'check'; chk.setAttribute('aria-pressed', String(done));
+      if (done) chk.innerHTML = '<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path d="m5 12 4 4L19 6"/></svg>';
+      chk.onclick = () => run(async () => {
+        await api('planner/' + kind + '/' + encodeURIComponent(row.id), kind === 'todos' ? {done:!done} : {status:done ? 'pending' : 'done'}, 'PATCH');
+        await loadAll();
+      }, chk);
+      item.append(chk);
+    }
+    if (kind === 'alarms') {
+      const bt = document.createElement('span'); bt.className = 'bigtime';
+      bt.textContent = new Date(row.trigger_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+      bt.style.flex = 'none';
+      item.append(bt);
+    }
     const text = document.createElement('span');
     text.textContent = row.title;
-    if (row.body || row.trigger_at) {
-      const details = document.createElement('small');
-      details.textContent = row.trigger_at ? new Date(row.trigger_at).toLocaleString('id-ID') : row.body;
-      text.append(details);
+    if (isCheck && isDone(row)) text.className = 'done';
+    if (kind === 'notes' && (row.body || row.tags)) {
+      const sub = document.createElement('small');
+      sub.textContent = [row.body, row.tags ? '#' + row.tags.split(',').map(s=>s.trim()).filter(Boolean).join(' #') : ''].filter(Boolean).join('\n');
+      text.append(sub);
     }
-    if (taskList()) {
-      const done = completed(row);
-      if (done) text.className = 'done';
-      const button = document.createElement('button');
-      button.className = 'check';
-      button.setAttribute('aria-pressed',String(done));
-      button.title = done ? 'Buka lagi' : 'Tandai selesai';
-      button.setAttribute('aria-label',button.title + ' · ' + row.title);
-      if (done) button.innerHTML = checkMark;
-      button.onclick = () => run(async () => {
-        const update = kind === 'todos' ? {done:!done} : {status:done ? 'pending' : 'done'};
-        await api(url(row), update, 'PATCH');
-        await load();
-      },button);
-      item.append(button);
+    if (kind === 'alarms') {
+      const sub = document.createElement('small');
+      sub.textContent = new Date(row.trigger_at).toLocaleDateString('id-ID') + ' · ' + rruleLabel(row.rrule);
+      text.append(sub);
     }
     item.append(text);
-    if (kind === 'tasks' && !completed(row)) {
-      const label = document.createElement('div');
-      label.className = 'priority ' + (['high','low'].includes(row.priority) ? row.priority : '');
-      label.textContent = row.priority === 'high' ? 'Tinggi' : row.priority === 'low' ? 'Rendah' : 'Sedang';
-      item.append(label);
+    if (kind === 'tasks' && !isDone(row)) {
+      const badge = document.createElement('span');
+      badge.className = 'pill ' + (['high','low'].includes(row.priority) ? row.priority : '');
+      badge.textContent = row.priority === 'high' ? 'Tinggi' : row.priority === 'low' ? 'Rendah' : 'Sedang';
+      item.append(badge);
     }
-    const remove = document.createElement('button');
-    remove.title = 'Hapus';
-    remove.setAttribute('aria-label','Hapus ' + row.title);
-    remove.className = 'delete';
-    remove.innerHTML = '<svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>';
-    remove.onclick = () => run(async () => {
-      if (!confirm('Hapus “' + row.title + '”?')) return;
-      await api(url(row),undefined,'DELETE');
-      await load();
-    },remove);
-    item.append(remove);
+    if (kind === 'alarms') {
+      const tog = document.createElement('button');
+      tog.type = 'button'; tog.className = 'toggle' + (row.enabled ? ' on' : '');
+      tog.textContent = row.enabled ? 'Aktif' : 'Nonaktif';
+      tog.onclick = () => run(async () => { await api('planner/alarms/' + encodeURIComponent(row.id), {enabled:!row.enabled}, 'PATCH'); await loadAll(); }, tog);
+      item.append(tog);
+    }
+    if (kind === 'notes') {
+      const ed = document.createElement('button');
+      ed.type = 'button'; ed.className = 'act'; ed.title = 'Edit catatan'; ed.textContent = 'Edit';
+      ed.onclick = () => {
+        editingNoteId = row.id;
+        $('title').value = row.title;
+        $('body').value = row.body || '';
+        $('noteTags').value = row.tags || '';
+        $('cancelEdit').hidden = false;
+        $('addBtn').textContent = 'Simpan';
+        $('title').focus();
+      };
+      item.append(ed);
+    }
+    item.append(makeDeleteBtn('Hapus ' + row.title, () => deleteEntry('planner/' + kind + '/' + encodeURIComponent(row.id), row.title)));
     list.append(item);
   }
-  if (!list.children.length) {
-    list.innerHTML = '<div class="empty"><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 3h12a2 2 0 012 2v10l-6 6H6a2 2 0 01-2-2V5a2 2 0 012-2M14 21v-6h6M8 8h8M8 12h4"/></svg>' + (entries.length ? 'Tidak ada hasil yang cocok.' : 'Belum ada entri. Tambahkan yang pertama di atas.') + '</div>';
-  }
+  if (!list.children.length) list.innerHTML = '<div class="empty">Belum ada entri yang cocok.</div>';
 }
-async function load() {
-  const current = ++revision;
-  $('items').textContent = 'Memuat…';
-  $('count').textContent = '—';
-  $('bar').style.width = '0';
-  entries = [];
-  try {
-    const rows = await api('planner/' + kind);
-    if (current !== revision) return;
-    entries = rows;
-    paint();
-  } catch (err) {
-    if (current !== revision) return;
-    $('items').textContent = 'Data belum tersedia.';
-    throw err;
-  }
+
+function render() {
+  if (kind === 'calendar') renderCalendar();
+  else renderList();
 }
-function setFilter(value) {
-  filter = value;
-  for (const btn of document.querySelectorAll('[data-status]')) {
-    btn.setAttribute('aria-pressed', String(filter === btn.dataset.status));
-  }
-}
+
+$('prevMonth').onclick = () => { visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1); renderCalendar(); };
+$('nextMonth').onclick = () => { visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1); renderCalendar(); };
+$('goToday').onclick = () => { selectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate()); visibleMonth = new Date(today.getFullYear(), today.getMonth(), 1); renderCalendar(); };
+$('refresh').onclick = () => run(loadAll, $('refresh'));
 for (const btn of document.querySelectorAll('[data-status]')) {
-  btn.onclick = () => { setFilter(btn.dataset.status); paint(); };
-}
-$('search').oninput = paint;
-$('refresh').onclick = () => run(load,$('refresh'));
-for (const tab of document.querySelectorAll('[data-kind]')) {
-  tab.onclick = () => {
-    if (kind === tab.dataset.kind) return;
-    drafts[kind] = $('title').value;
-    kind = tab.dataset.kind;
-    for (const other of document.querySelectorAll('[data-kind]')) other.setAttribute('aria-pressed', String(other === tab));
-    [$('sectionName').textContent,$('listTitle').textContent,$('title').placeholder] = kinds[kind];
-    $('title').value = drafts[kind] || '';
-    $('priority').hidden = kind !== 'tasks';
-    $('progress').hidden = $('filters').hidden = !taskList();
-    $('body').hidden = kind !== 'notes';
-    $('time').hidden = kind !== 'alarms';
-    $('time').required = kind === 'alarms';
-    $('search').value = '';
-    setFilter('all');
-    run(load);
+  btn.onclick = () => {
+    filter = btn.dataset.status;
+    document.querySelectorAll('[data-status]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    renderList();
   };
 }
+$('search').oninput = () => {
+  if (kind !== 'notes') return renderList();
+  clearTimeout(searchTimer);
+  const q = $('search').value.trim();
+  if (!q) { noteResults = null; return renderList(); }
+  searchTimer = setTimeout(() => {
+    api('planner/notes/search?q=' + encodeURIComponent(q)).then(res => { noteResults = res; renderList(); }).catch(() => {});
+  }, 240);
+};
+for (const tab of document.querySelectorAll('[data-kind]')) {
+  tab.onclick = () => {
+    kind = tab.dataset.kind;
+    document.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', String(b === tab)));
+    noteResults = null; $('search').value = ''; filter = 'all';
+    document.querySelectorAll('[data-status]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.status === 'all')));
+    applyKindUi(); render();
+  };
+}
+
 form('add', async () => {
-  const target = kind;
-  const data = {title:$('title').value.trim()};
-  if (!data.title) throw Error('Isi judul terlebih dahulu.');
-  if (kind === 'tasks') data.priority = $('priority').value;
-  if (kind === 'notes') data.body = $('body').value;
-  if (kind === 'alarms') {
+  const title = $('title').value.trim();
+  if (!title) throw Error('Isi judul terlebih dahulu.');
+  if (kind === 'calendar') {
+    if (!$('time').value) throw Error('Pilih waktu mulai jadwal.');
+    const payload = { title, start_at: new Date($('time').value).toISOString(), rrule: $('rrule').value || null };
+    if ($('endTime').value) payload.end_at = new Date($('endTime').value).toISOString();
+    await api('planner/schedules', payload);
+    $('time').value = ''; $('endTime').value = '';
+  } else if (kind === 'alarms') {
     const when = new Date($('time').value);
-    if (!(when > new Date())) throw Error('Pilih waktu yang akan datang.');
-    data.trigger_at = when.toISOString();
+    if (isNaN(when)) throw Error('Pilih waktu alarm.');
+    await api('planner/alarms', { title, trigger_at: when.toISOString(), rrule: $('rrule').value || null });
+    $('time').value = '';
+  } else if (kind === 'notes') {
+    const payload = { title, body: $('body').value, tags: $('noteTags').value.trim() };
+    if (editingNoteId) await api('planner/notes/' + encodeURIComponent(editingNoteId), payload, 'PATCH');
+    else await api('planner/notes', payload);
+    $('body').value = ''; $('noteTags').value = ''; clearNoteEdit(); noteResults = null;
+  } else if (kind === 'tasks') {
+    await api('planner/tasks', { title, priority: $('priority').value });
+  } else {
+    await api('planner/todos', { title });
   }
-  await api('planner/' + target,data);
-  if (target === 'notes' && data.body === $('body').value) $('body').value = '';
-  if (target === 'alarms') $('time').value = '';
-  if (target !== kind) { drafts[target] = ''; return; }
-  if (data.title === $('title').value.trim()) $('title').value = '';
-  $('search').value = '';
-  setFilter('all');
-  await load();
+  $('title').value = '';
+  await loadAll();
 });
+
 for (const suggestion of document.querySelectorAll('#suggestions button')) {
   suggestion.onclick = () => { $('prompt').value = suggestion.textContent; $('prompt').focus(); };
 }
@@ -393,14 +663,10 @@ form('ask', async () => {
   if (!message) return;
   const button = $('ask').querySelector('button');
   button.setAttribute('aria-busy','true');
-  $('intro').hidden = false;
-  $('intro').textContent = 'Menyiapkan jawaban…';
+  $('intro').hidden = false; $('intro').textContent = 'Menyiapkan jawaban…';
   let result;
   try { result = await api('ai/chat',{message,history:historyLog.slice(-16)}); }
-  finally {
-    button.removeAttribute('aria-busy');
-    $('intro').hidden = true;
-  }
+  finally { button.removeAttribute('aria-busy'); $('intro').hidden = true; }
   $('suggestions').hidden = true;
   const reply = result.reply || 'Tidak ada jawaban.';
   for (const [role,content] of [['user',message],['assistant',reply]]) {
@@ -414,19 +680,22 @@ form('ask', async () => {
   $('messages').scrollTop = $('messages').scrollHeight;
   if ($('prompt').value.trim() === message) $('prompt').value = '';
   historyLog.splice(0, Math.max(0,historyLog.length - 16));
+  if (result.executed_tools?.length) loadAll().catch(() => {});
 });
+
 if (token) {
   $('access').hidden = true;
   run(async () => {
     try { await enter(await api('auth/me')); }
     catch (err) { if ($('workspace').hidden) $('access').hidden = false; throw err; }
   });
+} else {
+  run(async () => {
+    const settings = await api('auth/registration-status');
+    inviteRequired = settings.invite_required;
+    $('mode').hidden = !settings.enabled;
+  });
 }
-else run(async () => {
-  const settings = await api('auth/registration-status');
-  inviteRequired = settings.invite_required;
-  $('mode').hidden = !settings.enabled;
-});
 </script>
 </body>
 </html>

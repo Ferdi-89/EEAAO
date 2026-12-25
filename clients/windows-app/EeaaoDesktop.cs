@@ -510,7 +510,7 @@ namespace EeaaoDesktop
             _profileScopes.Size = new Size(342, 36);
             profileBox.Controls.Add(_profileScopes);
 
-            _openWebBtn.Text = "Buka ruang kerja PC";
+            _openWebBtn.Text = "Buka Ruang Kerja (Kalender, Alarm, Todo, Catatan)";
             _openWebBtn.Location = new Point(0, 156);
             _openWebBtn.Size = new Size(374, 38);
             _openWebBtn.BackColor = Theme.Accent;
@@ -540,7 +540,7 @@ namespace EeaaoDesktop
 
             _signedInPanel.Controls.Add(new Label
             {
-                Text = "Sesi Windows disimpan terenkripsi di perangkat ini.\nMasuk secara terpisah saat membuka ruang kerja PC.",
+                Text = "Kalender, Alarm, Todo, Catatan & Tugas tersinkron real-time dengan Android.\nSesi Windows terenkripsi DPAPI di perangkat ini.",
                 ForeColor = Theme.TextMuted,
                 Font = new Font("Segoe UI", 8f),
                 Location = new Point(0, 258),

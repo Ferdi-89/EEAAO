@@ -84,4 +84,27 @@ object Formatters {
         6 -> "Sab"
         else -> "Min"
     }
+
+    fun rruleLabelId(rrule: String?): String = when {
+        rrule.isNullOrBlank() -> "Sekali"
+        rrule.contains("DAILY", ignoreCase = true) -> "Setiap hari"
+        rrule.contains("WEEKLY", ignoreCase = true) -> "Mingguan"
+        rrule.contains("MONTHLY", ignoreCase = true) -> "Bulanan"
+        rrule.contains("YEARLY", ignoreCase = true) -> "Tahunan"
+        else -> rrule
+    }
+
+    fun matchesRruleOnDate(anchorIso: String?, rrule: String?, targetDate: LocalDate): Boolean {
+        val anchor = localDateOf(anchorIso) ?: return false
+        if (anchor == targetDate) return true
+        if (rrule.isNullOrBlank() || targetDate.isBefore(anchor)) return false
+        return when {
+            rrule.contains("DAILY", ignoreCase = true) -> true
+            rrule.contains("WEEKLY", ignoreCase = true) -> targetDate.dayOfWeek == anchor.dayOfWeek
+            rrule.contains("MONTHLY", ignoreCase = true) -> targetDate.dayOfMonth == anchor.dayOfMonth
+            rrule.contains("YEARLY", ignoreCase = true) ->
+                targetDate.monthValue == anchor.monthValue && targetDate.dayOfMonth == anchor.dayOfMonth
+            else -> false
+        }
+    }
 }
