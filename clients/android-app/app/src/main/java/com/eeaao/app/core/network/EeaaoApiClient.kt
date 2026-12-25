@@ -1,0 +1,238 @@
+package com.eeaao.app.core.network
+
+import com.eeaao.app.core.data.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+
+class ApiException(val statusCode: Int, message: String) : Exception(message)
+
+class EeaaoApiClient {
+    val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
+    private val mediaType = "application/json; charset=utf-8".toMediaType()
+
+    val http: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(35, TimeUnit.SECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
+        .build()
+
+    @Volatile var baseUrl: String = "http://10.0.2.2:8080"
+    @Volatile var token: String = ""
+
+    private fun req(path: String): Request.Builder {
+        val url = "${baseUrl.trimEnd('/')}$path"
+        val b = Request.Builder().url(url)
+        if (token.isNotBlank()) b.header("Authorization", "Bearer $token")
+        return b
+    }
+
+    private suspend inline fun <reified T> getJson(path: String): T = withContext(Dispatchers.IO) {
+        executeText(req(path).get().build()).let { json.decodeFromString<T>(it) }
+    }
+
+    private suspend fun sendJson(method: String, path: String, body: String? = "{}"): String =
+        withContext(Dispatchers.IO) {
+            val builder = req(path)
+            when (method) {
+                "POST" -> builder.post((body ?: "{}").toRequestBody(mediaType))
+                "PATCH" -> builder.patch((body ?: "{}").toRequestBody(mediaType))
+                "DELETE" -> builder.delete()
+                else -> builder.get()
+            }
+            executeText(builder.build())
+        }
+
+    private fun executeText(request: Request): String {
+        http.newCall(request).execute().use { resp ->
+            val raw = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) {
+                val msg = runCatching {
+                    json.decodeFromString<ApiErrorEnvelope>(raw).error?.message
+                }.getOrNull() ?: "HTTP ${resp.code}"
+                throw ApiException(resp.code, msg)
+            }
+            return raw
+        }
+    }
+
+    // Auth & System
+    suspend fun login(serverUrl: String, username: String, password: String): LoginResponse {
+        baseUrl = serverUrl.trim().trimEnd('/')
+        val body = buildJsonObject {
+            put("username", username.trim())
+            put("password", password)
+        }.toString()
+        val raw = sendJson("POST", "/api/v1/auth/login", body)
+        return json.decodeFromString(raw)
+    }
+
+    suspend fun getMetrics(): GatewayMetrics = getJson("/metrics")
+    suspend fun getServices(): ServicesResponse = getJson("/api/v1/system/services")
+    suspend fun getConnections(): ConnectionsResponse = getJson("/api/v1/system/connections")
+    suspend fun revokeConnection(id: String) { sendJson("POST", "/api/v1/system/connections/$id/revoke", "{}") }
+
+    suspend fun createToken(name: String, scopes: List<String>): CreateTokenResponse {
+        val body = buildJsonObject {
+            put("name", name)
+            put("scopes", buildJsonArray { scopes.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+        }.toString()
+        return json.decodeFromString(sendJson("POST", "/api/v1/auth/tokens", body))
+    }
+
+    suspend fun revokeToken(id: String) { sendJson("DELETE", "/api/v1/auth/tokens/$id", null) }
+
+    // Planner
+    suspend fun listTasks(): List<TaskItem> = getJson("/api/v1/planner/tasks")
+    suspend fun createTask(title: String, priority: String = "medium", dueAt: String? = null) {
+        val body = buildJsonObject {
+            put("title", title); put("priority", priority)
+            if (dueAt != null) put("due_at", dueAt)
+        }.toString()
+        sendJson("POST", "/api/v1/planner/tasks", body)
+    }
+    suspend fun updateTaskStatus(id: String, status: String) {
+        sendJson("PATCH", "/api/v1/planner/tasks/$id", buildJsonObject { put("status", status) }.toString())
+    }
+    suspend fun deleteTask(id: String) { sendJson("DELETE", "/api/v1/planner/tasks/$id", null) }
+
+    suspend fun listTodos(): List<TodoItem> = getJson("/api/v1/planner/todos")
+    suspend fun createTodo(title: String) { sendJson("POST", "/api/v1/planner/todos", buildJsonObject { put("title", title) }.toString()) }
+    suspend fun toggleTodo(id: String, done: Boolean) { sendJson("PATCH", "/api/v1/planner/todos/$id", buildJsonObject { put("done", done) }.toString()) }
+    suspend fun deleteTodo(id: String) { sendJson("DELETE", "/api/v1/planner/todos/$id", null) }
+
+    suspend fun listAlarms(): List<AlarmItem> = getJson("/api/v1/planner/alarms")
+    suspend fun createAlarm(title: String, triggerAtIso: String, rrule: String? = null) {
+        val body = buildJsonObject {
+            put("title", title); put("trigger_at", triggerAtIso)
+            if (!rrule.isNullOrBlank()) put("rrule", rrule)
+        }.toString()
+        sendJson("POST", "/api/v1/planner/alarms", body)
+    }
+    suspend fun toggleAlarm(id: String, enabled: Boolean) {
+        sendJson("PATCH", "/api/v1/planner/alarms/$id", buildJsonObject { put("enabled", enabled) }.toString())
+    }
+    suspend fun deleteAlarm(id: String) { sendJson("DELETE", "/api/v1/planner/alarms/$id", null) }
+
+    suspend fun listSchedules(): List<ScheduleItem> = getJson("/api/v1/planner/schedules")
+    suspend fun createSchedule(title: String, startAtIso: String, endAtIso: String? = null, rrule: String? = null) {
+        val body = buildJsonObject {
+            put("title", title); put("start_at", startAtIso)
+            if (!endAtIso.isNullOrBlank()) put("end_at", endAtIso)
+            if (!rrule.isNullOrBlank()) put("rrule", rrule)
+        }.toString()
+        sendJson("POST", "/api/v1/planner/schedules", body)
+    }
+
+    suspend fun listGoals(): List<GoalItem> = getJson("/api/v1/planner/goals")
+    suspend fun createGoal(title: String, target: Double, unit: String) {
+        val body = buildJsonObject { put("title", title); put("target_value", target); put("unit", unit) }.toString()
+        sendJson("POST", "/api/v1/planner/goals", body)
+    }
+    suspend fun updateGoal(id: String, currentValue: Double) {
+        sendJson("PATCH", "/api/v1/planner/goals/$id", buildJsonObject { put("current_value", currentValue) }.toString())
+    }
+
+    suspend fun listNotes(): List<NoteItem> = getJson("/api/v1/planner/notes")
+    suspend fun searchNotes(query: String): List<NoteItem> =
+        getJson("/api/v1/planner/notes/search?q=${URLEncoder.encode(query, "UTF-8")}")
+    suspend fun createNote(title: String, bodyText: String, tags: String) {
+        val body = buildJsonObject { put("title", title); put("body", bodyText); put("tags", tags) }.toString()
+        sendJson("POST", "/api/v1/planner/notes", body)
+    }
+    suspend fun deleteNote(id: String) { sendJson("DELETE", "/api/v1/planner/notes/$id", null) }
+
+    suspend fun listHolidays(): List<HolidayItem> = getJson("/api/v1/planner/holidays")
+    suspend fun syncHolidays(): String = sendJson("POST", "/api/v1/planner/holidays/sync", "{}")
+    suspend fun syncGoogleCal(): String = sendJson("POST", "/api/v1/planner/integrations/google-calendar/sync", "{}")
+    suspend fun syncNotion(): String = sendJson("POST", "/api/v1/planner/integrations/notion/sync", "{}")
+
+    // Notify
+    suspend fun listNotifyLogs(): List<NotifyLogItem> = getJson("/api/v1/notify/logs?limit=30")
+    suspend fun sendNotify(title: String, bodyText: String, channels: List<String>, priority: Int = 3): String {
+        val body = buildJsonObject {
+            put("title", title); put("body", bodyText); put("priority", priority)
+            put("channels", buildJsonArray { channels.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+        }.toString()
+        return sendJson("POST", "/api/v1/notify/send", body)
+    }
+
+    // Telemetry & FMP
+    suspend fun getTelemetrySummary(range: String = "7d"): TelemetrySummaryResponse =
+        getJson("/api/v1/telemetry/summary?range=$range")
+    suspend fun getLatestLocation(deviceId: String): LocationItem =
+        getJson("/api/v1/fmp/${URLEncoder.encode(deviceId, "UTF-8")}/latest")
+    suspend fun listGeofences(): List<GeofenceItem> = getJson("/api/v1/fmp/geofences")
+    suspend fun createGeofence(name: String, lat: Double, lon: Double, radiusM: Double) {
+        val body = buildJsonObject {
+            put("name", name); put("latitude", lat); put("longitude", lon); put("radius_m", radiusM)
+        }.toString()
+        sendJson("POST", "/api/v1/fmp/geofences", body)
+    }
+    suspend fun listFmpCommands(deviceId: String): List<FmpCommandItem> =
+        getJson("/api/v1/fmp/${URLEncoder.encode(deviceId, "UTF-8")}/commands?status=pending")
+    suspend fun sendFmpCommand(deviceId: String, command: String): String =
+        sendJson("POST", "/api/v1/fmp/${URLEncoder.encode(deviceId, "UTF-8")}/command", buildJsonObject { put("command", command) }.toString())
+    suspend fun ackFmpCommand(deviceId: String, cmdId: String): String =
+        sendJson("POST", "/api/v1/fmp/${URLEncoder.encode(deviceId, "UTF-8")}/commands/$cmdId/ack", "{}")
+
+    // Accounts
+    suspend fun listOauth(): List<OauthItem> = getJson("/api/v1/accounts/oauth")
+    suspend fun listRegisteredDevices(): List<RegisteredDeviceItem> = getJson("/api/v1/accounts/devices")
+    suspend fun listAlerts(): List<LoginAlertItem> = getJson("/api/v1/accounts/alerts")
+    suspend fun ackAlert(id: String) { sendJson("POST", "/api/v1/accounts/alerts/$id/ack", "{}") }
+
+    // AI & MCP
+    suspend fun getAiConfig(): AiConfigResponse = getJson("/api/v1/ai/config")
+    suspend fun fetchModels(baseUrlInput: String, apiKeyInput: String?): FetchModelsResponse {
+        val body = buildJsonObject {
+            put("base_url", baseUrlInput)
+            if (!apiKeyInput.isNullOrBlank()) put("api_key", apiKeyInput)
+        }.toString()
+        return json.decodeFromString(sendJson("POST", "/api/v1/ai/models/fetch", body))
+    }
+    suspend fun saveAiConfig(baseUrlInput: String, model: String, apiKeyInput: String?): AiConfigResponse {
+        val body = buildJsonObject {
+            put("base_url", baseUrlInput); put("model", model)
+            if (!apiKeyInput.isNullOrBlank()) put("api_key", apiKeyInput)
+        }.toString()
+        return json.decodeFromString(sendJson("POST", "/api/v1/ai/config", body))
+    }
+    suspend fun listAiTools(): AiToolsResponse = getJson("/api/v1/ai/tools")
+    suspend fun listApprovals(): List<AiApprovalItem> = getJson("/api/v1/ai/approvals")
+    suspend fun decideApproval(id: String, decision: String): String =
+        sendJson("POST", "/api/v1/ai/approvals/$id/decision", buildJsonObject { put("decision", decision) }.toString())
+    suspend fun listAudit(): List<AiAuditItem> = getJson("/api/v1/ai/audit?limit=30")
+    suspend fun invokeTool(name: String, argsRawJson: String): String {
+        val safeArgs = if (argsRawJson.isBlank()) "{}" else argsRawJson
+        val body = "{\"arguments\":$safeArgs}"
+        return sendJson("POST", "/api/v1/ai/tools/${URLEncoder.encode(name, "UTF-8")}/invoke", body)
+    }
+    suspend fun chatAi(message: String, history: List<AiHistoryMessage>): AiChatResponse {
+        val body = buildJsonObject {
+            put("message", message)
+            put("history", json.decodeFromString<JsonArray>(json.encodeToString(history.takeLast(16))))
+        }.toString()
+        return json.decodeFromString(sendJson("POST", "/api/v1/ai/chat", body))
+    }
+    suspend fun generateReport(reportType: String): String =
+        sendJson("POST", "/api/v1/ai/reports/generate", buildJsonObject {
+            put("report_type", reportType); put("use_ai_summary", false); put("notify", false)
+        }.toString())
+    suspend fun mcpCall(method: String): String =
+        sendJson("POST", "/api/v1/mcp", buildJsonObject {
+            put("jsonrpc", "2.0"); put("id", 1); put("method", method)
+        }.toString())
+}

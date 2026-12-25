@@ -43,6 +43,8 @@
 - [x] Buat file entrypoint AI universal: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`
 - [x] Buat **Web Control UI** tertanam di `eeaao-gateway` (`services/gateway/src/ui/index.html`, zero-dependency, zero extra RAM) + skrip `scripts/start_dev.{ps1,sh}` & `scripts/stop_dev.ps1`
 - [x] Tambah monitoring perangkat login/terhubung real-time: `active_sessions` + `live_ws` + `last_used_at`/`last_ip` di `eeaao-gateway` (`GET /api/v1/system/connections`, `POST /api/v1/system/connections/:id/revoke`), 2 AI/MCP tools (`system.list_connections`, `system.revoke_session`), dan panel UI real-time di tab **Accounts & Tokens**
+- [x] Buat **`clients/android-app`** (Native Kotlin + Jetpack Compose + OkHttp + `osmdroid` pastel map ringan, 100% terpisah dari `clients/android-service` headless, mengikuti 4 mockup Google Stitch: **Home**, **AI & MCP OpenClaw Studio**, **Monitor + FMP Map**, **Planner Google Calendar View**, dan **Hub**)
+- [ ] Build & test **`clients/android-app`** lokal di Windows (`testDebugUnitTest` + `assembleDebug`) setelah JDK 17 & Android SDK terpasang
 - [x] Verifikasi end-to-end live seluruh 6 service Fase 1–3 (`UI HTTP 200`, JWT, WS notify, FTS5, telemetry, FMP, OAuth zero-leak, AI `pending_approval`, MCP 32 tools; total RSS debug build **98.69 MB**)
 
 ---

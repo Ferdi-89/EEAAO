@@ -19,11 +19,15 @@ secrets.env
 *.key
 *.pem
 
-# Android build artifacts (Fase 2)
+# Android build artifacts
 clients/android-service/.gradle/
 clients/android-service/build/
 clients/android-service/*/build/
 clients/android-service/local.properties
+clients/android-app/.gradle/
+clients/android-app/build/
+clients/android-app/*/build/
+clients/android-app/local.properties
 
 # OS / Editor
 .DS_Store

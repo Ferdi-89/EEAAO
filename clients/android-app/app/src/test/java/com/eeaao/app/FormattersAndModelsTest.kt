@@ -1,0 +1,43 @@
+package com.eeaao.app
+
+import com.eeaao.app.core.data.AiConfigResponse
+import com.eeaao.app.core.data.ConnectionsResponse
+import com.eeaao.app.core.util.Formatters
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class FormattersAndModelsTest {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    @Test
+    fun formatsUptimeAndDurationCleanly() {
+        assertEquals("45s", Formatters.formatUptime(45))
+        assertEquals("2m 5s", Formatters.formatUptime(125))
+        assertEquals("2h 1m", Formatters.formatDurationSecs(7260))
+    }
+
+    @Test
+    fun derivesWssUrlAndIndonesianMonth() {
+        val ws = Formatters.deriveWsUrl("https://eeaao.example.com/", "tok 123")
+        assertTrue(ws.startsWith("wss://eeaao.example.com/api/v1/ws?token="))
+        assertEquals("Desember 2026", Formatters.monthLabelId(LocalDate.of(2026, 12, 25)))
+    }
+
+    @Test
+    fun parsesConnectionsAndAiConfigResponses() {
+        val conn = json.decodeFromString<ConnectionsResponse>(
+            """{"summary":{"live_ws_count":2,"active_sessions_count":1,"active_tokens_count":3},"live_ws":[],"sessions":[],"device_tokens":[]}"""
+        )
+        assertEquals(2, conn.summary.liveWsCount)
+        assertEquals(3, conn.summary.activeTokensCount)
+
+        val ai = json.decodeFromString<AiConfigResponse>(
+            """{"mode":"confirm_high_risk","base_url":"https://openrouter.ai/api/v1","model":"demo","has_api_key":true,"configured":true}"""
+        )
+        assertTrue(ai.configured)
+        assertTrue(ai.hasApiKey)
+    }
+}

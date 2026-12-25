@@ -1,0 +1,4 @@
+-keepattributes *Annotation*
+-keepclassmembers class com.eeaao.app.core.data.** { *; }
+-dontwarn org.osmdroid.**
+-dontwarn okhttp3.**
