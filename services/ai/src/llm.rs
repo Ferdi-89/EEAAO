@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{collections::HashMap, time::Duration};
 
 use eeaao_common::{
     config::AiConfig,
@@ -33,6 +33,109 @@ pub struct ToolCallFunction {
     pub arguments: String,
 }
 
+/// Validates and normalizes a custom OpenAI-compatible base URL.
+pub fn normalize_base_url(raw: &str) -> AppResult<String> {
+    let trimmed = raw.trim().trim_end_matches('/');
+    if !(trimmed.starts_with("http://") || trimmed.starts_with("https://")) {
+        return Err(AppError::BadRequest(
+            "base_url must start with http:// or https://".into(),
+        ));
+    }
+    Ok(trimmed.to_string())
+}
+
+/// Parses model IDs from OpenAI-compatible `{ data: [{ id }] }` or Ollama `{ models: [{ name }] }`.
+pub fn parse_models_response(json: &Value) -> Vec<String> {
+    let mut ids = Vec::new();
+
+    if let Some(arr) = json.get("data").and_then(|v| v.as_array()) {
+        for item in arr {
+            if let Some(id) = item.get("id").and_then(|v| v.as_str()) {
+                let s = id.trim();
+                if !s.is_empty() {
+                    ids.push(s.to_string());
+                }
+            }
+        }
+    } else if let Some(arr) = json.get("models").and_then(|v| v.as_array()) {
+        for item in arr {
+            let candidate = item
+                .get("id")
+                .or_else(|| item.get("name"))
+                .and_then(|v| v.as_str());
+            if let Some(s) = candidate.map(str::trim).filter(|s| !s.is_empty()) {
+                ids.push(s.to_string());
+            }
+        }
+    } else if let Some(arr) = json.as_array() {
+        for item in arr {
+            if let Some(id) = item
+                .as_str()
+                .or_else(|| item.get("id").and_then(|v| v.as_str()))
+                .or_else(|| item.get("name").and_then(|v| v.as_str()))
+            {
+                let s = id.trim();
+                if !s.is_empty() {
+                    ids.push(s.to_string());
+                }
+            }
+        }
+    }
+
+    ids.sort();
+    ids.dedup();
+    ids
+}
+
+/// Fetches available model IDs from `{base_url}/models` using optional bearer API key.
+pub async fn fetch_models(
+    http: &reqwest::Client,
+    base_url: &str,
+    api_key: Option<&str>,
+    extra_headers: &HashMap<String, String>,
+    timeout_ms: u64,
+) -> AppResult<Vec<String>> {
+    let base = normalize_base_url(base_url)?;
+    if base.contains("api.example.com") {
+        return Err(AppError::BadRequest(
+            "please enter a real custom AI base_url first".into(),
+        ));
+    }
+
+    let url = format!("{base}/models");
+    let mut req = http
+        .get(&url)
+        .timeout(Duration::from_millis(timeout_ms.clamp(3_000, 30_000)));
+
+    if let Some(key) = api_key.map(str::trim).filter(|k| !k.is_empty()) {
+        req = req.bearer_auth(key);
+    }
+    for (k, v) in extra_headers {
+        req = req.header(k, v);
+    }
+
+    let resp = req
+        .send()
+        .await
+        .map_err(|e| AppError::BadGateway(format!("failed fetching models from {url}: {e}")))?;
+
+    if !resp.status().is_success() {
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        let snippet: String = body.chars().take(240).collect();
+        return Err(AppError::BadGateway(format!(
+            "models endpoint returned HTTP {status}: {snippet}"
+        )));
+    }
+
+    let json: Value = resp
+        .json()
+        .await
+        .map_err(|e| AppError::BadGateway(format!("models endpoint returned invalid JSON: {e}")))?;
+
+    Ok(parse_models_response(&json))
+}
+
 /// Calls any custom OpenAI-compatible `/chat/completions` endpoint with function calling tools.
 pub async fn chat_completions(
     http: &reqwest::Client,
@@ -43,12 +146,13 @@ pub async fn chat_completions(
 ) -> AppResult<ChatMessage> {
     if cfg.base_url.contains("api.example.com") {
         return Err(AppError::ServiceUnavailable(
-            "custom AI base_url is not configured yet (set [ai].base_url or EEAAO_AI_BASE_URL)"
+            "custom AI base_url is not configured yet (set via UI AI & MCP or EEAAO_AI_BASE_URL)"
                 .into(),
         ));
     }
 
-    let url = format!("{}/chat/completions", cfg.base_url.trim_end_matches('/'));
+    let base = normalize_base_url(&cfg.base_url)?;
+    let url = format!("{base}/chat/completions");
     let openai_tools: Vec<Value> = tools
         .iter()
         .map(|t| {
@@ -109,4 +213,32 @@ pub async fn chat_completions(
 
     serde_json::from_value::<ChatMessage>(msg_val)
         .map_err(|e| AppError::BadGateway(format!("failed parsing AI message: {e}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_openai_and_ollama_model_lists() {
+        let openai = json!({
+            "object": "list",
+            "data": [{ "id": "gpt-4o-mini" }, { "id": "claude-sonnet" }, { "id": "gpt-4o-mini" }]
+        });
+        assert_eq!(parse_models_response(&openai), vec!["claude-sonnet", "gpt-4o-mini"]);
+
+        let ollama = json!({
+            "models": [{ "name": "llama3.2" }, { "name": "qwen2.5" }]
+        });
+        assert_eq!(parse_models_response(&ollama), vec!["llama3.2", "qwen2.5"]);
+    }
+
+    #[test]
+    fn normalizes_base_url_and_rejects_non_http() {
+        assert_eq!(
+            normalize_base_url("https://api.openai.com/v1/").unwrap(),
+            "https://api.openai.com/v1"
+        );
+        assert!(normalize_base_url("ftp://example.com").is_err());
+    }
 }

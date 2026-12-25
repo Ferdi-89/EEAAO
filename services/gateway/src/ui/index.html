@@ -564,6 +564,34 @@
 
       <!-- AI & MCP -->
       <section class="tab" id="tab-ai">
+        <div class="card" style="margin-bottom:18px">
+          <h3>
+            <span>Provider &amp; Model Configuration</span>
+            <span class="row">
+              <span class="badge" id="aiCfgBadge">Belum dikonfigurasi</span>
+              <span class="badge info" id="aiKeyBadge" style="display:none">Key tersimpan</span>
+            </span>
+          </h3>
+          <div class="grid cols-2" style="gap:12px">
+            <div class="field" style="margin-top:0">
+              <label>Base URL (OpenAI-compatible)</label>
+              <input id="aiBaseUrl" placeholder="https://api.openai.com/v1 atau https://openrouter.ai/api/v1" />
+            </div>
+            <div class="field" style="margin-top:0">
+              <label>API Key (dienkripsi AES-256-GCM di server)</label>
+              <input id="aiApiKey" type="password" placeholder="sk-... (kosongkan untuk memakai key tersimpan)" autocomplete="off" />
+            </div>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn-sm" id="fetchModelsBtn">↻ Fetch Models</button>
+            <select id="aiModelSelect" style="flex:2;min-width:220px">
+              <option value="">-- Klik Fetch Models untuk memuat daftar model --</option>
+            </select>
+            <input id="aiModelCustom" placeholder="Atau ketik ID model manual..." style="flex:1.2;min-width:160px" />
+            <button class="btn-primary btn-sm" id="saveAiCfgBtn">Simpan Konfigurasi</button>
+          </div>
+          <div id="aiCfgStatus" class="muted" style="font-size:12px;margin-top:10px"></div>
+        </div>
         <div class="grid cols-2">
           <div class="card">
             <h3>AI Chat (Custom API)</h3>
@@ -571,7 +599,7 @@
               <input id="aiChatInput" placeholder="Tulis instruksi ke AI..." />
               <button class="btn-primary btn-sm" id="aiChatBtn">Kirim</button>
             </div>
-            <pre class="out" id="aiChatOut">Atur EEAAO_AI_BASE_URL &amp; EEAAO_AI_API_KEY untuk chat LLM eksternal. Tool Registry &amp; MCP tetap berjalan penuh.</pre>
+            <pre class="out" id="aiChatOut">Atur Base URL, API Key, lalu pilih model di panel atas. Tool Registry &amp; MCP tetap aktif tanpa LLM eksternal.</pre>
           </div>
           <div class="card">
             <h3>Pending Approvals</h3>
@@ -1089,12 +1117,39 @@ $('addAlertBtn').onclick = async () => {
 };
 
 // AI & MCP
+function setAiModelOptions(models, selected) {
+  const sel = $('aiModelSelect');
+  const list = Array.isArray(models) ? models.slice() : [];
+  if (selected && !list.includes(selected)) list.unshift(selected);
+  if (!list.length) {
+    sel.innerHTML = '<option value="">-- Belum ada model; klik Fetch Models --</option>';
+    return;
+  }
+  sel.innerHTML = list.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+  if (selected) sel.value = selected;
+}
+
+function renderAiConfigStatus(cfg) {
+  if (!cfg) return;
+  $('aiBaseUrl').value = cfg.base_url && !cfg.base_url.includes('api.example.com') ? cfg.base_url : ($('aiBaseUrl').value || '');
+  if (cfg.model && cfg.model !== 'custom-model') {
+    setAiModelOptions([cfg.model], cfg.model);
+    $('aiModelCustom').value = cfg.model;
+  }
+  const badge = $('aiCfgBadge');
+  badge.textContent = cfg.configured ? `Aktif · ${cfg.model}` : 'Belum dikonfigurasi';
+  badge.className = `badge ${cfg.configured ? 'ok' : 'warn'}`;
+  $('aiKeyBadge').style.display = cfg.has_api_key ? 'inline-flex' : 'none';
+}
+
 async function loadAi() {
-  const [toolsData, approvals, audit] = await Promise.all([
+  const [cfg, toolsData, approvals, audit] = await Promise.all([
+    api('/api/v1/ai/config').catch(() => null),
     api('/api/v1/ai/tools'),
     api('/api/v1/ai/approvals'),
     api('/api/v1/ai/audit?limit=25')
   ]);
+  renderAiConfigStatus(cfg);
   state.tools = toolsData.tools || [];
   const sel = $('aiToolSelect');
   const prev = sel.value;
@@ -1129,6 +1184,54 @@ window.decideAppr = async (id, decision) => {
     const r = await api(`/api/v1/ai/approvals/${id}/decision`, { method: 'POST', body: JSON.stringify({ decision }) });
     toast(`Approval: ${r.status}`, 'ok'); loadAi();
   } catch (e) { toast(e.message, 'err'); }
+};
+
+$('aiModelSelect').onchange = () => {
+  if ($('aiModelSelect').value) $('aiModelCustom').value = $('aiModelSelect').value;
+};
+
+$('fetchModelsBtn').onclick = async () => {
+  const base_url = $('aiBaseUrl').value.trim();
+  const api_key = $('aiApiKey').value.trim();
+  const statusEl = $('aiCfgStatus');
+  if (!base_url) return toast('Isi Base URL terlebih dahulu', 'err');
+  statusEl.textContent = 'Mengambil daftar model dari server...';
+  $('fetchModelsBtn').disabled = true;
+  try {
+    const r = await api('/api/v1/ai/models/fetch', {
+      method: 'POST',
+      body: JSON.stringify({ base_url, api_key: api_key || undefined })
+    });
+    const currentModel = $('aiModelCustom').value.trim();
+    setAiModelOptions(r.models || [], currentModel && (r.models || []).includes(currentModel) ? currentModel : (r.models || [])[0]);
+    if ($('aiModelSelect').value) $('aiModelCustom').value = $('aiModelSelect').value;
+    statusEl.textContent = `Berhasil memuat ${r.count} model dari ${r.base_url}. Pilih model lalu klik Simpan Konfigurasi.`;
+    toast(`${r.count} model ditemukan`, r.count > 0 ? 'ok' : 'info');
+  } catch (e) {
+    statusEl.textContent = `Gagal fetch model: ${e.message}`;
+    toast(e.message, 'err');
+  } finally {
+    $('fetchModelsBtn').disabled = false;
+  }
+};
+
+$('saveAiCfgBtn').onclick = async () => {
+  const base_url = $('aiBaseUrl').value.trim();
+  const api_key = $('aiApiKey').value.trim();
+  const model = ($('aiModelCustom').value.trim() || $('aiModelSelect').value.trim());
+  if (!base_url || !model) return toast('Base URL dan Model wajib diisi', 'err');
+  try {
+    const r = await api('/api/v1/ai/config', {
+      method: 'POST',
+      body: JSON.stringify({ base_url, model, api_key: api_key || undefined })
+    });
+    $('aiApiKey').value = '';
+    renderAiConfigStatus(r);
+    $('aiCfgStatus').textContent = `Tersimpan: ${r.base_url} · model ${r.model} (API key ${r.has_api_key ? 'tersimpan terenkripsi' : 'kosong'}).`;
+    toast('Konfigurasi AI tersimpan', 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  }
 };
 
 $('aiInvokeBtn').onclick = async () => {

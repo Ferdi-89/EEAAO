@@ -77,7 +77,9 @@ Seluruh endpoint publik diakses melalui `eeaao-gateway` dengan prefix `/api/v1`.
 
 ## 7. AI & MCP (`eeaao-ai` — Fase 3)
 
-- `POST /api/v1/ai/chat`, `POST /api/v1/ai/reports/generate`
+- `GET/POST /api/v1/ai/config` *(simpan `base_url`, `model`, dan `api_key` terenkripsi AES-256-GCM; read hanya mengembalikan `has_api_key`)*
+- `POST /api/v1/ai/models/fetch` *(ambil daftar model dari `{base_url}/models` OpenAI-compatible / Ollama)*
+- `POST /api/v1/ai/chat`, `POST /api/v1/ai/reports/generate`, `GET /api/v1/ai/reports`
 - `GET /api/v1/ai/tools`, `POST /api/v1/ai/tools/:name/invoke`
 - `GET /api/v1/ai/approvals`, `POST /api/v1/ai/approvals/:id/decision`
 - `GET /api/v1/ai/audit`

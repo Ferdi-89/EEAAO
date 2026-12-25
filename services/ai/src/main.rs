@@ -13,7 +13,8 @@ use axum::{
 use chrono::{DateTime, Utc};
 use eeaao_common::{
     auth::{load_internal_token, verify_internal_request, HEADER_INTERNAL_TOKEN},
-    config::EeaaoConfig,
+    config::{AiConfig, EeaaoConfig},
+    crypto::SecretVault,
     db::init_sqlite_pool,
     error::{AppError, AppResult},
     events::{HealthResponse, NotificationChannel, NotificationRequest},
@@ -27,13 +28,46 @@ use sqlx::{Row, SqlitePool};
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
+#[derive(Debug, Clone)]
+struct RuntimeAiConfig {
+    base_url: String,
+    model: String,
+    api_key: Option<String>,
+}
+
+impl RuntimeAiConfig {
+    fn to_ai_config(&self, base: &AiConfig) -> AiConfig {
+        let mut cfg = base.clone();
+        cfg.base_url = self.base_url.clone();
+        cfg.model = self.model.clone();
+        cfg
+    }
+
+    fn public_json(&self, mode: AiMode) -> Value {
+        let has_key = self
+            .api_key
+            .as_deref()
+            .map(|s| !s.trim().is_empty())
+            .unwrap_or(false);
+        let configured = !self.base_url.contains("api.example.com") && !self.model.trim().is_empty();
+        json!({
+            "mode": mode.as_str(),
+            "base_url": self.base_url,
+            "model": self.model,
+            "has_api_key": has_key,
+            "configured": configured,
+        })
+    }
+}
+
 #[derive(Clone)]
 struct AppState {
     config: EeaaoConfig,
     pool: SqlitePool,
+    vault: SecretVault,
     http: reqwest::Client,
     internal_token: String,
-    ai_api_key: Option<String>,
+    runtime_ai: Arc<RwLock<RuntimeAiConfig>>,
     runtime_mode: Arc<RwLock<AiMode>>,
 }
 
@@ -50,16 +84,35 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     .await?;
     init_schema(&pool).await?;
 
-    let saved_mode: Option<String> =
-        sqlx::query_scalar("SELECT value FROM ai_runtime_settings WHERE key = 'ai_mode'")
-            .fetch_optional(&pool)
-            .await?;
+    let vault = SecretVault::from_env()?;
+    let saved_mode = read_setting(&pool, "ai_mode").await?;
     let initial_mode = saved_mode
         .as_deref()
         .map(AiMode::parse)
         .unwrap_or_else(|| AiMode::parse(&config.ai.mode));
 
-    let ai_api_key = std::env::var("EEAAO_AI_API_KEY").ok().filter(|s| !s.is_empty());
+    let saved_base_url = read_setting(&pool, "ai_base_url")
+        .await?
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| config.ai.base_url.clone());
+    let saved_model = read_setting(&pool, "ai_model")
+        .await?
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| config.ai.model.clone());
+    let saved_api_key = match read_setting(&pool, "ai_api_key_encrypted").await? {
+        Some(enc) if !enc.is_empty() => match vault.decrypt(&enc) {
+            Ok(key) if !key.is_empty() => Some(key),
+            Ok(_) => None,
+            Err(e) => {
+                tracing::warn!(error = %e, "failed to decrypt saved AI API key; falling back to env");
+                None
+            }
+        },
+        _ => std::env::var("EEAAO_AI_API_KEY")
+            .ok()
+            .filter(|s| !s.is_empty()),
+    };
+
     let http = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .build()?;
@@ -69,14 +122,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = AppState {
         config,
         pool,
+        vault,
         http,
         internal_token,
-        ai_api_key,
+        runtime_ai: Arc::new(RwLock::new(RuntimeAiConfig {
+            base_url: saved_base_url,
+            model: saved_model,
+            api_key: saved_api_key,
+        })),
         runtime_mode: Arc::new(RwLock::new(initial_mode)),
     };
 
     let app = Router::new()
         .route("/healthz", get(healthz))
+        .route("/config", get(get_ai_config).post(save_ai_config))
+        .route("/models/fetch", post(fetch_ai_models))
         .route("/tools", get(list_tools))
         .route("/tools/:name/invoke", post(invoke_tool_http))
         .route("/approvals", get(list_approvals))
@@ -150,6 +210,152 @@ pub(crate) async fn init_schema(pool: &SqlitePool) -> AppResult<()> {
 
 async fn healthz() -> Json<HealthResponse> {
     Json(HealthResponse::ok("eeaao-ai"))
+}
+
+async fn read_setting(pool: &SqlitePool, key: &str) -> AppResult<Option<String>> {
+    let val = sqlx::query_scalar("SELECT value FROM ai_runtime_settings WHERE key = ?")
+        .bind(key)
+        .fetch_optional(pool)
+        .await?;
+    Ok(val)
+}
+
+async fn upsert_setting(pool: &SqlitePool, key: &str, value: &str) -> AppResult<()> {
+    sqlx::query(
+        "INSERT INTO ai_runtime_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+    )
+    .bind(key)
+    .bind(value)
+    .bind(Utc::now().to_rfc3339())
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+async fn get_ai_config(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> AppResult<Json<Value>> {
+    verify_internal_request(&headers, &state.internal_token)?.require_scope("ai:read")?;
+    let mode = *state.runtime_mode.read().await;
+    let cfg = state.runtime_ai.read().await;
+    Ok(Json(cfg.public_json(mode)))
+}
+
+#[derive(Debug, Deserialize)]
+struct SaveAiConfigRequest {
+    base_url: Option<String>,
+    model: Option<String>,
+    /// Empty or omitted preserves the existing encrypted key.
+    api_key: Option<String>,
+    #[serde(default)]
+    clear_api_key: bool,
+}
+
+async fn save_ai_config(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<SaveAiConfigRequest>,
+) -> AppResult<Json<Value>> {
+    let auth = verify_internal_request(&headers, &state.internal_token)?;
+    auth.require_scope("ai:write")?;
+
+    let mut cfg = state.runtime_ai.write().await;
+
+    if let Some(raw_url) = req.base_url.as_deref() {
+        let normalized = llm::normalize_base_url(raw_url)?;
+        upsert_setting(&state.pool, "ai_base_url", &normalized).await?;
+        cfg.base_url = normalized;
+    }
+
+    if let Some(raw_model) = req.model.as_deref() {
+        let m = raw_model.trim();
+        if m.is_empty() {
+            return Err(AppError::BadRequest("model must not be empty".into()));
+        }
+        upsert_setting(&state.pool, "ai_model", m).await?;
+        cfg.model = m.to_string();
+    }
+
+    if req.clear_api_key {
+        upsert_setting(&state.pool, "ai_api_key_encrypted", "").await?;
+        cfg.api_key = None;
+    } else if let Some(key) = req.api_key.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        let enc = state.vault.encrypt(key)?;
+        upsert_setting(&state.pool, "ai_api_key_encrypted", &enc).await?;
+        cfg.api_key = Some(key.to_string());
+    }
+
+    let mode = *state.runtime_mode.read().await;
+    let public = cfg.public_json(mode);
+    drop(cfg);
+
+    let safe_args = redact_secrets(&json!({
+        "base_url": public["base_url"],
+        "model": public["model"],
+        "api_key": if req.api_key.as_deref().map(str::trim).filter(|s| !s.is_empty()).is_some() { "[UPDATED]" } else { "[UNCHANGED]" },
+        "clear_api_key": req.clear_api_key,
+    }));
+    log_ai_action(
+        &state.pool,
+        &auth.subject,
+        "config.update_provider",
+        "confirm",
+        &safe_args,
+        "executed",
+        &public,
+        0,
+    )
+    .await;
+
+    Ok(Json(public))
+}
+
+#[derive(Debug, Deserialize)]
+struct FetchModelsRequest {
+    base_url: Option<String>,
+    api_key: Option<String>,
+}
+
+async fn fetch_ai_models(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<FetchModelsRequest>,
+) -> AppResult<Json<Value>> {
+    verify_internal_request(&headers, &state.internal_token)?.require_scope("ai:write")?;
+
+    let saved = state.runtime_ai.read().await;
+    let base_url = req
+        .base_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&saved.base_url)
+        .to_string();
+    let api_key = req
+        .api_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .or_else(|| saved.api_key.clone());
+    drop(saved);
+
+    let normalized = llm::normalize_base_url(&base_url)?;
+    let models = llm::fetch_models(
+        &state.http,
+        &normalized,
+        api_key.as_deref(),
+        &state.config.ai.extra_headers,
+        state.config.ai.timeout_ms,
+    )
+    .await?;
+
+    Ok(Json(json!({
+        "base_url": normalized,
+        "count": models.len(),
+        "models": models,
+    })))
 }
 
 async fn list_tools(
@@ -609,14 +815,18 @@ async fn ai_chat(
     ];
 
     let catalog = tools::tool_catalog();
+    let (ai_cfg, api_key) = {
+        let rt = state.runtime_ai.read().await;
+        (rt.to_ai_config(&state.config.ai), rt.api_key.clone())
+    };
     let mut executed_tools = Vec::new();
     let mut pending_approvals = Vec::new();
 
     for _ in 0..4 {
         let reply = llm::chat_completions(
             &state.http,
-            &state.config.ai,
-            state.ai_api_key.as_deref(),
+            &ai_cfg,
+            api_key.as_deref(),
             &messages,
             &catalog,
         )
@@ -739,10 +949,14 @@ async fn generate_report(
                 tool_call_id: None,
             },
         ];
+        let (ai_cfg, api_key) = {
+            let rt = state.runtime_ai.read().await;
+            (rt.to_ai_config(&state.config.ai), rt.api_key.clone())
+        };
         if let Ok(msg) = llm::chat_completions(
             &state.http,
-            &state.config.ai,
-            state.ai_api_key.as_deref(),
+            &ai_cfg,
+            api_key.as_deref(),
             &messages,
             &[],
         )
@@ -957,5 +1171,19 @@ mod tests {
             .unwrap();
         assert!(!stored.contains("top-secret"));
         assert!(stored.contains("[REDACTED]"));
+    }
+
+    #[test]
+    fn runtime_ai_public_json_never_exposes_api_key() {
+        let rt = RuntimeAiConfig {
+            base_url: "https://openrouter.ai/api/v1".into(),
+            model: "demo/model".into(),
+            api_key: Some("sk-secret-key-xyz".into()),
+        };
+        let pub_json = rt.public_json(AiMode::ConfirmHighRisk);
+        let serialized = pub_json.to_string();
+        assert!(!serialized.contains("sk-secret-key-xyz"));
+        assert_eq!(pub_json["has_api_key"], true);
+        assert_eq!(pub_json["configured"], true);
     }
 }

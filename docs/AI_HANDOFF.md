@@ -63,6 +63,7 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
   - **Fase 3 source code selesai (`services/ai`)**:
     - `services/ai/src/{main,guardrails,tools,llm}.rs` (32 tool lintas service, policy matrix `off`/`read_only`/`confirm_high_risk`/`full`, secret redaction rekursif, human-in-the-loop approval TTL + `ntfy`, audit log ter-redaksi, Custom OpenAI-compatible tool-calling loop, generator laporan, MCP Server JSON-RPC 2.0 `/mcp`).
     - `Cargo.toml` workspace diperbarui (7 crate members).
+  - **AI Provider Config & Model Fetch (`2026-12-25`)**: `GET/POST /api/v1/ai/config` (simpan `base_url`, `model`, `api_key` terenkripsi AES-256-GCM di `ai_runtime_settings`, read metadata-only `has_api_key`) + `POST /api/v1/ai/models/fetch` (OpenAI `{data:[{id}]}` & Ollama `{models:[{name}]}`) + panel UI **Provider & Model Configuration** di tab **AI & MCP**. `cargo test -p eeaao-ai`: **10/10 PASSED** + verifikasi live mock `/v1/models` & zero-leak OK.
   - **Web Control UI (Test Console)**: `services/gateway/src/ui/index.html` di-embed via `include_str!` pada `GET /` & `GET /ui` (tanpa Node/npm, tanpa tambahan RAM) mencakup Login JWT, WebSocket live event stream, Overview, Planner/Notes/FTS5/Holidays, Notify, Telemetry & FMP, Accounts/Tokens/OAuth/Alerts, serta AI Chat/Tool Invoker/Approvals/Reports/MCP tester.
   - **Dev Runner Scripts**: `scripts/start_dev.ps1`, `scripts/stop_dev.ps1`, `scripts/start_dev.sh`.
   - **AI Entrypoints**: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`.

@@ -132,7 +132,8 @@
 - [x] Antrean **Human-in-the-loop Approval** (TTL default 10 menit, endpoint `/approvals` & `/approvals/:id/decision`, notifikasi via `ntfy`/WS)
 - [x] Built-in **MCP Server** (`POST /mcp` JSON-RPC 2.0: `initialize`, `notifications/initialized`, `tools/list`, `tools/call`)
 - [x] Endpoint `POST /chat`, `POST /reports/generate`, `GET /reports` (daily_digest, security_audit, system_health + optional AI summary & push `ntfy`)
-- [ ] Verifikasi compile & unit tests (`cargo test -p eeaao-ai`) *(tests policy matrix, redaction, expiry, MCP list & audit persistence sudah ditulis; menunggu eksekusi Cargo)*
+- [x] Verifikasi compile & unit tests (`cargo test -p eeaao-ai` — **10 passed**)
+- [x] Tambah panel UI + endpoint `GET/POST /api/v1/ai/config` & `POST /api/v1/ai/models/fetch` (input `base_url` + `api_key` terenkripsi AES-256-GCM, fetch daftar model OpenAI/Ollama, dropdown pilih model + input manual)
 
 ---
 
