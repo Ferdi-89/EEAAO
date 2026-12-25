@@ -69,6 +69,13 @@ class EeaaoApiClient {
     }
 
     // Auth & System
+    suspend fun pingHealth(serverUrl: String): Long = withContext(Dispatchers.IO) {
+        val normalized = com.eeaao.app.core.util.Formatters.normalizeServerUrl(serverUrl)
+        val t0 = System.nanoTime()
+        executeText(Request.Builder().url("$normalized/healthz").get().build())
+        ((System.nanoTime() - t0) / 1_000_000L).coerceAtLeast(1L)
+    }
+
     suspend fun getRegistrationStatus(serverUrl: String): RegistrationStatusResponse {
         baseUrl = com.eeaao.app.core.util.Formatters.normalizeServerUrl(serverUrl)
         return getJson("/api/v1/auth/registration-status")
@@ -137,6 +144,13 @@ class EeaaoApiClient {
     suspend fun updateTaskStatus(id: String, status: String) {
         sendJson("PATCH", "/api/v1/planner/tasks/$id", buildJsonObject { put("status", status) }.toString())
     }
+    suspend fun updateTask(id: String, title: String, priority: String, status: String, dueAt: String? = null) {
+        val body = buildJsonObject {
+            put("title", title); put("priority", priority); put("status", status)
+            if (dueAt != null) put("due_at", dueAt)
+        }.toString()
+        sendJson("PATCH", "/api/v1/planner/tasks/$id", body)
+    }
     suspend fun deleteTask(id: String) { sendJson("DELETE", "/api/v1/planner/tasks/$id", null) }
 
     suspend fun listTodos(): List<TodoItem> = getJson("/api/v1/planner/todos")
@@ -176,12 +190,19 @@ class EeaaoApiClient {
         sendJson("PATCH", "/api/v1/planner/goals/$id", buildJsonObject { put("current_value", currentValue) }.toString())
     }
 
+    suspend fun deleteGoal(id: String) { sendJson("DELETE", "/api/v1/planner/goals/$id", null) }
+    suspend fun deleteSchedule(id: String) { sendJson("DELETE", "/api/v1/planner/schedules/$id", null) }
+    suspend fun deleteGeofence(id: String) { sendJson("DELETE", "/api/v1/fmp/geofences/$id", null) }
     suspend fun listNotes(): List<NoteItem> = getJson("/api/v1/planner/notes")
     suspend fun searchNotes(query: String): List<NoteItem> =
         getJson("/api/v1/planner/notes/search?q=${URLEncoder.encode(query, "UTF-8")}")
     suspend fun createNote(title: String, bodyText: String, tags: String) {
         val body = buildJsonObject { put("title", title); put("body", bodyText); put("tags", tags) }.toString()
         sendJson("POST", "/api/v1/planner/notes", body)
+    }
+    suspend fun updateNote(id: String, title: String, bodyText: String, tags: String) {
+        val body = buildJsonObject { put("title", title); put("body", bodyText); put("tags", tags) }.toString()
+        sendJson("PATCH", "/api/v1/planner/notes/$id", body)
     }
     suspend fun deleteNote(id: String) { sendJson("DELETE", "/api/v1/planner/notes/$id", null) }
 

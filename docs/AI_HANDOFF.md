@@ -52,7 +52,17 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
 
 ## 4. Latest Handoff Log
 
-- **Last Updated**: 2026-12-25 (Audit & penyelesaian sisa pekerjaan Codex)
+- **Last Updated**: 2026-12-25 (Android v0.2 UX/Offline-First Overhaul & Port Move `5555–5564`)
+- [x] **Redesign Menyeluruh `clients/android-app` v0.2 (Material 3 + Offline-First)**:
+  - `core/data/LocalWorkspace.kt` & `WorkspaceState.kt`: persistensi JSON lokal ringan (`eeaao_workspace_cache.json`, tanpa Room) dengan data contoh Mode Lokal + `WorkspaceController` berbasis `StateFlow`/`SharedFlow` lintas tab.
+  - `LoginScreen.kt`: tab **Masuk | Daftar Akun** selalu terlihat, tombol **Tes** koneksi dengan latensi `ms`, preset URL (`HTTPS Tunnel`, `LAN :5555`, `Emulator :5555`), serta tombol **Masuk Mode Lokal (Offline)**.
+  - `HomeScreen.kt`: `PullToRefreshBox`, shimmer skeleton, banner offline, Hero focus & alarm berikutnya, quick-action carousel, toggle task/todo, `+1` goal, kartu approval AI sesuai role.
+  - `PlannerScreen.kt`: navigasi minggu `<`/`>`, M3 `DatePickerDialog` & `TimePicker`, chip prioritas & RRULE, CRUD penuh jadwal/tugas/target/catatan + pencarian lokal/FTS5.
+  - `AiStudioScreen.kt`: riwayat chat persisten, rendering Markdown ringan, tombol salin, fallback lokal, serta Inspector berbasis role (`Config`/`Fetch Models` & `Audit` khusus `admin`).
+  - `MonitorScreen.kt`: peta OSM + sheet tambah/hapus Geofence (radius `50–2000m`), tab `Perangkat` berbasis role (revoke sesi & kelola device tokens untuk `admin`), `Telemetri`, `Keamanan`, dan `Notifikasi`.
+  - `HubScreen.kt` & `MainActivity.kt`: banner akun + konfirmasi logout, live ping server, deteksi `com.eeaao.service` via `PackageManager`, `CompactNavigationBar`, `SnackbarHost`, `AnimatedContent`, `BackHandler`, dan sheet Quick Capture; fix deprecation `Icons.AutoMirrored.Outlined.Login`.
+  - **Verifikasi Gradle Android v0.2**: `testDebugUnitTest` **3/3 PASSED** (`0.124s`), `assembleDebug` **17.31 MB**, `assembleRelease` R8 **2.08 MB** (`shrinkResources` + `lintVitalRelease`, 0 warning).
+- [x] **Port Move `8080–8090` → `5555–5564`** (commit `a9d1c76`, `8a6bdf7`): seluruh service & konfigurasi bebas dari rentang port `8080–8090`.
 - [x] **Audit & Perbaikan Keamanan AI RBAC** (`services/ai/src/{main,tools}.rs`, `services/gateway/src/main.rs`):
   - `system.list_connections` dinaikkan ke scope `admin` agar selaras dengan gateway.
   - `execute_tool_with_guardrails` wajib mengecek `auth.has_scope(&desc.required_scope)` sebelum mengeksekusi atau membuat approval.
@@ -71,8 +81,8 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
 - [x] **GitHub Releases Otomatis (`.github/workflows/ci.yml`)**: tambah trigger `tags: ["v*"]` dan job `publish-release` terpisah (`permissions: contents: write`, built-in `gh release create`/`upload --clobber`) yang mengunggah `eeaao-linux-x86_64.tar.gz` dan `.sha256` sehingga VPS Arch Linux cukup mengunduh dan menjalankan `setup.sh install`.
 - [x] Antarmuka dipisahkan. Dashboard admin di `/admin`, ruang kerja PC di `/pc` dengan alias `/` dan `/ui`, Android native untuk agenda dan perangkat. Login admin dan PC memakai kunci sesi berbeda.
 - [ ] Evaluasi pemisahan data planner per pengguna sebelum membuka pendaftaran untuk pengguna yang tidak saling percaya.
-- **Blocker / Verification Pending**: `bash tests/deployment.sh`, `tests/smoke_test.sh`, pengukuran RSS Linux/Arch Linux, uji fisik Android, dan aktivasi tunnel Cloudflare belum dijalankan di VPS. Tidak ada proses `eeaao-*` yang masih aktif/mengunci EXE.
-- **Next Exact Step**: Push `main` (dan tag `v0.1.0` bila siap rilis) ke GitHub untuk memicu build Linux + Release, lalu pasang di VPS mengikuti `docs/DEPLOY_CLOUDFLARED.md` (atau lanjut **Fase 4** `eeaao-health` & `eeaao-spotify`).
+- **Blocker / Verification Pending**: `adb devices -l` kosong saat akan memasang Android v0.2 ke HP fisik `22071219CG` (`com.eeaao.service` sebelumnya gagal karena `INSTALL_FAILED_USER_RESTRICTED` pada popup MIUI/HyperOS). Verifikasi Linux/Arch Linux (`bash tests/deployment.sh`, `tests/smoke_test.sh`, pengukuran RSS live, dan aktivasi tunnel Cloudflare) juga belum dijalankan di VPS. Tidak ada proses `eeaao-*` yang masih aktif/mengunci EXE.
+- **Next Exact Step**: Hubungkan kembali & buka kunci layar HP untuk `adb install -r` `app-debug.apk` v0.2 + inspeksi screenshot live (serta retry `com.eeaao.service` jika diminta), lalu push `main` + tag `v0.1.1` agar GitHub Releases menerbitkan bundle Linux VPS dengan port **`5555–5564`**.
 
 ### Catatan implementasi sebelumnya
 

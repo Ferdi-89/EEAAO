@@ -11,7 +11,7 @@
 ## Current State (AI Handoff Snapshot)
 
 - **Last Updated**: `2026-12-25`
-- **Status**: `IN_PROGRESS` — Fase 0–3 backend (`6` Rust microservices), Web Control UI, **`clients/android-app`** (`1.71 MB` release APK), dan **`clients/android-service`** (`0.43 MB` release APK) selesai dibangun & terverifikasi test.
+- **Status**: `IN_PROGRESS` — Fase 0–3 backend (`6` Rust microservices di port `5555–5564`), Web Control UI, **`clients/android-app` v0.2** (`2.08 MB` release R8 / `17.31 MB` debug, offline-first + M3 UX overhaul), dan **`clients/android-service`** (`0.43 MB` release APK) selesai dibangun & terverifikasi test.
 - **Workspace**: `d:\Project's\Cloud\EEAAO`
 - **Local Toolchain**: `git`, `rustup`, `rustc 1.101.0`, `cargo 1.101.0` (`stable-x86_64-pc-windows-gnu`), WinLibs MinGW-w64 `gcc 16.2.0`, portable Temurin JDK `17.0.21.1+2`, Gradle `8.10.2`, dan Android SDK 35 (`$env:LOCALAPPDATA\eeaao-toolchain` & `$env:LOCALAPPDATA\Android\Sdk`). `docker` tidak dipakai.
 - **Locked Decisions**:
@@ -31,8 +31,8 @@
 - [x] **43 tes Rust**, **2 tes dashboard Node**, **6 build release Rust** (`4.19–4.65 MB`), **`tests/isolated-smoke.mjs`**, **`EEAAO-Desktop.exe` (`38.0 KB`)**, dan Gradle `testDebugUnitTest`/`assembleDebug` kedua klien Android (**3/3** & **3/3**) **lulus**.
 - [x] Build release Rust dan `tests/isolated-smoke.mjs` lulus di Windows untuk 6 layanan, UI, login, status, notifikasi, planner dan antrean AI.
 - [x] Tambahkan job `publish-release` di `.github/workflows/ci.yml` (`gh release create` saat push tag `v*`, `permissions: contents: write` hanya pada job release) untuk menerbitkan `eeaao-linux-x86_64.tar.gz` + `.sha256` siap unduh di VPS.
-- **Blocker / Verification Pending**: Verifikasi Linux/Arch Linux (`bash tests/deployment.sh`, `tests/smoke_test.sh`, pengukuran RSS cgroup/live, uji perangkat Android fisik, dan aktivasi `cloudflared`). Tidak ada proses `eeaao-*` yang masih mengunci file EXE.
-- **Next Exact Step**: Push commit `main` (dan tag mis. `v0.1.0` untuk menerbitkan GitHub Release `eeaao-linux-x86_64.tar.gz`), lalu pasang di VPS Arch Linux sesuai `docs/DEPLOY_CLOUDFLARED.md`.
+- **Blocker / Verification Pending**: Verifikasi Linux/Arch Linux (`bash tests/deployment.sh`, `tests/smoke_test.sh`, pengukuran RSS cgroup/live, aktivasi `cloudflared`), serta instalasi fisik Android v0.2 (`adb devices -l` saat ini kosong karena HP terputus/terkunci; `com.eeaao.service` sebelumnya terhalang popup MIUI `INSTALL_FAILED_USER_RESTRICTED`). Tidak ada proses `eeaao-*` yang masih mengunci file EXE.
+- **Next Exact Step**: Sambungkan kembali & buka kunci layar HP untuk `adb install -r` **Android v0.2** (`app-debug.apk`) + inspeksi screenshot live (dan retry `com.eeaao.service` bila diminta), lalu push `main` + tag `v0.1.1` agar GitHub Releases menerbitkan bundle Linux VPS dengan port **`5555–5564`**.
 
 ---
 
@@ -56,7 +56,10 @@
 - [x] Tambah **multi-user Login & Register** lintas platform: `PBKDF2-HMAC-SHA256` (`100_000` rounds, zero extra deps) di `eeaao-common`, endpoint `registration-status`, `register`, `login`, `me`, `logout` (revoke server-side), `users`, `users/:id/disable` di `eeaao-gateway` (dengan `allow_registration` & `registration_invite_code`), **Web UI** (`Masuk`/`Daftar Akun` + panel Pengguna Terdaftar), **Android** (`LoginScreen.kt` + `Keystore`), dan **PC Windows** native **[clients/windows-app](clients/windows-app)** (`EEAAO-Desktop.exe` **36.0 KB**, sesi terenkripsi DPAPI + Edge `--app`)
 - [x] Siapkan koneksi **Static HTTPS Cloudflare Tunnel** terpusat lintas semua aplikasi (`https://eeaao.domain-anda.com`, script `scripts/set_tunnel_url.sh`, `EEAAO_ALLOWED_ORIGINS`, WS `Ping` 30s keepalive, `TLS 1.2` di Windows, `usesCleartextTraffic="false"` di release Android App & Service) + panduan lengkap AI deployer **[docs/DEPLOY_CLOUDFLARED.md](docs/DEPLOY_CLOUDFLARED.md)**
 - [x] Build & test **`clients/android-service`** (`testDebugUnitTest` **3/3 PASSED** termasuk `rejectsPlainHttpForRemoteHost`, `assembleDebug` **3.26 MB**, `assembleRelease` **0.43 MB**)
-- [x] Build & test **`clients/android-app`** lokal di Windows (`testDebugUnitTest` **3/3 PASSED**, `assembleDebug` **17.26 MB**, `assembleRelease` R8 **1.73 MB**, 0 warnings)
+- [x] Build & test **`clients/android-app` v0.2** lokal di Windows (`testDebugUnitTest` **3/3 PASSED** `0.124s`, `assembleDebug` **17.31 MB**, `assembleRelease` R8 **2.08 MB**, 0 warnings setelah fix `Icons.AutoMirrored.Outlined.Login`) — redesign M3 penuh: Login/Register selalu terlihat + Tes Koneksi latency + Mode Lokal offline-first (`LocalWorkspace.kt` + `WorkspaceState.kt`), `PullToRefreshBox`, shimmer skeleton, `DatePickerDialog`/`TimePicker`, CRUD penuh, `SnackbarHost`, `BackHandler`, AI Chat persisten + Markdown + Inspector berbasis role, Peta Geofence add/delete, dan Hub interaktif deteksi `com.eeaao.service`.
+- [ ] Instal & uji visual **`clients/android-app` v0.2** di perangkat fisik Xiaomi `22071219CG` (`adb` sedang terputus; verifikasi screenshot Login, Home Lokal, Agenda, AI Studio, Monitor, Hub + `logcat`)
+- [ ] Retry instal **`clients/android-service`** di HP fisik (sebelumnya `INSTALL_FAILED_USER_RESTRICTED`, perlu layar terbuka & konfirmasi popup MIUI/HyperOS)
+- [ ] Tambahkan unit test JVM untuk `LocalWorkspaceStore` (seed/save/load) & helper `WorkspaceController` / rendering Markdown di `clients/android-app`
 - [x] Verifikasi end-to-end live seluruh 6 service Fase 1–3 (`UI HTTP 200`, JWT, WS notify, FTS5, telemetry, FMP, OAuth zero-leak, AI `pending_approval`, MCP 32 tools; total RSS debug build **98.69 MB**)
 
 ---

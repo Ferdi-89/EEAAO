@@ -1,145 +1,311 @@
 package com.eeaao.app.ui.screens.hub
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eeaao.app.AppContainer
+import com.eeaao.app.core.data.AppDefaults
 import com.eeaao.app.core.data.SessionState
+import com.eeaao.app.core.data.WorkspaceController
 import com.eeaao.app.core.theme.EeaaoColors
+import com.eeaao.app.core.util.Formatters
 import com.eeaao.app.ui.components.*
 import kotlinx.coroutines.launch
 
+private data class ModuleInfo(
+    val icon: ImageVector,
+    val title: String,
+    val subtitle: String,
+    val phase: String,
+    val details: String,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HubScreen(
     container: AppContainer,
     session: SessionState,
+    controller: WorkspaceController,
     onThemeChange: (String) -> Unit,
+    onOpenLogin: () -> Unit,
     onLogout: () -> Unit,
 ) {
     val p = EeaaoColors.current
     val scope = rememberCoroutineScope()
-    var serverInput by remember(session.serverUrl) { mutableStateOf(session.serverUrl) }
-    var savedMsg by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+
+    var serverInput by remember(session.serverUrl) {
+        mutableStateOf(session.serverUrl.takeUnless { it.contains("domain-anda.com") } ?: "")
+    }
+    var pingStatus by remember { mutableStateOf<String?>(null) }
+    var pingOk by remember { mutableStateOf<Boolean?>(null) }
+    var selectedModule by remember { mutableStateOf<ModuleInfo?>(null) }
+    var showLogoutConfirm by remember { mutableStateOf(false) }
+
+    val companionInstalled = remember {
+        runCatching {
+            context.packageManager.getPackageInfo("com.eeaao.service", 0)
+            true
+        }.getOrDefault(false)
+    }
+
+    val modules = remember {
+        listOf(
+            ModuleInfo(
+                Icons.Outlined.FavoriteBorder,
+                "Kesehatan & Olahraga",
+                "Log kesehatan, workout & Health Connect",
+                "Fase 4",
+                "Akan terhubung ke service eeaao-health (:5561) dan worker sinkronisasi latar belakang EeaaoHealthSyncWorker pada companion headless."
+            ),
+            ModuleInfo(
+                Icons.Outlined.MusicNote,
+                "Spotify & Playlist Builder",
+                "Kontrol playback, histori & buat playlist otomatis",
+                "Fase 4",
+                "Akan terhubung ke eeaao-spotify (:5562) dengan OAuth2 PKCE terenkripsi vault dan pembuat playlist pintar."
+            ),
+            ModuleInfo(
+                Icons.Outlined.Sensors,
+                "IoT Control",
+                "MQTT/HTTP sensor, perintah & aturan otomatisasi",
+                "Fase 5",
+                "Akan terhubung ke eeaao-iot (:5563) mendukung Mosquitto lokal serta rule engine sensor."
+            ),
+            ModuleInfo(
+                Icons.Outlined.Campaign,
+                "Social & Upload Scheduler",
+                "Analitik multi-akun & jadwal upload konten",
+                "Fase 6",
+                "Dijadwalkan paling akhir sesuai arsitektur: YouTube, Instagram/Facebook/Threads, X, dan TikTok."
+            ),
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Column {
-                Text("Hub", fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                Text("Modul lanjutan (Fase 4–6) & pengaturan aplikasi.", fontSize = 12.5.sp, color = p.textMuted)
+                Text("Pengaturan & Hub", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                Text("Akun, koneksi VPS, layanan pendamping & modul EEAAO.", fontSize = 12.5.sp, color = p.textMuted)
             }
         }
 
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ModuleTile(Icons.Outlined.FavoriteBorder, "Health & Workouts", "Log kesehatan, olahraga & sinkronisasi Health Connect", false, "Fase 4")
-                ModuleTile(Icons.Outlined.MusicNote, "Spotify & Playlist Builder", "Kontrol playback, histori & buat playlist otomatis", false, "Fase 4")
-                ModuleTile(Icons.Outlined.Sensors, "IoT Control", "MQTT/HTTP sensor, perintah & aturan otomatisasi", false, "Fase 5")
-                ModuleTile(Icons.Outlined.Campaign, "Social & Upload Scheduler", "Analitik multi-akun & jadwal upload konten", false, "Fase 6")
-            }
-        }
-
-        // Settings
+        // Account Banner Card
         item {
             SoftCard {
-                Text("Tema Tampilan", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("light" to "Soft Light", "dark" to "Soft Dark", "system" to "System").forEach { (k, lbl) ->
-                        FilterChip(
-                            selected = session.themeMode == k,
-                            onClick = { onThemeChange(k) },
-                            label = { Text(lbl) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BrandMark(42.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            session.displayName.ifBlank { session.username },
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = p.textPrimary
                         )
+                        Text(
+                            if (session.isLocalMode) "Mode Lokal (data tersimpan di HP)"
+                            else "@${session.username} · ${session.role}",
+                            fontSize = 12.sp,
+                            color = p.textMuted
+                        )
+                    }
+                    StatusPill(
+                        if (session.isLocalMode) "Offline" else "Online",
+                        if (session.isLocalMode) PillTone.Warn else PillTone.Ok,
+                        showDot = true
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                if (session.isLocalMode) {
+                    Button(
+                        onClick = onOpenLogin,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = p.onAccent),
+                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.Login, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Masuk / Daftar ke Server VPS", fontWeight = FontWeight.SemiBold)
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { showLogoutConfirm = true },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(44.dp)
+                    ) {
+                        Text("Keluar & Cabut Sesi Server", color = p.err, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
 
+        // Server Connection & Live Ping
         item {
             SoftCard {
-                Text("Koneksi Server", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
+                Text("Koneksi Server (Cloudflare Tunnel)", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
                 Spacer(Modifier.height(8.dp))
-                OutlinedSoftField(serverInput, { serverInput = it }, com.eeaao.app.core.data.AppDefaults.DEFAULT_SERVER_URL)
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        scope.launch {
-                            val normalized = com.eeaao.app.core.util.Formatters.normalizeServerUrl(serverInput)
-                            container.settings.updateServerUrl(normalized)
-                            container.api.baseUrl = normalized
-                            serverInput = normalized
-                            savedMsg = "Server URL diperbarui: $normalized"
-                        }
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Simpan Server URL") }
-                savedMsg?.let {
-                    Spacer(Modifier.height(6.dp))
-                    Text(it, fontSize = 12.sp, color = p.ok)
+                OutlinedSoftField(serverInput, { serverInput = it; pingStatus = null }, AppDefaults.DEFAULT_SERVER_URL)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            val norm = Formatters.normalizeServerUrl(serverInput)
+                            if (norm.isBlank()) {
+                                pingOk = false; pingStatus = "Masukkan URL terlebih dahulu"
+                                return@OutlinedButton
+                            }
+                            scope.launch {
+                                runCatching { container.api.pingHealth(norm) }
+                                    .onSuccess { ms -> pingOk = true; pingStatus = "Online · ${ms}ms ($norm)" }
+                                    .onFailure { pingOk = false; pingStatus = "Gagal: ${it.message}" }
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Tes Koneksi") }
+                    Button(
+                        onClick = {
+                            val norm = Formatters.normalizeServerUrl(serverInput)
+                            scope.launch {
+                                container.settings.updateServerUrl(norm)
+                                container.api.baseUrl = norm
+                                serverInput = norm
+                                controller.emitMessage("Alamat server disimpan")
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Simpan URL") }
+                }
+                pingStatus?.let {
+                    Spacer(Modifier.height(8.dp))
+                    StatusPill(it, if (pingOk == true) PillTone.Ok else PillTone.Error, showDot = true)
                 }
             }
         }
 
+        // Headless Companion Status
         item {
             SoftCard {
-                Text("Headless Background Service", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Layanan Pendamping Headless", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
+                    StatusPill(if (companionInstalled) "Terpasang" else "Belum Ada", if (companionInstalled) PillTone.Ok else PillTone.Warn, showDot = true)
+                }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Aplikasi UI ini murni client ringan. Telemetri pemakaian perangkat & listener Find My Phone dijalankan terpisah oleh APK headless clients/android-service di latar belakang.",
+                    "Telemetri pemakaian & listener Find My Phone berjalan di APK terpisah com.eeaao.service (tanpa UI).",
                     fontSize = 12.5.sp,
                     color = p.textMuted
                 )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            val cmd = "adb shell am broadcast -n com.eeaao.service/.ConfigProvisionReceiver -a com.eeaao.service.ACTION_PROVISION --es config_json '{\"server_url\":\"${serverInput.ifBlank { AppDefaults.DEFAULT_SERVER_URL }}\",\"device_id\":\"hp-utama\",\"device_token\":\"GANTI_TOKEN\"}'"
+                            clipboard.setText(AnnotatedString(cmd))
+                            controller.emitMessage("Perintah ADB provision disalin")
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Salin ADB", fontSize = 12.sp) }
+                    if (companionInstalled) {
+                        OutlinedButton(
+                            onClick = {
+                                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:com.eeaao.service"))
+                                context.startActivity(intent)
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Info Aplikasi", fontSize = 12.sp) }
+                    }
+                }
             }
         }
 
+        // Theme Picker
         item {
-            OutlinedButton(
-                onClick = onLogout,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(46.dp)
-            ) {
-                Text(
-                    "Keluar (${session.displayName.ifBlank { session.username }} · ${session.role})",
-                    color = p.err,
-                    fontWeight = FontWeight.SemiBold
-                )
+            SoftCard {
+                Text("Tema Tampilan", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("light" to "Soft Light", "dark" to "Soft Dark", "system" to "Ikuti Sistem").forEach { (k, lbl) ->
+                        FilterChip(selected = session.themeMode == k, onClick = { onThemeChange(k) }, label = { Text(lbl) })
+                    }
+                }
+            }
+        }
+
+        // Interactive Module Roadmap
+        item { Text("Modul Ekosistem", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = p.textPrimary) }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                modules.forEach { mod ->
+                    SoftCard(padding = 14.dp, modifier = Modifier.clickable { selectedModule = mod }) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(mod.icon, null, tint = p.accent, modifier = Modifier.size(22.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(mod.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = p.textPrimary)
+                                Text(mod.subtitle, fontSize = 12.sp, color = p.textMuted)
+                            }
+                            StatusPill(mod.phase, PillTone.Neutral)
+                        }
+                    }
+                }
             }
         }
     }
-}
 
-@Composable
-private fun ModuleTile(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    online: Boolean,
-    phaseLabel: String,
-) {
-    val p = EeaaoColors.current
-    SoftCard(padding = 14.dp) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(icon, null, tint = if (online) p.accent else p.textSoft, modifier = Modifier.size(22.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = p.textPrimary)
-                Text(subtitle, fontSize = 12.sp, color = p.textMuted)
+    selectedModule?.let { mod ->
+        ModalBottomSheet(onDismissRequest = { selectedModule = null }, containerColor = p.surface) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(mod.icon, null, tint = p.accent, modifier = Modifier.size(26.dp))
+                    Text(mod.title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+                StatusPill("Status: ${mod.phase} (belum aktif di server)", PillTone.Info)
+                Text(mod.details, fontSize = 13.5.sp, color = p.textMuted, lineHeight = 20.sp)
+                Button(onClick = { selectedModule = null }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text("Mengerti")
+                }
+                Spacer(Modifier.height(18.dp))
             }
-            StatusPill(if (online) "Online" else phaseLabel, if (online) PillTone.Ok else PillTone.Neutral)
         }
+    }
+
+    if (showLogoutConfirm) {
+        AlertDialog(
+            onDismissRequest = { showLogoutConfirm = false },
+            title = { Text("Keluar dari server?") },
+            text = { Text("Sesi login Anda di server akan dicabut. Anda tetap bisa masuk kembali atau memakai Mode Lokal.") },
+            confirmButton = {
+                TextButton(onClick = { showLogoutConfirm = false; onLogout() }) { Text("Keluar", color = p.err) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutConfirm = false }) { Text("Batal") }
+            }
+        )
     }
 }

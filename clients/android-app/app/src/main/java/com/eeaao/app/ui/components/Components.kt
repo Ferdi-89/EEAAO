@@ -4,6 +4,12 @@ import android.content.Intent
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.net.Uri
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -20,9 +26,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -395,4 +405,162 @@ fun FloatingBottomNav(
 @Composable
 fun MonoText(text: String, modifier: Modifier = Modifier, color: Color = EeaaoColors.current.textMuted) {
     Text(text, modifier = modifier, fontFamily = FontFamily.Monospace, fontSize = 11.5.sp, color = color)
+}
+
+/**
+ * Zero-recomposition draw-phase shimmer placeholder for smooth loading states.
+ */
+fun Modifier.shimmerLoading(): Modifier = composed {
+    val p = EeaaoColors.current
+    val base = p.subtle
+    val highlight = p.border
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val x by transition.animateFloat(
+        initialValue = -300f,
+        targetValue = 900f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
+        label = "shimmerX"
+    )
+    drawBehind {
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(base, highlight, base),
+                start = Offset(x, 0f),
+                end = Offset(x + 280f, 180f)
+            )
+        )
+    }
+}
+
+@Composable
+fun SkeletonCard(height: Dp = 92.dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(18.dp))
+            .shimmerLoading()
+    )
+}
+
+@Composable
+fun SectionHeader(
+    title: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val p = EeaaoColors.current
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+        if (actionLabel != null && onAction != null) {
+            Text(
+                actionLabel,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = p.accent,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onAction)
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun ErrorBanner(
+    message: String,
+    onRetry: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val p = EeaaoColors.current
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = p.errSoft,
+        border = BorderStroke(1.dp, p.err.copy(alpha = 0.25f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(Icons.Outlined.ErrorOutline, null, tint = p.err, modifier = Modifier.size(18.dp))
+            Text(message, color = p.err, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
+            if (onRetry != null) {
+                Text(
+                    "Coba lagi",
+                    color = p.err,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable(onClick = onRetry).padding(4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun CompactNavigationBar(
+    activeTab: AppTab,
+    pendingApprovals: Int,
+    onSelect: (AppTab) -> Unit,
+) {
+    val p = EeaaoColors.current
+    Surface(
+        color = p.surface,
+        tonalElevation = 0.dp,
+        shadowElevation = 4.dp,
+    ) {
+        Column {
+            HairlineDivider()
+            NavigationBar(
+                containerColor = p.surface,
+                tonalElevation = 0.dp,
+                windowInsets = WindowInsets.navigationBars,
+                modifier = Modifier.heightIn(min = 66.dp)
+            ) {
+                AppTab.entries.forEach { tab ->
+                    val selected = tab == activeTab
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { onSelect(tab) },
+                        icon = {
+                            BadgedBox(
+                                badge = {
+                                    if (tab == AppTab.AI && pendingApprovals > 0) {
+                                        Badge(containerColor = p.warn, contentColor = Color.White) {
+                                            Text(pendingApprovals.coerceAtMost(9).toString(), fontSize = 10.sp)
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.size(21.dp))
+                            }
+                        },
+                        label = {
+                            Text(
+                                tab.label,
+                                fontSize = 10.5.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = p.accent,
+                            selectedTextColor = p.accent,
+                            indicatorColor = p.accentSoft,
+                            unselectedIconColor = p.textMuted,
+                            unselectedTextColor = p.textMuted,
+                        )
+                    )
+                }
+            }
+        }
+    }
 }

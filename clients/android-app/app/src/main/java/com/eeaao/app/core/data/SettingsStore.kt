@@ -19,8 +19,10 @@ data class SessionState(
     val token: String = "",
     val sessionId: String = "",
     val themeMode: String = "light",
+    val isLocalMode: Boolean = false,
 ) {
-    val isLoggedIn: Boolean get() = token.isNotBlank()
+    val isLoggedIn: Boolean get() = token.isNotBlank() || isLocalMode
+    val isAdmin: Boolean get() = role.equals("admin", ignoreCase = true) && token.isNotBlank()
 }
 
 class SettingsStore(private val context: Context) {
@@ -31,6 +33,7 @@ class SettingsStore(private val context: Context) {
     private val keyEncJwt = stringPreferencesKey("enc_jwt")
     private val keySessionId = stringPreferencesKey("session_id")
     private val keyTheme = stringPreferencesKey("theme_mode")
+    private val keyLocalMode = stringPreferencesKey("local_mode")
 
     val sessionFlow: Flow<SessionState> = context.eeaaoStore.data.map { p ->
         val decrypted = p[keyEncJwt]?.takeIf { it.isNotBlank() }?.let { KeystoreVault.decrypt(it) } ?: ""
@@ -42,6 +45,7 @@ class SettingsStore(private val context: Context) {
             token = decrypted,
             sessionId = p[keySessionId] ?: "",
             themeMode = p[keyTheme] ?: "light",
+            isLocalMode = p[keyLocalMode] == "true",
         )
     }
 
@@ -63,6 +67,18 @@ class SettingsStore(private val context: Context) {
             p[keyRole] = role.trim().ifBlank { "user" }
             p[keyEncJwt] = enc
             p[keySessionId] = sessionId
+            p[keyLocalMode] = "false"
+        }
+    }
+
+    suspend fun enterLocalMode() {
+        context.eeaaoStore.edit { p ->
+            p[keyLocalMode] = "true"
+            p[keyDisplayName] = "Pengguna Lokal"
+            p[keyUser] = "lokal"
+            p[keyRole] = "local"
+            p.remove(keyEncJwt)
+            p.remove(keySessionId)
         }
     }
 
@@ -78,6 +94,7 @@ class SettingsStore(private val context: Context) {
         context.eeaaoStore.edit { p ->
             p.remove(keyEncJwt)
             p.remove(keySessionId)
+            p[keyLocalMode] = "false"
         }
     }
 }
