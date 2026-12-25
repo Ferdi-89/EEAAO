@@ -1,0 +1,79 @@
+# EEAAO — Panduan Pengujian (Fase 1–3)
+
+Panduan ini mencakup pengujian **unit test Rust**, **menjalankan 6 microservice yang sudah dibangun**, dan **smoke test end-to-end** lintas service.
+
+## 1. Catatan Kendala di Windows Lokal
+
+Di mesin Windows saat ini, `cargo test --workspace` terblokir kebijakan **Windows Application Control (`os error 4551`)** saat mengeksekusi binary unsigned `target/debug/build/*/out/build_script_build`.
+Solusi resmi:
+- **Opsi A (Direkomendasikan — Arch Linux)**: Salin folder proyek ke server/VM **Arch Linux**, lalu jalankan pengujian secara native (target produksi proyek ini).
+- **Opsi B (Windows)**: Sesuaikan kebijakan *Smart App Control* secara manual di *Windows Security → App & browser control → Smart App Control* (bila berlaku di mesin Anda, lalu restart), kemudian jalankan `cargo test --workspace`.
+
+## 2. Unit & Compile Test (Arch Linux)
+
+```bash
+sudo pacman -S --needed rust base-devel curl jq
+cd /path/to/EEAAO
+cargo test --workspace
+```
+
+Yang diuji otomatis:
+- `eeaao-common`: AES-256-GCM vault round-trip & nonce acak, `constant_time_eq`, JWT encode/decode, wildcard scope, parsing config TOML.
+- `eeaao-gateway`: pemetaan rute 9 microservice, autentikasi device token SHA-256 & pencabutan (revoke).
+- `eeaao-notify`: exponential backoff retry & persistensi job `pending`.
+- `eeaao-planner`: ekspansi RRULE (`DAILY/WEEKLY/MONTHLY/YEARLY` + `COUNT`/`UNTIL`), parsing feed libur nasional Indonesia, dan pencarian teks penuh **SQLite FTS5**.
+- `eeaao-telemetry`: rumus jarak **Haversine**, deteksi masuk/keluar geofence, batch rollup `daily_usage_summary`, dan retention otomatis.
+- `eeaao-accounts`: klasifikasi kesehatan token OAuth (`healthy`/`expiring_soon`/`expired`/`degraded`), jaminan secret **tidak pernah bocor** saat read, inferensi severity alert.
+- `eeaao-ai`: matriks policy (`off`/`read_only`/`confirm_high_risk`/`full` — `HighRisk` selalu butuh approval), secret redaction rekursif, expiry approval TTL, daftar MCP `tools/list`, dan persistensi audit log ter-redaksi.
+
+## 3. Menjalankan 6 Microservice Lokal (Dev Mode)
+
+```bash
+export EEAAO_DATA_DIR="./data-dev"
+export EEAAO_MASTER_KEY="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+export EEAAO_JWT_SECRET="dev-jwt-secret-change-in-production-min32"
+export EEAAO_INTERNAL_TOKEN="dev-internal-token-change-in-production"
+export EEAAO_ADMIN_PASSWORD="dev-admin-password"
+export EEAAO_AI_MODE="confirm_high_risk"
+
+cargo build --workspace
+
+./target/debug/eeaao-gateway &
+./target/debug/eeaao-notify &
+./target/debug/eeaao-planner &
+./target/debug/eeaao-telemetry &
+./target/debug/eeaao-accounts &
+./target/debug/eeaao-ai &
+```
+
+Lalu jalankan smoke test otomatis:
+```bash
+chmod +x tests/smoke_test.sh
+./tests/smoke_test.sh
+```
+
+Hentikan semua proses dev:
+```bash
+pkill -f 'target/debug/eeaao-'
+```
+
+## 4. Checklist Verifikasi Manual (RAM & Fungsional)
+
+1. Cek status semua service:
+   ```bash
+   curl -s http://127.0.0.1:8080/api/v1/system/services \
+     -H "Authorization: Bearer $TOKEN" | jq
+   ```
+2. Cek pemakaian RAM tiap binary (release build lebih kecil lagi):
+   ```bash
+   cargo build --release --workspace
+   ps -eo pid,rss,comm | grep eeaao-
+   ```
+3. Uji MCP Server (`POST /api/v1/mcp`) memakai scoped device token dengan scope `mcp:access`:
+   ```bash
+   curl -s -X POST http://127.0.0.1:8080/api/v1/mcp \
+     -H "Authorization: Bearer $MCP_TOKEN" \
+     -H "Content-Type: application/json" \
+     -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | jq
+   ```
+4. Uji **Human Approval** di `eeaao-ai`: panggil `POST /api/v1/ai/tools/fmp.send_command/invoke` dengan `{"arguments":{"device_id":"pixel-1","command":"ring"}}` → pastikan status `202 Accepted` (`pending_approval`), bukan langsung dieksekusi!

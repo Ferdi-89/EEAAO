@@ -1,0 +1,26 @@
+# EEAAO — Personal Assistant Microservices (Rust)
+
+**EEAAO** (*Everything Everywhere All At Once*) adalah server asisten pribadi berbasis **native Rust microservices** yang dirancang sangat ringan untuk **Arch Linux (Intel CPU, 2 GB RAM)** tanpa Docker dan diekspos aman melalui **Cloudflare Tunnel**.
+
+## Dokumentasi
+
+- [TODO.md](TODO.md) — Checklist pembangunan dinamis & status progres terbaru
+- [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md) — Panduan melanjutkan pekerjaan untuk AI / developer lain
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Arsitektur microservice & budget RAM 2 GB
+- [docs/API.md](docs/API.md) — Referensi endpoint `/api/v1/*`
+- [docs/AI_MCP.md](docs/AI_MCP.md) — AI Control Plane, Custom API, Guardrails & MCP Server
+- [docs/ANDROID_SERVICE.md](docs/ANDROID_SERVICE.md) — Android Headless Background Service (tanpa UI)
+- [docs/DEPLOY_ARCH.md](docs/DEPLOY_ARCH.md) — Panduan deploy native Arch Linux (`systemd` + `cloudflared`)
+
+## Layanan (Microservices)
+
+1. `eeaao-gateway` (`:8080`) — Entry point publik tunggal, Auth/JWT/Device Scope, Rate Limit, WebSocket Hub, Proxy
+2. `eeaao-planner` (`:8081`) — Alarm, jadwal (RRULE), tugas, todo, target, catatan (FTS5), libur nasional, Google Calendar, Notion
+3. `eeaao-notify` (`:8082`) — Persistent scheduler, **ntfy**, FCM/Web Push (tanpa Telegram)
+4. `eeaao-telemetry` (`:8083`) — Device telemetry & Find My Phone *(Fase 2)*
+5. `eeaao-accounts` (`:8084`) — Perangkat EEAAO, sesi, kesehatan OAuth, login alerts *(Fase 2)*
+6. `eeaao-ai` (`:8085`) — Custom OpenAI-compatible API, Tool Registry, MCP Server, approval & audit *(Fase 3)*
+7. `eeaao-health` (`:8086`) — Log kesehatan, olahraga, Health Connect / Google Fit *(Fase 4)*
+8. `eeaao-spotify` (`:8087`) — Playback, histori, statistik, **pembuatan playlist** *(Fase 4)*
+9. `eeaao-iot` (`:8088`) — MQTT/HTTP bridge, perintah & rules *(Fase 5)*
+10. `eeaao-social` (`:8089`) — Analitik multi-akun & **scheduling upload konten** *(Fase 6 — terakhir)*

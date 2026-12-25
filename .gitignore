@@ -1,0 +1,31 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+
+# Local runtime data & SQLite databases
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+
+# Active configs & secrets (never commit!)
+/config/eeaao.toml
+/config/cloudflared.yml
+.env
+*.env
+secrets.env
+*.key
+*.pem
+
+# Android build artifacts (Fase 2)
+clients/android-service/.gradle/
+clients/android-service/build/
+clients/android-service/*/build/
+clients/android-service/local.properties
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

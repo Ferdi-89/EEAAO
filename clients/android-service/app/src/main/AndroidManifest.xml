@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Network & background survival -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Find My Phone location -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+    <!-- Device usage telemetry (grant via appops / Settings) -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Signature-protected provisioning permission for ADB / companion config -->
+    <permission
+        android:name="com.eeaao.service.permission.PROVISION"
+        android:protectionLevel="signature" />
+
+    <!-- Headless background service app: NO launcher Activity / NO UI -->
+    <application
+        android:label="EEAAO Background Service"
+        android:allowBackup="false"
+        android:supportsRtl="false"
+        android:usesCleartextTraffic="false">
+
+        <service
+            android:name=".EeaaoFmpService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <receiver
+            android:name=".BootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Provision config via ADB:
+             adb shell am broadcast -n com.eeaao.service/.ConfigProvisionReceiver \
+               -a com.eeaao.service.ACTION_PROVISION \
+               --es config_json '{"server_url":"https://...","device_id":"pixel","device_token":"eeaao_dev_..."}' -->
+        <receiver
+            android:name=".ConfigProvisionReceiver"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="com.eeaao.service.permission.PROVISION">
+            <intent-filter>
+                <action android:name="com.eeaao.service.ACTION_PROVISION" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

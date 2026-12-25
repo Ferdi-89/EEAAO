@@ -1,0 +1,54 @@
+# Konfigurasi EEAAO (salin ke config/eeaao.toml atau /etc/eeaao/eeaao.toml)
+# Nilai rahasia disarankan di-override via environment variable:
+#   EEAAO_MASTER_KEY      (64 hex chars / 32 bytes untuk AES-256-GCM)
+#   EEAAO_JWT_SECRET      (min 32 karakter acak)
+#   EEAAO_INTERNAL_TOKEN  (shared secret antar microservice)
+#   EEAAO_ADMIN_PASSWORD  (password login master awal untuk dev)
+#   EEAAO_AI_API_KEY      (API key untuk custom OpenAI-compatible AI endpoint)
+#   EEAAO_NTFY_TOKEN      (opsional, token auth untuk server ntfy)
+
+data_dir = "./data"
+log_level = "info"
+
+[auth]
+admin_username = "admin"
+jwt_ttl_secs = 3600
+
+[services]
+gateway_bind = "127.0.0.1:8080"
+planner_bind = "127.0.0.1:8081"
+notify_bind = "127.0.0.1:8082"
+telemetry_bind = "127.0.0.1:8083"
+accounts_bind = "127.0.0.1:8084"
+ai_bind = "127.0.0.1:8085"
+health_bind = "127.0.0.1:8086"
+spotify_bind = "127.0.0.1:8087"
+iot_bind = "127.0.0.1:8088"
+social_bind = "127.0.0.1:8089"
+
+[notify]
+ntfy_base_url = "https://ntfy.sh"
+ntfy_topic = "eeaao-alerts-change-me"
+fcm_enabled = false
+web_push_enabled = false
+scheduler_poll_ms = 2000
+
+[planner]
+default_timezone = "Asia/Jakarta"
+holiday_country = "ID"
+# URL feed ICS atau API libur nasional (opsional)
+holiday_feed_url = "https://api-harilibur.vercel.app/api"
+
+[ai]
+mode = "confirm_high_risk" # off | read_only | confirm_high_risk | full
+base_url = "https://api.example.com/v1"
+model = "custom-model"
+timeout_ms = 30000
+approval_ttl_secs = 600
+
+[ai.extra_headers]
+# "X-Custom-Header" = "value"
+
+[sqlite]
+cache_size_kb = 4000
+busy_timeout_ms = 5000

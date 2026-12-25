@@ -1,0 +1,91 @@
+# EEAAO — API Reference
+
+Seluruh endpoint publik diakses melalui `eeaao-gateway` dengan prefix `/api/v1`.
+
+## 1. Standar Header & Error
+
+- Auth header: `Authorization: Bearer <jwt_or_device_token>`
+- Content-Type: `application/json`
+- Format error standar:
+  ```json
+  {
+    "error": {
+      "code": "bad_request",
+      "message": "Penjelasan singkat error",
+      "details": null
+    }
+  }
+  ```
+
+## 2. System & Auth (`eeaao-gateway`)
+
+| Method | Path | Scope | Deskripsi |
+|---|---|---|---|
+| `GET` | `/healthz` | public | Liveness check gateway |
+| `GET` | `/api/v1/system/services` | `admin` / `ai:read` | Status kesehatan semua microservice |
+| `GET` | `/metrics` | `admin` / loopback | Ringkasan metrik gateway (uptime, requests, WS clients) |
+| `POST` | `/api/v1/auth/login` | public | Login master, mengembalikan JWT access token |
+| `POST` | `/api/v1/auth/tokens` | `admin` | Buat scoped device token baru |
+| `GET` | `/api/v1/ws` | authenticated | WebSocket real-time untuk alarm, FMP, Spotify, IoT |
+
+## 3. Planner & Notes (`eeaao-planner`)
+
+| Method | Path | Scope | Deskripsi |
+|---|---|---|---|
+| `GET/POST` | `/api/v1/planner/alarms` | `planner:*` | List / buat alarm |
+| `PATCH/DELETE` | `/api/v1/planner/alarms/:id` | `planner:write` | Update / hapus alarm |
+| `GET/POST` | `/api/v1/planner/schedules` | `planner:*` | Jadwal / kalender (mendukung `rrule`) |
+| `GET` | `/api/v1/planner/schedules/expand?from=&to=` | `planner:read` | Ekspansi event berulang dalam rentang waktu |
+| `GET/POST` | `/api/v1/planner/tasks` | `planner:*` | Tugas dengan prioritas, due date, dan status |
+| `PATCH/DELETE` | `/api/v1/planner/tasks/:id` | `planner:write` | Update / hapus tugas |
+| `GET/POST` | `/api/v1/planner/todos` | `planner:*` | Checklist todo cepat |
+| `PATCH/DELETE` | `/api/v1/planner/todos/:id` | `planner:write` | Toggle / hapus todo |
+| `GET/POST` | `/api/v1/planner/goals` | `planner:*` | Target & milestone |
+| `PATCH/DELETE` | `/api/v1/planner/goals/:id` | `planner:write` | Update progres / hapus target |
+| `GET/POST` | `/api/v1/planner/notes` | `planner:*` | Catatan dengan tag |
+| `GET` | `/api/v1/planner/notes/search?q=` | `planner:read` | Pencarian teks penuh SQLite **FTS5** |
+| `GET/POST` | `/api/v1/planner/holidays` | `planner:*` | Daftar / tambah libur nasional & kustom |
+| `POST` | `/api/v1/planner/holidays/sync` | `planner:write` | Sinkronisasi libur nasional dari sumber ICS/API |
+| `POST` | `/api/v1/planner/integrations/google-calendar/sync` | `planner:write` | Sinkronisasi Google Calendar (OAuth2) |
+| `POST` | `/api/v1/planner/integrations/notion/sync` | `planner:write` | Sinkronisasi database Notion |
+
+## 4. Notifications & Scheduler (`eeaao-notify`)
+
+| Method | Path | Scope | Deskripsi |
+|---|---|---|---|
+| `GET/POST` | `/api/v1/notify/jobs` | `notify:*` | List / jadwalkan job notifikasi |
+| `DELETE` | `/api/v1/notify/jobs/:id` | `notify:write` | Batalkan job |
+| `POST` | `/api/v1/notify/send` | `notify:write` | Kirim notifikasi instan (`ntfy`, `fcm`, `ws`) |
+| `GET` | `/api/v1/notify/logs` | `notify:read` | Histori pengiriman notifikasi |
+
+## 5. Telemetry & Find My Phone (`eeaao-telemetry` — Fase 2)
+
+- `POST /api/v1/telemetry/batch`, `POST /api/v1/telemetry/retention/run`
+- `GET /api/v1/telemetry/usage`, `GET /api/v1/telemetry/summary?range=7d`
+- `POST /api/v1/fmp/:device_id/location`, `GET /api/v1/fmp/:device_id/latest`, `GET /api/v1/fmp/:device_id/history`
+- `POST /api/v1/fmp/:device_id/command` (`locate`, `ring`, `lost_mode`, `clear_lost_mode`)
+- `GET /api/v1/fmp/:device_id/commands?status=pending`, `POST /api/v1/fmp/:device_id/commands/:cmd_id/ack`
+- `GET/POST /api/v1/fmp/geofences`, `DELETE /api/v1/fmp/geofences/:id`
+
+## 6. Accounts & Logins (`eeaao-accounts` — Fase 2)
+
+- `GET/POST /api/v1/accounts/devices`, `DELETE /api/v1/accounts/devices/:id`
+- `GET/POST /api/v1/accounts/sessions`, `DELETE /api/v1/accounts/sessions/:id`
+- `GET/POST /api/v1/accounts/oauth`, `DELETE /api/v1/accounts/oauth/:id` *(metadata-only on read, secrets encrypted via AES-256-GCM)*
+- `GET /api/v1/accounts/health`
+- `POST /api/v1/accounts/alerts/ingest`, `GET /api/v1/accounts/alerts`, `POST /api/v1/accounts/alerts/:id/ack`
+
+## 7. AI & MCP (`eeaao-ai` — Fase 3)
+
+- `POST /api/v1/ai/chat`, `POST /api/v1/ai/reports/generate`
+- `GET /api/v1/ai/tools`, `POST /api/v1/ai/tools/:name/invoke`
+- `GET /api/v1/ai/approvals`, `POST /api/v1/ai/approvals/:id/decision`
+- `GET /api/v1/ai/audit`
+- `POST /api/v1/mcp` (Model Context Protocol — Streamable HTTP)
+
+## 8. Health, Spotify, IoT & Social (Fase 4–6)
+
+- **Health**: `/api/v1/health/metrics`, `/workouts`, `/sync/health-connect`, `/sync/google-fit`
+- **Spotify**: `/api/v1/spotify/now-playing`, `/control`, `/history`, `/stats`, `/playlists`, `/playlists/:id/tracks`, `/playlists/generate`
+- **IoT**: `/api/v1/iot/devices`, `/ingest`, `/devices/:id/command`, `/rules`
+- **Social (Fase 6)**: `/api/v1/social/accounts`, `/reports/views`, `/reports/trends`, `/reports/visitors`, `/posts` (scheduling upload)

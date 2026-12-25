@@ -1,0 +1,198 @@
+# EEAAO — Dynamic Build TODO & AI Handoff Tracker
+
+> **Protokol Wajib untuk Semua AI / Developer**
+> 1. **Sebelum mulai bekerja**: Baca `docs/AI_HANDOFF.md` dan bagian **Current State** di bawah ini, lalu ambil item `[ ]` atau `[/]` pertama.
+> 2. **Saat bekerja**: Tandai `[/]` saat dikerjakan, dan `[x]` segera setelah selesai & terverifikasi.
+> 3. **Saat menemukan tugas tambahan / blocker / bug**: **Tambahkan item `[ ]` baru** pada fase terkait atau di bagian **Backlog / Tugas Tambahan**.
+> 4. **Sebelum sesi berakhir / terkena limit**: Perbarui **Current State** di file ini dan di `docs/AI_HANDOFF.md` (file terakhir diubah, hasil command terakhir, dan *next exact step*).
+
+---
+
+## Current State (AI Handoff Snapshot)
+
+- **Last Updated**: `2026-12-25`
+- **Status**: `IN_PROGRESS` — Fase 0, serta source code **Fase 1**, **Fase 2**, dan **Fase 3 (`eeaao-ai`)** selesai ditulis. Verifikasi `cargo test --workspace` lokal masih terblokir Windows *Application Control* (`os error 4551`).
+- **Workspace**: `d:\Project's\Cloud\EEAAO`
+- **Local Toolchain**: `git`, `rustup`, `rustc 1.101.0`, `cargo 1.101.0` (`stable-x86_64-pc-windows-gnu`), dan WinLibs MinGW-w64 `gcc 16.2.0` **sudah terpasang**. Android SDK/Gradle belum dicek. `docker` tidak dipakai.
+- **Locked Decisions**:
+  - Bahasa: **Rust** (`axum 0.7.9`, `tokio`, `sqlx 0.8` SQLite WAL, `reqwest` rustls, `rumqttc`)
+  - Arsitektur: **Native Microservices** (Cargo Workspace + `systemd`, **tanpa Docker**)
+  - Target Server: **Arch Linux**, Intel CPU, **2 GB RAM**
+  - Jaringan: **Cloudflare Tunnel** (`cloudflared`)
+  - Notifikasi: **ntfy + FCM / Web Push + WebSocket** (**NO Telegram Bot**)
+  - AI Provider: **Custom OpenAI-compatible API** + built-in **MCP Server**, default mode `confirm_high_risk`
+  - Android: **Headless Kotlin background service (tanpa UI)** untuk FMP, telemetry, dan Health Connect
+  - Social Media + Scheduling Upload: **Fase 6 (paling terakhir)**
+- **Next Exact Step**: Lanjut **Fase 4** (`eeaao-health` + `EeaaoHealthSyncWorker` di Android headless service, dan `eeaao-spotify` termasuk **Playlist Builder**). Jalankan `cargo test --workspace` di Arch Linux (atau setelah kebijakan Application Control Windows disesuaikan).
+
+---
+
+## Fase 0 — Dokumentasi & Handoff Foundation
+
+- [x] Buat `TODO.md` di root workspace
+- [x] Buat `docs/AI_HANDOFF.md`
+- [x] Buat `docs/ARCHITECTURE.md`
+- [x] Buat `docs/API.md`
+- [x] Buat `docs/AI_MCP.md`
+- [x] Buat `docs/ANDROID_SERVICE.md`
+- [x] Buat `docs/DEPLOY_ARCH.md`
+- [x] Buat `config/eeaao.toml.example` & `config/cloudflared.yml.example`
+- [x] Buat `.gitignore` & `README.md`
+- [x] Buat `docs/TESTING.md` & `tests/smoke_test.sh` (panduan pengujian & smoke test end-to-end Fase 1–3)
+- [x] Buat `.github/workflows/ci.yml` (CI `cargo test --workspace` + release build di Linux) & hubungkan repo GitHub `https://github.com/Ferdi-89/EEAAO.git`
+
+---
+
+## Fase 1 — Workspace Foundation & Core Microservices (MVP)
+
+### 1.1 Environment & Workspace Setup
+- [x] Cek/install toolchain Rust (`rustup 1.29.3`, `rustc 1.101.0`, `cargo 1.101.0` `stable-x86_64-pc-windows-gnu`) + WinLibs MinGW-w64 (`gcc 16.2.0`)
+- [x] Inisialisasi `Cargo.toml` workspace root dengan release profile hemat ukuran (`opt-level = "z"`, `lto = "thin"`, `strip = true`, `panic = "abort"`) & bersihkan warning unused deps (`anyhow`, `tower`)
+- [x] `cargo fetch` (294 crate berhasil diunduh)
+
+### 1.2 Shared Crate: `crates/eeaao-common`
+- [x] Loader konfigurasi (`eeaao.toml` + override env per service)
+- [x] Tracing/logging JSON terstruktur yang ringan
+- [x] Error envelope & HTTP error mapping standar
+- [x] SQLite WAL bootstrap helper (`journal_mode=WAL`, `synchronous=NORMAL`, `busy_timeout=5000`, `cache_size=-4000`)
+- [x] Crypto vault **AES-256-GCM** (encrypt/decrypt OAuth tokens & API keys)
+- [x] Auth helpers: JWT signing/verification + **Scoped Device API Key** helpers + internal header verification
+- [x] Kontrak event envelope & AI tool descriptor (JSON Schema + risk tier enum)
+- [ ] Verifikasi compile & unit tests `eeaao-common` (`cargo test -p eeaao-common`) *(unit tests sudah ditulis; menunggu toolchain Rust)*
+
+### 1.3 Service: `services/gateway` (`eeaao-gateway`)
+- [x] HTTP router tunggal `/api/v1/*` + `/healthz` + `/metrics` ringkas
+- [x] Auth endpoints (`POST /api/v1/auth/login`, `GET/POST/DELETE /api/v1/auth/tokens`) + middleware JWT & scoped device tokens
+- [x] Rate limiting ringan in-memory (mendukung `CF-Connecting-IP` dari Cloudflare Tunnel)
+- [x] Internal reverse proxy ke tiap microservice (loopback HTTP; scope check per service/method)
+- [x] WebSocket hub (`/api/v1/ws`) untuk push event real-time (alarm, FMP, IoT, Spotify)
+- [x] Internal publish endpoint (`/internal/events`) untuk fan-out event ke WS klien
+- [ ] Verifikasi compile & tests routing + auth scope (`cargo test -p eeaao-gateway`) *(tests sudah ditulis; menunggu toolchain Rust)*
+
+### 1.4 Service: `services/notify` (`eeaao-notify`)
+- [x] Skema SQLite: `scheduled_jobs`, `notifications_log`
+- [x] Persistent scheduler (ticker tahan restart + retry exponential backoff)
+- [x] Integrasi **ntfy** publisher (support self-hosted URL & auth token)
+- [x] Integrasi **FCM / Web Push** (adapter interface siap isi kredensial)
+- [x] Fan-out event ke `eeaao-gateway` WebSocket hub
+- [x] CRUD API `/jobs`, `/send`, `/logs`, `/internal/notify`
+- [ ] Verifikasi compile & tests scheduler (`cargo test -p eeaao-notify`) *(tests sudah ditulis; menunggu toolchain Rust)*
+
+### 1.5 Service: `services/planner` (`eeaao-planner`)
+- [x] Skema SQLite: `alarms`, `schedules`, `tasks`, `todos`, `goals`, `notes`, `notes_fts` (FTS5 + triggers), `holidays`, `external_sync_state`
+- [x] CRUD `alarms` (dengan background loop trigger ke `eeaao-notify`)
+- [x] CRUD `schedules` + ekspansi **RRULE** (`DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY` + `INTERVAL`/`COUNT`/`UNTIL`)
+- [x] CRUD `tasks`, `todos`, `goals` (dengan tracking progres `progress_pct`)
+- [x] CRUD `notes` + pencarian teks penuh **FTS5** (`GET /notes/search?q=` dengan sanitasi query)
+- [x] Modul **Data Libur Nasional** (`GET/POST /holidays`, `POST /holidays/sync` dari feed JSON/API)
+- [x] Adaptor sinkronisasi **Google Calendar** (scaffold token-based `EEAAO_GOOGLE_CAL_ACCESS_TOKEN`, siap disambung vault Fase 2)
+- [x] Adaptor sinkronisasi **Notion** (database query API via `EEAAO_NOTION_TOKEN` + `EEAAO_NOTION_DATABASE_ID`)
+- [ ] Verifikasi compile & tests (`cargo test -p eeaao-planner`) *(unit tests RRULE, holidays & FTS5 sudah ditulis; menunggu toolchain Rust)*
+
+---
+
+## Fase 2 — Telemetry, Find My Phone, Android Headless Service & Accounts
+
+### 2.1 Service: `services/telemetry` (`eeaao-telemetry`)
+- [x] Skema SQLite: `device_telemetry`, `daily_usage_summary`, `device_locations`, `fmp_commands`, `geofences`
+- [x] Endpoint `POST /batch` (via gateway `/api/v1/telemetry/batch`) untuk app usage, screen time, baterai, CPU/RAM/network + rollup `daily_usage_summary`
+- [x] Endpoint agregasi `GET /usage` & `GET /summary?range=7d`
+- [x] Retention job otomatis harian (`raw` telemetry 30 hari, lokasi 90 hari, agregasi harian permanen) + `POST /retention/run`
+- [x] Endpoint **Find My Phone**: `POST /fmp/:device_id/location`, `GET /latest`, `GET /history`, `POST /command` (`locate`, `ring`, `lost_mode`, `clear_lost_mode`), `GET /commands`, `POST /commands/:cmd_id/ack`, geofence Haversine enter/exit alerts
+- [ ] Verifikasi compile & tests (`cargo test -p eeaao-telemetry`) *(tests Haversine/geofence/retention sudah ditulis; menunggu eksekusi Cargo)*
+
+### 2.2 Service: `services/accounts` (`eeaao-accounts`)
+- [x] Skema SQLite: `devices`, `sessions`, `oauth_connections` (encrypted secret via AES-256-GCM vault, metadata-only on read!), `login_alerts`
+- [x] Registrasi, list, dan revoke perangkat EEAAO (+ cascade revoke sesi aktif)
+- [x] Manajemen sesi aktif perangkat EEAAO (`GET/POST /sessions`, `DELETE /sessions/:id`)
+- [x] Status kesehatan & masa berlaku OAuth token (`GET /oauth`, `GET /health` tanpa expose raw secret)
+- [x] Endpoint `POST /alerts/ingest` (+ inferensi severity otomatis & trigger `ntfy`/WS untuk `high`/`critical`), `GET /alerts`, `POST /alerts/:id/ack`
+- [ ] Verifikasi compile & tests (`cargo test -p eeaao-accounts`) *(tests redaction/health/severity sudah ditulis; menunggu eksekusi Cargo)*
+
+### 2.3 Client: `clients/android-service` (Kotlin, Tanpa UI)
+- [x] Inisialisasi proyek Gradle Kotlin Android (`minSdk 26`, tanpa launcher Activity / UI)
+- [x] Provisioning konfigurasi tanpa UI (`ConfigProvisionReceiver` signature-protected + `eeaao_config.json`)
+- [x] `BootReceiver` untuk auto-start setelah HP restart / update paket
+- [x] `EeaaoTelemetryWorker` (`WorkManager`) untuk batch kirim `UsageStats` & baterai
+- [x] `EeaaoFmpService` (`ForegroundService` + OkHttp WebSocket + polling fallback + alarm-stream `Ringtone` + dynamic 1m interval saat `lost_mode`)
+- [ ] Build & unit test Gradle (`./gradlew testDebugUnitTest`) *(test JVM `CommandAndConfigTest.kt` sudah ditulis; menunggu Android SDK/Gradle)*
+
+---
+
+## Fase 3 — AI Control Plane & MCP Server (`services/ai`)
+
+- [x] Skema SQLite: `ai_action_logs`, `ai_pending_approvals`, `ai_reports`, `ai_runtime_settings`
+- [x] Client **Custom OpenAI-Compatible API** (`base_url`, `api_key` dari env `EEAAO_AI_API_KEY`, `model`, `extra_headers`, tool calling loop maks 4 round)
+- [x] **Tool Registry** lintas microservice (32 tool mencakup read, report, execute, connect, configure/high-risk) dengan validasi required JSON Schema & risk tiers (`read`, `low_write`, `confirm`, `high_risk`)
+- [x] **Secret Redaction** middleware rekursif sebelum data masuk context LLM & audit log
+- [x] **Global Kill Switch** (`ai.mode: off | read_only | confirm_high_risk | full` + proteksi agar AI tidak bisa mengaktifkan `full`)
+- [x] Antrean **Human-in-the-loop Approval** (TTL default 10 menit, endpoint `/approvals` & `/approvals/:id/decision`, notifikasi via `ntfy`/WS)
+- [x] Built-in **MCP Server** (`POST /mcp` JSON-RPC 2.0: `initialize`, `notifications/initialized`, `tools/list`, `tools/call`)
+- [x] Endpoint `POST /chat`, `POST /reports/generate`, `GET /reports` (daily_digest, security_audit, system_health + optional AI summary & push `ntfy`)
+- [ ] Verifikasi compile & unit tests (`cargo test -p eeaao-ai`) *(tests policy matrix, redaction, expiry, MCP list & audit persistence sudah ditulis; menunggu eksekusi Cargo)*
+
+---
+
+## Fase 4 — Health & Spotify
+
+### 4.1 Service: `services/health` (`eeaao-health`)
+- [ ] Skema SQLite: `health_metrics`, `workouts`, `health_sync_logs`
+- [ ] CRUD log kesehatan & olahraga
+- [ ] Endpoint sinkronisasi `POST /health/sync/health-connect`
+- [ ] Adaptor opsional `POST /health/sync/google-fit`
+- [ ] Tambahkan `EeaaoHealthSyncWorker` pada `clients/android-service`
+- [ ] Unit & integration tests
+
+### 4.2 Service: `services/spotify` (`eeaao-spotify`)
+- [ ] OAuth2 PKCE flow & penyimpanan token terenkripsi via vault
+- [ ] Endpoint `now-playing`, `control`, `history`, `stats`
+- [ ] **Playlist Builder**: `POST /spotify/playlists`, `POST /spotify/playlists/{id}/tracks`, `POST /spotify/playlists/generate`
+- [ ] Background poller ringan untuk merekam histori lagu
+- [ ] Unit & integration tests
+
+---
+
+## Fase 5 — IoT Ecosystem (`services/iot`)
+
+- [ ] Skema SQLite: `iot_devices`, `iot_readings`, `iot_commands`, `iot_rules`
+- [ ] Device registry & HTTP ingest endpoint (`POST /iot/ingest`)
+- [ ] Integrasi **MQTT** opsional (`rumqttc` → Mosquitto lokal)
+- [ ] Command queue & state sync ke perangkat IoT
+- [ ] Automation rule engine sederhana (`if sensor > threshold then action`)
+- [ ] Unit & integration tests
+
+---
+
+## Fase 6 — Social Media & Scheduling Upload (Terakhir) (`services/social`)
+
+- [ ] Skema SQLite: `social_accounts`, `social_metric_snapshots`, `content_plans`, `scheduled_posts`
+- [ ] Multi-account registry & status token
+- [ ] Laporan `views`, `trends`, `visitors` (agregasi harian permanen)
+- [ ] Adaptor analitik bertahap: YouTube → Instagram/Facebook/Threads → X/TikTok
+- [ ] **Content Upload Scheduler**: CRUD `scheduled_posts` (`draft | scheduled | uploading | published | failed_manual_fallback`)
+- [ ] Worker publisher otomatis + fallback pengingat `ntfy`/FCM untuk publish manual
+- [ ] Unit & integration tests
+
+---
+
+## Fase 7 — Native Arch Linux Packaging, Deployment & Verification
+
+- [ ] Build/cross-compile release seluruh binary (`cargo build --release --workspace`)
+- [ ] Verifikasi ukuran binary & RAM idle tiap service (target ~6–16 MB RSS)
+- [ ] Buat `deploy/systemd/eeaao.target` + unit `eeaao-*.service`
+- [ ] Buat `deploy/systemd/eeaao-backup.service` & `eeaao-backup.timer`
+- [ ] Verifikasi end-to-end di Arch Linux (2 GB RAM) dengan Cloudflare Tunnel
+- [ ] Finalisasi dokumentasi `docs/*.md` & `TODO.md`
+
+---
+
+## Backlog / Tugas Tambahan (Diisi Dinamis Saat Ditemukan)
+
+- [ ] Tambahkan `POST /api/v1/auth/refresh` (rotating refresh token) di `eeaao-gateway`
+- [ ] Tambahkan support Unix Domain Socket (`/run/eeaao/*.sock`) opsional di `eeaao-gateway` & semua service untuk deployment Arch Linux
+- [ ] Sambungkan Google Calendar OAuth2 token refresh ke vault `eeaao-accounts` pada Fase 2
+- [ ] Implementasikan pengiriman nyata FCM HTTP v1 & Web Push VAPID di `eeaao-notify` setelah kredensial siap
+- [ ] Tambahkan parser IMAP email opsional di `eeaao-accounts` untuk menarik email peringatan login otomatis ke `/alerts/ingest`
+- [ ] Tambahkan `gradlew` wrapper di `clients/android-service` saat Android SDK/Gradle tersedia di mesin build
+- [ ] Perluas tool `system.services_status` di `eeaao-ai` untuk mengecek `/healthz` seluruh 9 microservice sekaligus (saat ini mengecek gateway `/healthz`)
+- [ ] Izinkan `eeaao-ai` membaca `EEAAO_AI_API_KEY` langsung dari vault `eeaao-accounts` selain env var

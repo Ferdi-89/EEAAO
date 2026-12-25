@@ -1,0 +1,265 @@
+use serde::{Deserialize, Serialize};
+use std::{collections::HashMap, fs, path::Path};
+
+use crate::error::{AppError, AppResult};
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct EeaaoConfig {
+    pub data_dir: String,
+    pub log_level: String,
+    pub auth: AuthConfig,
+    pub services: ServicesConfig,
+    pub notify: NotifyConfig,
+    pub planner: PlannerConfig,
+    pub ai: AiConfig,
+    pub sqlite: SqliteConfig,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct AuthConfig {
+    pub admin_username: String,
+    pub jwt_ttl_secs: u64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct ServicesConfig {
+    pub gateway_bind: String,
+    pub planner_bind: String,
+    pub notify_bind: String,
+    pub telemetry_bind: String,
+    pub accounts_bind: String,
+    pub ai_bind: String,
+    pub health_bind: String,
+    pub spotify_bind: String,
+    pub iot_bind: String,
+    pub social_bind: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct NotifyConfig {
+    pub ntfy_base_url: String,
+    pub ntfy_topic: String,
+    pub fcm_enabled: bool,
+    pub web_push_enabled: bool,
+    pub scheduler_poll_ms: u64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct PlannerConfig {
+    pub default_timezone: String,
+    pub holiday_country: String,
+    pub holiday_feed_url: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct AiConfig {
+    pub mode: String,
+    pub base_url: String,
+    pub model: String,
+    pub timeout_ms: u64,
+    pub approval_ttl_secs: u64,
+    pub extra_headers: HashMap<String, String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct SqliteConfig {
+    pub cache_size_kb: i64,
+    pub busy_timeout_ms: i64,
+}
+
+impl Default for EeaaoConfig {
+    fn default() -> Self {
+        Self {
+            data_dir: "./data".to_string(),
+            log_level: "info".to_string(),
+            auth: AuthConfig::default(),
+            services: ServicesConfig::default(),
+            notify: NotifyConfig::default(),
+            planner: PlannerConfig::default(),
+            ai: AiConfig::default(),
+            sqlite: SqliteConfig::default(),
+        }
+    }
+}
+
+impl Default for AuthConfig {
+    fn default() -> Self {
+        Self {
+            admin_username: "admin".to_string(),
+            jwt_ttl_secs: 3600,
+        }
+    }
+}
+
+impl Default for ServicesConfig {
+    fn default() -> Self {
+        Self {
+            gateway_bind: "127.0.0.1:8080".to_string(),
+            planner_bind: "127.0.0.1:8081".to_string(),
+            notify_bind: "127.0.0.1:8082".to_string(),
+            telemetry_bind: "127.0.0.1:8083".to_string(),
+            accounts_bind: "127.0.0.1:8084".to_string(),
+            ai_bind: "127.0.0.1:8085".to_string(),
+            health_bind: "127.0.0.1:8086".to_string(),
+            spotify_bind: "127.0.0.1:8087".to_string(),
+            iot_bind: "127.0.0.1:8088".to_string(),
+            social_bind: "127.0.0.1:8089".to_string(),
+        }
+    }
+}
+
+impl Default for NotifyConfig {
+    fn default() -> Self {
+        Self {
+            ntfy_base_url: "https://ntfy.sh".to_string(),
+            ntfy_topic: "eeaao-alerts-dev".to_string(),
+            fcm_enabled: false,
+            web_push_enabled: false,
+            scheduler_poll_ms: 2000,
+        }
+    }
+}
+
+impl Default for PlannerConfig {
+    fn default() -> Self {
+        Self {
+            default_timezone: "Asia/Jakarta".to_string(),
+            holiday_country: "ID".to_string(),
+            holiday_feed_url: "https://api-harilibur.vercel.app/api".to_string(),
+        }
+    }
+}
+
+impl Default for AiConfig {
+    fn default() -> Self {
+        Self {
+            mode: "confirm_high_risk".to_string(),
+            base_url: "https://api.example.com/v1".to_string(),
+            model: "custom-model".to_string(),
+            timeout_ms: 30_000,
+            approval_ttl_secs: 600,
+            extra_headers: HashMap::new(),
+        }
+    }
+}
+
+impl Default for SqliteConfig {
+    fn default() -> Self {
+        Self {
+            cache_size_kb: 4000,
+            busy_timeout_ms: 5000,
+        }
+    }
+}
+
+impl EeaaoConfig {
+    /// Loads configuration from `EEAAO_CONFIG` (or `config/eeaao.toml` if present),
+    /// falling back to defaults and applying environment variable overrides.
+    pub fn load() -> AppResult<Self> {
+        let mut cfg = match std::env::var("EEAAO_CONFIG") {
+            Ok(path) => Self::from_file(&path)?,
+            Err(_) if Path::new("config/eeaao.toml").exists() => {
+                Self::from_file("config/eeaao.toml")?
+            }
+            Err(_) => Self::default(),
+        };
+        cfg.apply_env_overrides();
+        Ok(cfg)
+    }
+
+    pub fn from_file(path: &str) -> AppResult<Self> {
+        let raw = fs::read_to_string(path)
+            .map_err(|e| AppError::Internal(format!("failed to read config {path}: {e}")))?;
+        toml::from_str::<Self>(&raw)
+            .map_err(|e| AppError::BadRequest(format!("invalid TOML config {path}: {e}")))
+    }
+
+    pub fn db_path(&self, service_name: &str) -> String {
+        Path::new(&self.data_dir)
+            .join(format!("{service_name}.db"))
+            .to_string_lossy()
+            .to_string()
+    }
+
+    fn apply_env_overrides(&mut self) {
+        if let Ok(v) = std::env::var("EEAAO_DATA_DIR") {
+            if !v.is_empty() {
+                self.data_dir = v;
+            }
+        }
+        if let Ok(v) = std::env::var("EEAAO_LOG_LEVEL") {
+            if !v.is_empty() {
+                self.log_level = v;
+            }
+        }
+        if let Ok(v) = std::env::var("EEAAO_NTFY_BASE_URL") {
+            if !v.is_empty() {
+                self.notify.ntfy_base_url = v;
+            }
+        }
+        if let Ok(v) = std::env::var("EEAAO_NTFY_TOPIC") {
+            if !v.is_empty() {
+                self.notify.ntfy_topic = v;
+            }
+        }
+        if let Ok(v) = std::env::var("EEAAO_AI_MODE") {
+            if !v.is_empty() {
+                self.ai.mode = v;
+            }
+        }
+        if let Ok(v) = std::env::var("EEAAO_AI_BASE_URL") {
+            if !v.is_empty() {
+                self.ai.base_url = v;
+            }
+        }
+        if let Ok(v) = std::env::var("EEAAO_AI_MODEL") {
+            if !v.is_empty() {
+                self.ai.model = v;
+            }
+        }
+        if let Ok(v) = std::env::var("EEAAO_GATEWAY_BIND") {
+            self.services.gateway_bind = v;
+        }
+        if let Ok(v) = std::env::var("EEAAO_PLANNER_BIND") {
+            self.services.planner_bind = v;
+        }
+        if let Ok(v) = std::env::var("EEAAO_NOTIFY_BIND") {
+            self.services.notify_bind = v;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_config_uses_low_memory_sqlite_settings() {
+        let cfg = EeaaoConfig::default();
+        assert_eq!(cfg.sqlite.cache_size_kb, 4000);
+        assert_eq!(cfg.ai.mode, "confirm_high_risk");
+        assert!(cfg.db_path("planner").ends_with("planner.db"));
+    }
+
+    #[test]
+    fn parses_partial_toml_with_defaults() {
+        let cfg: EeaaoConfig = toml::from_str(
+            r#"
+            data_dir = "/var/lib/eeaao"
+            [planner]
+            holiday_country = "ID"
+            "#,
+        )
+        .unwrap();
+        assert_eq!(cfg.data_dir, "/var/lib/eeaao");
+        assert_eq!(cfg.services.gateway_bind, "127.0.0.1:8080");
+        assert_eq!(cfg.planner.holiday_country, "ID");
+    }
+}
