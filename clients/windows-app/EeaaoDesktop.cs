@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -86,6 +87,9 @@ namespace EeaaoDesktop
 
     internal sealed class ApiClient
     {
+        // EEAAO_TUNNEL_URL_PLACEHOLDER
+        public const string DefaultServerUrl = "https://eeaao.domain-anda.com";
+
         private readonly HttpClient _http;
         private readonly JavaScriptSerializer _json = new JavaScriptSerializer();
 
@@ -156,9 +160,21 @@ namespace EeaaoDesktop
             catch { }
         }
 
-        private static string Normalize(string url)
+        public static string Normalize(string url)
         {
-            return (url ?? "http://127.0.0.1:8080").Trim().TrimEnd('/');
+            var trimmed = (url ?? DefaultServerUrl).Trim().TrimEnd('/');
+            if (trimmed.Length == 0) return DefaultServerUrl;
+            if (trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+                return trimmed;
+            return "https://" + trimmed;
+        }
+
+        public static bool IsLoopbackHttp(string url)
+        {
+            var lower = (url ?? "").ToLowerInvariant();
+            return lower.StartsWith("http://127.0.0.1") ||
+                   lower.StartsWith("http://localhost");
         }
 
         private async Task<Dictionary<string, object>> ParseAsync(HttpResponseMessage resp)
@@ -322,8 +338,8 @@ namespace EeaaoDesktop
                 Size = new Size(310, 18)
             });
 
-            _card.Controls.Add(MakeLabel("Server URL (LAN / Cloudflare Tunnel)", 24, 72));
-            _serverBox.Text = "http://127.0.0.1:8080";
+            _card.Controls.Add(MakeLabel("Server URL (Static HTTPS Cloudflare Tunnel)", 24, 72));
+            _serverBox.Text = ApiClient.DefaultServerUrl;
             _serverBox.Location = new Point(24, 92);
             _serverBox.Size = new Size(292, 26);
             _card.Controls.Add(_serverBox);
@@ -581,10 +597,17 @@ namespace EeaaoDesktop
 
         private async Task CheckServerStatusAsync()
         {
+            var normalized = ApiClient.Normalize(_serverBox.Text);
+            _serverBox.Text = normalized;
+            if (normalized.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !ApiClient.IsLoopbackHttp(normalized))
+            {
+                SetStatus("Peringatan: gunakan https:// untuk koneksi Cloudflare Tunnel publik.", Theme.Err);
+                return;
+            }
             SetStatus("Memeriksa status server...", Theme.TextMuted);
             try
             {
-                var st = await _api.GetRegistrationStatusAsync(_serverBox.Text);
+                var st = await _api.GetRegistrationStatusAsync(normalized);
                 _regEnabled = st.ContainsKey("enabled") && Convert.ToBoolean(st["enabled"]);
                 _inviteRequired = st.ContainsKey("invite_required") && Convert.ToBoolean(st["invite_required"]);
                 var count = ApiClient.GetStr(st, "user_count", "0");
@@ -730,6 +753,8 @@ namespace EeaaoDesktop
         [STAThread]
         private static void Main()
         {
+            // Required on .NET Framework 4.x so HTTPS handshakes to Cloudflare Tunnel use TLS 1.2+
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MainForm());

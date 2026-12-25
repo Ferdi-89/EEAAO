@@ -122,7 +122,7 @@ fun LoginScreen(
                 onValueChange = { serverUrl = it },
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp),
-                placeholder = { Text("https://eeaao.domain-anda.com") },
+                placeholder = { Text(com.eeaao.app.core.data.AppDefaults.DEFAULT_SERVER_URL) },
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -269,7 +269,7 @@ fun LoginScreen(
             Spacer(Modifier.height(10.dp))
             Text(
                 if (isRegisterMode) "Akun baru langsung aktif untuk Web, PC Windows, dan Android."
-                else "Emulator lokal: http://10.0.2.2:8080 · admin dev: change-me-dev",
+                else "Koneksi produksi memakai HTTPS statis Cloudflare Tunnel (wss:// otomatis).",
                 fontSize = 11.sp,
                 color = p.textSoft
             )

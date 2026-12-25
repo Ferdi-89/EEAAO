@@ -187,6 +187,7 @@ async fn init_schema(pool: &SqlitePool) -> AppResult<()> {
 const UI_HTML: &str = include_str!("ui/index.html");
 
 fn build_router(state: AppState) -> Router {
+    let cors = build_cors_layer();
     Router::new()
         .route("/", get(serve_ui))
         .route("/ui", get(serve_ui))
@@ -211,8 +212,37 @@ fn build_router(state: AppState) -> Router {
         .route("/api/v1/mcp", post(proxy_mcp))
         .route("/api/v1/:service", axum::routing::any(proxy_root))
         .route("/api/v1/:service/*rest", axum::routing::any(proxy_nested))
-        .layer(CorsLayer::permissive())
+        .layer(cors)
         .with_state(state)
+}
+
+fn build_cors_layer() -> CorsLayer {
+    let raw = std::env::var("EEAAO_ALLOWED_ORIGINS").unwrap_or_default();
+    let origins: Vec<HeaderValue> = raw
+        .split(',')
+        .map(|s| s.trim().trim_end_matches('/'))
+        .filter(|s| !s.is_empty())
+        .filter_map(|s| HeaderValue::from_str(s).ok())
+        .collect();
+    if origins.is_empty() {
+        CorsLayer::permissive()
+    } else {
+        CorsLayer::new()
+            .allow_origin(origins)
+            .allow_methods([
+                Method::GET,
+                Method::POST,
+                Method::PATCH,
+                Method::PUT,
+                Method::DELETE,
+                Method::OPTIONS,
+            ])
+            .allow_headers([
+                axum::http::header::AUTHORIZATION,
+                axum::http::header::CONTENT_TYPE,
+                HeaderName::from_static("x-api-key"),
+            ])
+    }
 }
 
 async fn serve_ui() -> Html<&'static str> {
@@ -1130,8 +1160,16 @@ async fn handle_ws(
     let (mut sender, mut receiver) = socket.split();
 
     let send_task = tokio::spawn(async move {
+        let mut ping_interval = tokio::time::interval(Duration::from_secs(30));
+        ping_interval.tick().await;
         loop {
             tokio::select! {
+                _ = ping_interval.tick() => {
+                    // Keep WebSocket alive across Cloudflare Tunnel (~100s idle timeout)
+                    if sender.send(Message::Ping(Vec::new())).await.is_err() {
+                        break;
+                    }
+                }
                 msg = rx.recv() => {
                     match msg {
                         Ok(text) => {

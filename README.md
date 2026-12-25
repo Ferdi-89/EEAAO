@@ -16,6 +16,7 @@ Mulai dari **[AGENTS.md](AGENTS.md)** → lanjut baca **[TODO.md](TODO.md)** (**
 - [docs/AI_MCP.md](docs/AI_MCP.md) — AI Control Plane, Custom API, Guardrails & MCP Server
 - [docs/ANDROID_SERVICE.md](docs/ANDROID_SERVICE.md) — Android Headless Background Service (tanpa UI)
 - [docs/DEPLOY_ARCH.md](docs/DEPLOY_ARCH.md) — Panduan deploy native Arch Linux (`systemd` + `cloudflared`)
+- [docs/DEPLOY_CLOUDFLARED.md](docs/DEPLOY_CLOUDFLARED.md) — Panduan AI deployer untuk VPS + Cloudflare Tunnel HTTPS statis & sinkronisasi URL semua klien
 - [docs/TESTING.md](docs/TESTING.md) — Panduan pengujian & smoke test end-to-end
 
 ## Layanan (Microservices)

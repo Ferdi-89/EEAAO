@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.map
 private val Context.eeaaoStore by preferencesDataStore(name = "eeaao_prefs")
 
 data class SessionState(
-    val serverUrl: String = "http://10.0.2.2:8080",
+    val serverUrl: String = AppDefaults.DEFAULT_SERVER_URL,
     val username: String = "admin",
     val displayName: String = "",
     val role: String = "user",
@@ -35,7 +35,7 @@ class SettingsStore(private val context: Context) {
     val sessionFlow: Flow<SessionState> = context.eeaaoStore.data.map { p ->
         val decrypted = p[keyEncJwt]?.takeIf { it.isNotBlank() }?.let { KeystoreVault.decrypt(it) } ?: ""
         SessionState(
-            serverUrl = p[keyServer] ?: "http://10.0.2.2:8080",
+            serverUrl = p[keyServer] ?: AppDefaults.DEFAULT_SERVER_URL,
             username = p[keyUser] ?: "admin",
             displayName = p[keyDisplayName] ?: "",
             role = p[keyRole] ?: "user",
@@ -57,7 +57,7 @@ class SettingsStore(private val context: Context) {
     ) {
         val enc = KeystoreVault.encrypt(token)
         context.eeaaoStore.edit { p ->
-            p[keyServer] = serverUrl.trim().trimEnd('/')
+            p[keyServer] = com.eeaao.app.core.util.Formatters.normalizeServerUrl(serverUrl)
             p[keyUser] = username.trim()
             p[keyDisplayName] = displayName.trim().ifBlank { username.trim() }
             p[keyRole] = role.trim().ifBlank { "user" }
@@ -67,7 +67,7 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun updateServerUrl(url: String) {
-        context.eeaaoStore.edit { it[keyServer] = url.trim().trimEnd('/') }
+        context.eeaaoStore.edit { it[keyServer] = com.eeaao.app.core.util.Formatters.normalizeServerUrl(url) }
     }
 
     suspend fun updateTheme(mode: String) {

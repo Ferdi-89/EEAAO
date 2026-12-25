@@ -81,14 +81,16 @@ fun HubScreen(
             SoftCard {
                 Text("Koneksi Server", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
                 Spacer(Modifier.height(8.dp))
-                OutlinedSoftField(serverInput, { serverInput = it }, "https://eeaao.domain-anda.com")
+                OutlinedSoftField(serverInput, { serverInput = it }, com.eeaao.app.core.data.AppDefaults.DEFAULT_SERVER_URL)
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = {
                         scope.launch {
-                            container.settings.updateServerUrl(serverInput)
-                            container.api.baseUrl = serverInput.trim().trimEnd('/')
-                            savedMsg = "Server URL diperbarui"
+                            val normalized = com.eeaao.app.core.util.Formatters.normalizeServerUrl(serverInput)
+                            container.settings.updateServerUrl(normalized)
+                            container.api.baseUrl = normalized
+                            serverInput = normalized
+                            savedMsg = "Server URL diperbarui: $normalized"
                         }
                     },
                     shape = RoundedCornerShape(10.dp),

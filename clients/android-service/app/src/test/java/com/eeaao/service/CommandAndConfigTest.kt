@@ -25,6 +25,13 @@ class CommandAndConfigTest {
         )
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsPlainHttpForRemoteHost() {
+        EeaaoConfig.parse(
+            """{"server_url":"http://eeaao.example.com","device_id":"pixel","device_token":"tok"}"""
+        )
+    }
+
     @Test
     fun parsesFmpRingEventEnvelope() {
         val event = """

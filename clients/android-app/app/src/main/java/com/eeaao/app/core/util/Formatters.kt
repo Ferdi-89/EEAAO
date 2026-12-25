@@ -21,11 +21,21 @@ object Formatters {
         return if (h > 0) "${h}h ${m}m" else "${m}m"
     }
 
+    fun normalizeServerUrl(raw: String): String {
+        val trimmed = raw.trim().trimEnd('/')
+        if (trimmed.isEmpty()) return ""
+        return when {
+            trimmed.startsWith("https://", ignoreCase = true) -> trimmed
+            trimmed.startsWith("http://", ignoreCase = true) -> trimmed
+            else -> "https://$trimmed"
+        }
+    }
+
     fun deriveWsUrl(serverUrl: String, token: String): String {
-        val base = serverUrl.trim().trimEnd('/')
+        val base = normalizeServerUrl(serverUrl)
         val wsBase = when {
-            base.startsWith("https://") -> "wss://" + base.removePrefix("https://")
-            base.startsWith("http://") -> "ws://" + base.removePrefix("http://")
+            base.startsWith("https://", ignoreCase = true) -> "wss://" + base.substring(8)
+            base.startsWith("http://", ignoreCase = true) -> "ws://" + base.substring(7)
             else -> "wss://$base"
         }
         return "$wsBase/api/v1/ws?token=${java.net.URLEncoder.encode(token, "UTF-8")}"

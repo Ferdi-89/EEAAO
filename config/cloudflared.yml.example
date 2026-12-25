@@ -1,12 +1,21 @@
-# Contoh konfigurasi Cloudflare Tunnel (/etc/cloudflared/config.yml)
+# Konfigurasi Cloudflare Named Tunnel (/etc/cloudflared/config.yml)
+# Panduan lengkap untuk AI deployer ada di docs/DEPLOY_CLOUDFLARED.md
+#
+# Ganti:
+#   - YOUR-TUNNEL-UUID dengan UUID dari `cloudflared tunnel create eeaao`
+#   - eeaao.domain-anda.com dengan hostname HTTPS statis Anda (atau jalankan scripts/set_tunnel_url.sh)
+
 tunnel: YOUR-TUNNEL-UUID
 credentials-file: /etc/cloudflared/YOUR-TUNNEL-UUID.json
 
 ingress:
-  # Hanya expose eeaao-gateway; semua microservice lain tetap loopback/private
+  # Hanya expose eeaao-gateway; semua microservice lain (:8081-:8089) tetap loopback/private!
+  # WebSocket (/api/v1/ws) otomatis diteruskan sebagai wss:// oleh Cloudflare Tunnel.
   - hostname: eeaao.domain-anda.com
     service: http://127.0.0.1:8080
     originRequest:
       noTLSVerify: false
+      connectTimeout: 10s
       keepAliveTimeout: 90s
+      http2Origin: false
   - service: http_status:404

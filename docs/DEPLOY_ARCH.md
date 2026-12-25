@@ -36,6 +36,8 @@ Semua file unit akan tersedia di `deploy/systemd/` pada **Fase 7**:
 
 ## 4. Cloudflare Tunnel (`cloudflared`)
 
+> Untuk panduan langkah-demi-langkah lengkap khusus **AI deployer VPS** (termasuk firewall, `secrets.env`, `scripts/set_tunnel_url.sh`, sinkronisasi URL semua klien, dan troubleshooting), lihat **[DEPLOY_CLOUDFLARED.md](DEPLOY_CLOUDFLARED.md)**.
+
 1. Install paket di Arch Linux: `sudo pacman -S cloudflared`
 2. Login & buat tunnel:
    ```bash

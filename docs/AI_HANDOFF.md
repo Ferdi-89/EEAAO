@@ -63,6 +63,14 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
   - **Fase 3 source code selesai (`services/ai`)**:
     - `services/ai/src/{main,guardrails,tools,llm}.rs` (32 tool lintas service, policy matrix `off`/`read_only`/`confirm_high_risk`/`full`, secret redaction rekursif, human-in-the-loop approval TTL + `ntfy`, audit log ter-redaksi, Custom OpenAI-compatible tool-calling loop, generator laporan, MCP Server JSON-RPC 2.0 `/mcp`).
     - `Cargo.toml` workspace diperbarui (7 crate members).
+  - **Static HTTPS Cloudflare Tunnel Readiness & AI Deployer Guide (`2026-12-25`)**:
+    - Dokumentasi lengkap khusus AI deployer VPS: **`docs/DEPLOY_CLOUDFLARED.md`** (ditautkan dari `AGENTS.md`, `README.md`, `docs/DEPLOY_ARCH.md`) + `config/cloudflared.yml.example` + helper **`scripts/set_tunnel_url.sh`** untuk mengganti placeholder `https://eeaao.domain-anda.com` di semua target sekali perintah.
+    - `services/gateway/src/main.rs`: tambah CORS allowlist opsional (`EEAAO_ALLOWED_ORIGINS`) & **WebSocket `Ping` setiap 30 detik** agar koneksi tidak terputus batas idle ~100s Cloudflare Tunnel.
+    - `services/gateway/src/ui/index.html`: auto-reconnect WebSocket 5 detik (dibatalkan bersih saat logout) & indikator `WSS tunnel connected`.
+    - `clients/android-app`: konstanta tunggal `AppDefaults.DEFAULT_SERVER_URL`, `Formatters.normalizeServerUrl`, `usesCleartextTraffic="false"` di release (`src/debug/AndroidManifest.xml` mengizinkan HTTP hanya pada build debug emulator).
+    - `clients/android-service`: `EeaaoConfig.DEFAULT_SERVER_URL`, validasi menolak `http://` non-loopback kecuali `allow_insecure_local: true`.
+    - `clients/windows-app`: `ApiClient.DefaultServerUrl`, `ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12` eksplisit, auto-prefix `https://`, peringatan untuk `http://` non-loopback (`EEAAO-Desktop.exe` **37.0 KB**).
+    - Verifikasi: `eeaao-gateway` **4/4 PASSED**, `clients/android-app` **3/3 PASSED** (`1.73 MB` release), `clients/android-service` **3/3 PASSED** (`0.43 MB` release).
   - **Multi-User Login & Register (Backend + Web + PC Windows + Android, `2026-12-25`)**:
     - `crates/eeaao-common/src/{crypto,config}.rs`: tambah RFC 2898 `PBKDF2-HMAC-SHA256` (`100_000` rounds, salted, zero extra deps) + `AuthConfig.{allow_registration, registration_invite_code}` (`EEAAO_ALLOW_REGISTRATION`, `EEAAO_INVITE_CODE`).
     - `services/gateway/src/main.rs`: tabel SQLite `users`, `spawn_blocking` untuk PBKDF2, endpoint `GET /api/v1/auth/registration-status`, `POST /api/v1/auth/register`, `POST /api/v1/auth/login` (admin env atau tabel `users`), `GET /api/v1/auth/me`, `POST /api/v1/auth/logout` (revoke sesi + kick WS), `GET /api/v1/auth/users` (`admin`), `POST /api/v1/auth/users/:id/disable` (`admin`). Scopes user baru mencakup `system:read` + akses fitur pribadi tanpa `admin`.

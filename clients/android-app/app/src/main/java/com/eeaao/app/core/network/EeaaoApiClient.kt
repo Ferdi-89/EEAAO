@@ -29,7 +29,7 @@ class EeaaoApiClient {
         .writeTimeout(20, TimeUnit.SECONDS)
         .build()
 
-    @Volatile var baseUrl: String = "http://10.0.2.2:8080"
+    @Volatile var baseUrl: String = AppDefaults.DEFAULT_SERVER_URL
     @Volatile var token: String = ""
 
     private fun req(path: String): Request.Builder {
@@ -70,12 +70,12 @@ class EeaaoApiClient {
 
     // Auth & System
     suspend fun getRegistrationStatus(serverUrl: String): RegistrationStatusResponse {
-        baseUrl = serverUrl.trim().trimEnd('/')
+        baseUrl = com.eeaao.app.core.util.Formatters.normalizeServerUrl(serverUrl)
         return getJson("/api/v1/auth/registration-status")
     }
 
     suspend fun login(serverUrl: String, username: String, password: String): LoginResponse {
-        baseUrl = serverUrl.trim().trimEnd('/')
+        baseUrl = com.eeaao.app.core.util.Formatters.normalizeServerUrl(serverUrl)
         val body = buildJsonObject {
             put("username", username.trim())
             put("password", password)
@@ -93,7 +93,7 @@ class EeaaoApiClient {
         confirmPassword: String,
         inviteCode: String,
     ): LoginResponse {
-        baseUrl = serverUrl.trim().trimEnd('/')
+        baseUrl = com.eeaao.app.core.util.Formatters.normalizeServerUrl(serverUrl)
         val body = buildJsonObject {
             put("username", username.trim())
             put("display_name", displayName.trim())

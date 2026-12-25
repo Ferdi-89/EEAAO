@@ -1023,7 +1023,8 @@ function saveAuthSession(data) {
 function showLogin() {
   state.token = '';
   sessionStorage.removeItem('eeaao_token');
-  if (state.ws) { state.ws.close(); state.ws = null; }
+  if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+  if (state.ws) { state.ws.onclose = null; state.ws.close(); state.ws = null; }
   $('loginOverlay').style.display = 'flex';
   $('app').style.display = 'none';
   loadRegistrationStatus();
@@ -1037,19 +1038,25 @@ function showApp() {
   refreshActive();
 }
 
+let wsReconnectTimer = null;
 function connectWs() {
-  if (state.ws) state.ws.close();
+  if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+  if (state.ws) { state.ws.onclose = null; state.ws.close(); state.ws = null; }
+  if (!state.token) return;
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(`${proto}//${location.host}/api/v1/ws?token=${encodeURIComponent(state.token)}`);
   ws.onopen = () => {
     $('wsDot').classList.add('on');
     if ($('streamDot')) $('streamDot').classList.add('up');
-    $('wsText').textContent = 'WebSocket connected';
+    $('wsText').textContent = location.protocol === 'https:' ? 'WSS tunnel connected' : 'WebSocket connected';
   };
   ws.onclose = () => {
     $('wsDot').classList.remove('on');
     if ($('streamDot')) $('streamDot').classList.remove('up');
-    $('wsText').textContent = 'WebSocket disconnected';
+    $('wsText').textContent = 'WebSocket reconnecting...';
+    if (state.token) {
+      wsReconnectTimer = setTimeout(connectWs, 5000);
+    }
   };
   ws.onmessage = (ev) => {
     const line = `[${new Date().toLocaleTimeString()}] ${ev.data}\n`;

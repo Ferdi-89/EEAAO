@@ -25,6 +25,7 @@ class FormattersAndModelsTest {
     fun derivesWssUrlAndIndonesianMonth() {
         val ws = Formatters.deriveWsUrl("https://eeaao.example.com/", "tok 123")
         assertTrue(ws.startsWith("wss://eeaao.example.com/api/v1/ws?token="))
+        assertEquals("https://eeaao.example.com", Formatters.normalizeServerUrl("eeaao.example.com/"))
         assertEquals("Desember 2026", Formatters.monthLabelId(LocalDate.of(2026, 12, 25)))
     }
 

@@ -4,6 +4,7 @@
 #   EEAAO_JWT_SECRET      (min 32 karakter acak)
 #   EEAAO_INTERNAL_TOKEN  (shared secret antar microservice)
 #   EEAAO_ADMIN_PASSWORD  (password login master awal untuk dev)
+#   EEAAO_ALLOWED_ORIGINS (opsional, mis. https://eeaao.domain-anda.com untuk hardening CORS VPS)
 #   EEAAO_AI_API_KEY      (API key untuk custom OpenAI-compatible AI endpoint)
 #   EEAAO_NTFY_TOKEN      (opsional, token auth untuk server ntfy)
 

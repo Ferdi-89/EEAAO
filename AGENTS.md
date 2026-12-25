@@ -7,6 +7,7 @@
 1. Read **`TODO.md`** — inspect **Current State (AI Handoff Snapshot)** and locate the first item marked `[/]` or `[ ]`.
 2. Read **`docs/AI_HANDOFF.md`** — review architecture conventions, internal ports, and the **Latest Handoff Log**.
 3. Read **`docs/ARCHITECTURE.md`** and **`docs/API.md`** if adding or changing endpoints or inter-service calls.
+4. Read **`docs/DEPLOY_CLOUDFLARED.md`** if deploying to a VPS or configuring/updating the static HTTPS Cloudflare Tunnel URL across apps.
 4. Before finishing your session (or when hitting limits), **update `TODO.md` and `docs/AI_HANDOFF.md`** with:
    - `[x]` for every completed and verified task,
    - `[/]` for partially completed work,
