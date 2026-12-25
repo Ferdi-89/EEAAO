@@ -63,8 +63,13 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
   - **Fase 3 source code selesai (`services/ai`)**:
     - `services/ai/src/{main,guardrails,tools,llm}.rs` (32 tool lintas service, policy matrix `off`/`read_only`/`confirm_high_risk`/`full`, secret redaction rekursif, human-in-the-loop approval TTL + `ntfy`, audit log ter-redaksi, Custom OpenAI-compatible tool-calling loop, generator laporan, MCP Server JSON-RPC 2.0 `/mcp`).
     - `Cargo.toml` workspace diperbarui (7 crate members).
+  - **Web Control UI (Test Console)**: `services/gateway/src/ui/index.html` di-embed via `include_str!` pada `GET /` & `GET /ui` (tanpa Node/npm, tanpa tambahan RAM) mencakup Login JWT, WebSocket live event stream, Overview, Planner/Notes/FTS5/Holidays, Notify, Telemetry & FMP, Accounts/Tokens/OAuth/Alerts, serta AI Chat/Tool Invoker/Approvals/Reports/MCP tester.
+  - **Dev Runner Scripts**: `scripts/start_dev.ps1`, `scripts/stop_dev.ps1`, `scripts/start_dev.sh`.
   - **AI Entrypoints**: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`.
   - **GitHub & CI**: repo `https://github.com/Ferdi-89/EEAAO.git`, `.github/workflows/ci.yml`, `docs/TESTING.md`, `tests/smoke_test.sh`.
+  - **Verifikasi End-to-End Live + RSS (`2026-12-25`, Windows debug build)**:
+    - UI `GET /` → `HTTP 200` (44 KB), login JWT OK, 5 backend Fase 1–3 `up` (`health`/`iot`/`social`/`spotify` `down` sesuai jadwal Fase 4–6), `notify ws:sent`, `planner` FTS5 search hit=1, `telemetry` batch+summary=120s, `fmp` latest location OK, `accounts` OAuth zero-leak (`postLeak=False`, `getLeak=False`), `ai` `fmp.send_command` → `HTTP 202 pending_approval`, `daily_digest` report OK, `mcp` `tools/list` = **32 tools**.
+    - **Total RSS (6 service, debug build)**: **98.69 MB** (`accounts` 15.29 MB, `ai` 16.39 MB, `gateway` 17.09 MB, `notify` 19.34 MB, `planner` 15.37 MB, `telemetry` 15.22 MB).
   - **Verifikasi Cargo (`2026-12-25`)**: `cargo test --workspace` **29/29 PASSED** (0 error; warning `IntoResponse` di `services/gateway/src/main.rs` sudah dibersihkan).
     - `eeaao-accounts` (3/3), `eeaao-ai` (7/7), `eeaao-common` (7/7), `eeaao-gateway` (2/2), `eeaao-notify` (2/2), `eeaao-planner` (4/4), `eeaao-telemetry` (4/4).
     - Catatan Windows MinGW: gunakan `CARGO_TARGET_DIR="$env:USERPROFILE\.eeaao-target"` karena karakter apostrof `'` di `d:\Project's\Cloud\EEAAO` memicu bug quoting argumen `ld.exe` (`--dynamicbase-Wl`).

@@ -4,6 +4,7 @@
 
 # Local runtime data & SQLite databases
 /data/
+/data-dev/
 *.db
 *.db-wal
 *.db-shm

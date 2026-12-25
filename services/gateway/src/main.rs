@@ -15,7 +15,7 @@ use axum::{
         Path, Query, Request, State,
     },
     http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode},
-    response::Response,
+    response::{Html, Response},
     routing::{delete, get, post},
     Json, Router,
 };
@@ -130,8 +130,12 @@ async fn init_schema(pool: &SqlitePool) -> AppResult<()> {
     Ok(())
 }
 
+const UI_HTML: &str = include_str!("ui/index.html");
+
 fn build_router(state: AppState) -> Router {
     Router::new()
+        .route("/", get(serve_ui))
+        .route("/ui", get(serve_ui))
         .route("/healthz", get(healthz))
         .route("/metrics", get(metrics))
         .route("/api/v1/auth/login", post(auth_login))
@@ -145,6 +149,10 @@ fn build_router(state: AppState) -> Router {
         .route("/api/v1/:service/*rest", axum::routing::any(proxy_nested))
         .layer(CorsLayer::permissive())
         .with_state(state)
+}
+
+async fn serve_ui() -> Html<&'static str> {
+    Html(UI_HTML)
 }
 
 async fn healthz() -> Json<HealthResponse> {

@@ -26,8 +26,23 @@ Yang diuji otomatis:
 - `eeaao-accounts`: klasifikasi kesehatan token OAuth (`healthy`/`expiring_soon`/`expired`/`degraded`), jaminan secret **tidak pernah bocor** saat read, inferensi severity alert.
 - `eeaao-ai`: matriks policy (`off`/`read_only`/`confirm_high_risk`/`full` — `HighRisk` selalu butuh approval), secret redaction rekursif, expiry approval TTL, daftar MCP `tools/list`, dan persistensi audit log ter-redaksi.
 
-## 3. Menjalankan 6 Microservice Lokal (Dev Mode)
+## 3. Menjalankan 6 Microservice Lokal & Web Control UI (Dev Mode)
 
+### Windows (PowerShell)
+```powershell
+.\scripts\start_dev.ps1
+# Buka http://127.0.0.1:8080 — login default: admin / change-me-dev
+# Untuk menghentikan semua service:
+.\scripts\stop_dev.ps1
+```
+
+### Arch Linux / Linux
+```bash
+./scripts/start_dev.sh
+# Buka http://127.0.0.1:8080 — login default: admin / change-me-dev
+```
+
+*(Manual export env vars bila tidak memakai skrip:)*
 ```bash
 export EEAAO_DATA_DIR="./data-dev"
 export EEAAO_MASTER_KEY="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

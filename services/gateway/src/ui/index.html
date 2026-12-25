@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EEAAO — Personal Assistant Control Panel</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #121722;
+    --panel-2: #171d2b;
+    --border: #242d40;
+    --text: #e6ecf5;
+    --muted: #8b98b2;
+    --accent: #5b8cff;
+    --accent-2: #7c5cff;
+    --ok: #2bd576;
+    --warn: #f5b942;
+    --err: #ff5d6c;
+    --radius: 12px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; }
+  a { color: var(--accent); }
+  button, input, select, textarea {
+    font-family: inherit; font-size: 13px; color: var(--text);
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { font-family: var(--mono); width: 100%; min-height: 76px; resize: vertical; }
+  button { cursor: pointer; transition: 0.15s ease; }
+  button:hover { border-color: var(--accent); background: #1c2436; }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    border: none; color: #fff; font-weight: 600;
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-danger { border-color: rgba(255,93,108,.45); color: var(--err); }
+  .btn-danger:hover { background: rgba(255,93,108,.12); }
+  .btn-ok { border-color: rgba(43,213,118,.45); color: var(--ok); }
+  .btn-sm { padding: 4px 8px; font-size: 12px; border-radius: 6px; }
+
+  /* Login Gate */
+  #loginOverlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 20% 20%, rgba(91,140,255,.16), transparent 40%),
+                radial-gradient(circle at 80% 80%, rgba(124,92,255,.16), transparent 40%), var(--bg);
+    z-index: 50;
+  }
+  .login-card {
+    width: min(390px, 92vw); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 16px; padding: 28px; box-shadow: 0 24px 60px rgba(0,0,0,.5);
+  }
+  .brand { font-size: 20px; font-weight: 800; letter-spacing: .5px; display: flex; align-items: center; gap: 10px; }
+  .brand-dot {
+    width: 12px; height: 12px; border-radius: 99px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 0 14px rgba(91,140,255,.7);
+  }
+  .muted { color: var(--muted); }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+  .field label { font-size: 12px; color: var(--muted); }
+
+  /* App Layout */
+  #app { display: none; height: 100%; }
+  .shell { display: grid; grid-template-columns: 230px 1fr; height: 100%; }
+  aside {
+    background: var(--panel); border-right: 1px solid var(--border);
+    padding: 18px 14px; display: flex; flex-direction: column; gap: 14px;
+  }
+  nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  nav button {
+    text-align: left; background: transparent; border: 1px solid transparent;
+    padding: 10px 12px; border-radius: 10px; color: var(--muted); font-weight: 500;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  nav button:hover { color: var(--text); background: var(--panel-2); border-color: var(--border); }
+  nav button.active { color: #fff; background: rgba(91,140,255,.15); border-color: rgba(91,140,255,.4); }
+  .badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 600;
+    background: rgba(139,152,178,.16); color: var(--muted);
+  }
+  .badge.ok { background: rgba(43,213,118,.15); color: var(--ok); }
+  .badge.warn { background: rgba(245,185,66,.15); color: var(--warn); }
+  .badge.err { background: rgba(255,93,108,.15); color: var(--err); }
+  .badge.info { background: rgba(91,140,255,.18); color: var(--accent); }
+
+  main { padding: 22px 26px; overflow-y: auto; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; gap: 12px; flex-wrap: wrap; }
+  .topbar h1 { margin: 0; font-size: 20px; }
+  .grid { display: grid; gap: 14px; }
+  .cols-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .cols-3 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .cols-4 { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+  }
+  .card h3 { margin: 0 0 10px; font-size: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .stat { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row > input, .row > select { flex: 1; min-width: 110px; }
+  .list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; max-height: 290px; overflow-y: auto; }
+  .item {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px;
+    padding: 9px 11px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .item-main { min-width: 0; flex: 1; }
+  .item-title { font-weight: 600; word-break: break-word; }
+  .item-sub { font-size: 12px; color: var(--muted); word-break: break-word; }
+  .progress { height: 6px; background: #0c1018; border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .progress > span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--ok)); }
+  pre.out {
+    background: #090c12; border: 1px solid var(--border); border-radius: 9px;
+    padding: 10px; font-family: var(--mono); font-size: 12px;
+    max-height: 250px; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 10px 0 0;
+  }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  .ws-dot { width: 8px; height: 8px; border-radius: 99px; display: inline-block; background: var(--err); }
+  .ws-dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  #toast {
+    position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 99;
+  }
+  .toast-msg {
+    background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+    padding: 10px 14px; border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.45); max-width: 340px;
+  }
+  .toast-msg.err { border-left-color: var(--err); }
+  .toast-msg.ok { border-left-color: var(--ok); }
+  .secret-box {
+    margin-top: 10px; padding: 10px; border-radius: 8px; font-family: var(--mono); font-size: 12px;
+    background: rgba(245,185,66,.1); border: 1px solid rgba(245,185,66,.4); word-break: break-all; display: none;
+  }
+  @media (max-width: 780px) {
+    .shell { grid-template-columns: 1fr; }
+    aside { border-right: none; border-bottom: 1px solid var(--border); }
+    nav { flex-direction: row; overflow-x: auto; }
+    nav button { white-space: nowrap; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loginOverlay">
+  <form class="login-card" id="loginForm">
+    <div class="brand"><span class="brand-dot"></span> EEAAO Control</div>
+    <p class="muted" style="margin:6px 0 0">Personal Assistant Microservices · Test Console</p>
+    <div class="field">
+      <label>Username</label>
+      <input id="loginUser" value="admin" required autocomplete="username" />
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input id="loginPass" type="password" placeholder="EEAAO_ADMIN_PASSWORD" required autocomplete="current-password" />
+    </div>
+    <p class="muted" style="font-size:12px;margin:10px 0 14px">Dev default: <code>change-me-dev</code> (atau nilai <code>EEAAO_ADMIN_PASSWORD</code>)</p>
+    <button type="submit" class="btn-primary" style="width:100%;padding:10px">Masuk</button>
+    <div id="loginErr" style="color:var(--err);font-size:12px;margin-top:10px"></div>
+  </form>
+</div>
+
+<div id="app">
+  <div class="shell">
+    <aside>
+      <div class="brand"><span class="brand-dot"></span> EEAAO</div>
+      <div class="muted" style="font-size:12px;display:flex;align-items:center;gap:6px">
+        <span class="ws-dot" id="wsDot"></span>
+        <span id="wsText">WebSocket disconnected</span>
+      </div>
+      <nav id="nav">
+        <button data-tab="overview" class="active">Overview</button>
+        <button data-tab="planner">Planner &amp; Notes</button>
+        <button data-tab="notify">Notify &amp; Scheduler</button>
+        <button data-tab="telemetry">Telemetry &amp; FMP</button>
+        <button data-tab="accounts">Accounts &amp; Tokens</button>
+        <button data-tab="ai">AI &amp; MCP <span class="badge warn" id="approvalBadge" style="display:none">0</span></button>
+      </nav>
+      <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:6px">
+        <div class="muted" style="font-size:12px">Signed in as <strong id="whoami" style="color:var(--text)">admin</strong></div>
+        <button id="logoutBtn" class="btn-sm btn-danger">Logout</button>
+      </div>
+    </aside>
+
+    <main>
+      <div class="topbar">
+        <h1 id="pageTitle">Overview</h1>
+        <div class="row">
+          <button id="refreshBtn" class="btn-sm">↻ Refresh</button>
+        </div>
+      </div>
+
+      <!-- OVERVIEW -->
+      <section class="tab active" id="tab-overview">
+        <div class="grid cols-4" id="kpiRow">
+          <div class="card"><div class="muted">Gateway Uptime</div><div class="stat" id="kpiUptime">-</div></div>
+          <div class="card"><div class="muted">Total Requests</div><div class="stat" id="kpiReqs">-</div></div>
+          <div class="card"><div class="muted">WS Clients</div><div class="stat" id="kpiWs">-</div></div>
+          <div class="card"><div class="muted">Pending AI Approvals</div><div class="stat" id="kpiApprovals">-</div></div>
+        </div>
+        <div class="grid cols-2" style="margin-top:14px">
+          <div class="card">
+            <h3>Status Microservices</h3>
+            <div class="list" id="servicesList"></div>
+          </div>
+          <div class="card">
+            <h3>Live WebSocket Event Stream <button class="btn-sm" id="clearWsBtn">Clear</button></h3>
+            <pre class="out" id="wsLog" style="height:280px;max-height:280px">Menunggu event real-time (alarm, FMP, approval, notify)...</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- PLANNER & NOTES -->
+      <section class="tab" id="tab-planner">
+        <div class="grid cols-2">
+          <div class="card">
+            <h3>Tasks</h3>
+            <div class="row">
+              <input id="taskTitle" placeholder="Judul tugas..." />
+              <select id="taskPrio"><option value="medium">medium</option><option value="high">high</option><option value="low">low</option></select>
+              <button class="btn-primary btn-sm" id="addTaskBtn">+ Task</button>
+            </div>
+            <div class="list" id="tasksList"></div>
+          </div>
+          <div class="card">
+            <h3>Todos Cepat</h3>
+            <div class="row">
+              <input id="todoTitle" placeholder="Tambah todo..." />
+              <button class="btn-primary btn-sm" id="addTodoBtn">+ Todo</button>
+            </div>
+            <div class="list" id="todosList"></div>
+          </div>
+          <div class="card">
+            <h3>Alarms</h3>
+            <div class="row">
+              <input id="alarmTitle" placeholder="Nama alarm..." />
+              <input id="alarmAt" type="datetime-local" />
+              <button class="btn-primary btn-sm" id="addAlarmBtn">+ Alarm</button>
+            </div>
+            <div class="list" id="alarmsList"></div>
+          </div>
+          <div class="card">
+            <h3>Target (Goals)</h3>
+            <div class="row">
+              <input id="goalTitle" placeholder="Target..." />
+              <input id="goalTarget" type="number" placeholder="Target" style="max-width:90px" />
+              <input id="goalUnit" placeholder="unit" value="jam" style="max-width:75px" />
+              <button class="btn-primary btn-sm" id="addGoalBtn">+ Goal</button>
+            </div>
+            <div class="list" id="goalsList"></div>
+          </div>
+          <div class="card">
+            <h3>Catatan + FTS5 Search</h3>
+            <div class="row" style="margin-bottom:8px">
+              <input id="noteSearch" placeholder="Cari catatan (FTS5)..." />
+              <button class="btn-sm" id="searchNoteBtn">Cari</button>
+              <button class="btn-sm" id="resetNoteBtn">Semua</button>
+            </div>
+            <div class="row">
+              <input id="noteTitle" placeholder="Judul catatan..." />
+              <input id="noteTags" placeholder="tags (koma)" style="max-width:130px" />
+            </div>
+            <textarea id="noteBody" placeholder="Isi catatan..." style="margin-top:8px"></textarea>
+            <button class="btn-primary btn-sm" id="addNoteBtn" style="margin-top:8px">+ Simpan Catatan</button>
+            <div class="list" id="notesList"></div>
+          </div>
+          <div class="card">
+            <h3>Libur Nasional &amp; Sinkronisasi Kalender</h3>
+            <div class="row">
+              <input id="holDate" type="date" />
+              <input id="holName" placeholder="Nama libur..." />
+              <button class="btn-primary btn-sm" id="addHolBtn">+ Libur</button>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <button class="btn-sm" id="syncHolBtn">Sync Libur Nasional</button>
+              <button class="btn-sm" id="syncGcalBtn">Sync Google Cal</button>
+              <button class="btn-sm" id="syncNotionBtn">Sync Notion</button>
+            </div>
+            <div class="list" id="holidaysList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- NOTIFY -->
+      <section class="tab" id="tab-notify">
+        <div class="grid cols-2">
+          <div class="card">
+            <h3>Kirim Notifikasi Instan</h3>
+            <div class="field"><label>Judul</label><input id="nTitle" value="Test dari UI EEAAO" /></div>
+            <div class="field"><label>Isi Pesan</label><textarea id="nBody">Notifikasi uji coba melalui gateway → eeaao-notify</textarea></div>
+            <div class="row" style="margin-top:8px">
+              <select id="nChannel">
+                <option value="ws">WebSocket saja (aman lokal)</option>
+                <option value="ws,ntfy">WebSocket + ntfy</option>
+                <option value="ntfy">ntfy saja</option>
+              </select>
+              <select id="nPrio" style="max-width:95px"><option value="3">P3</option><option value="4">P4</option><option value="5">P5</option></select>
+              <button class="btn-primary" id="sendNotifyBtn">Kirim</button>
+            </div>
+            <pre class="out" id="notifyOut">Hasil pengiriman tampil di sini.</pre>
+          </div>
+          <div class="card">
+            <h3>Log Pengiriman Notifikasi</h3>
+            <div class="list" id="notifyLogsList" style="max-height:360px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TELEMETRY & FMP -->
+      <section class="tab" id="tab-telemetry">
+        <div class="grid cols-2">
+          <div class="card">
+            <h3>Device Telemetry (Batch &amp; Summary)</h3>
+            <div class="row">
+              <input id="tDevice" value="pixel-demo" placeholder="device_id" />
+              <input id="tApp" value="com.eeaao.demo" placeholder="app_package" />
+              <input id="tSecs" type="number" value="180" style="max-width:90px" />
+              <button class="btn-primary btn-sm" id="sendTelemBtn">Kirim Sample</button>
+            </div>
+            <div class="list" id="telemSummaryList"></div>
+          </div>
+          <div class="card">
+            <h3>Find My Phone (Lokasi &amp; Perintah)</h3>
+            <div class="row">
+              <input id="fmpDevice" value="pixel-demo" placeholder="device_id" />
+              <input id="fmpLat" type="number" step="0.0001" value="-6.2088" style="max-width:110px" />
+              <input id="fmpLon" type="number" step="0.0001" value="106.8456" style="max-width:110px" />
+              <button class="btn-primary btn-sm" id="pingFmpBtn">Ping Lokasi</button>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <button class="btn-sm" data-fmp="locate">Locate</button>
+              <button class="btn-sm" data-fmp="ring">Ring</button>
+              <button class="btn-sm btn-danger" data-fmp="lost_mode">Lost Mode</button>
+              <button class="btn-sm btn-ok" data-fmp="clear_lost_mode">Clear Lost</button>
+            </div>
+            <pre class="out" id="fmpOut">Lokasi terbaru tampil di sini.</pre>
+            <div class="list" id="fmpCmdList" style="max-height:150px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ACCOUNTS & TOKENS -->
+      <section class="tab" id="tab-accounts">
+        <div class="grid cols-2">
+          <div class="card">
+            <h3>Scoped Device API Tokens (Gateway)</h3>
+            <div class="row">
+              <input id="tokName" placeholder="Nama device (mis. pixel-utama)" />
+              <input id="tokScopes" value="telemetry:write,fmp:*,mcp:access" placeholder="scopes" />
+              <button class="btn-primary btn-sm" id="createTokBtn">+ Buat Token</button>
+            </div>
+            <div class="secret-box" id="newTokenBox"></div>
+            <div class="list" id="tokensList"></div>
+          </div>
+          <div class="card">
+            <h3>OAuth Connections (Metadata Only)</h3>
+            <div class="row">
+              <input id="oaProv" value="spotify" placeholder="provider" style="max-width:110px" />
+              <input id="oaLabel" value="main" placeholder="label" style="max-width:100px" />
+              <input id="oaSecret" type="password" placeholder="secret (dienkripsi AES-GCM)" />
+              <button class="btn-primary btn-sm" id="addOaBtn">Simpan</button>
+            </div>
+            <div class="list" id="oauthList"></div>
+          </div>
+          <div class="card">
+            <h3>Perangkat EEAAO</h3>
+            <div class="row">
+              <input id="devName" placeholder="Nama perangkat..." />
+              <input id="devPlat" value="android" style="max-width:100px" />
+              <button class="btn-primary btn-sm" id="addDevBtn">+ Daftarkan</button>
+            </div>
+            <div class="list" id="devicesList"></div>
+          </div>
+          <div class="card">
+            <h3>Login Security Alerts</h3>
+            <div class="row">
+              <input id="alProv" value="google" style="max-width:95px" />
+              <input id="alTitle" placeholder="New sign-in detected" />
+              <button class="btn-primary btn-sm" id="addAlertBtn">Simulasikan Alert</button>
+            </div>
+            <div class="list" id="alertsList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI & MCP -->
+      <section class="tab" id="tab-ai">
+        <div class="grid cols-2">
+          <div class="card">
+            <h3>AI Chat (Custom OpenAI-Compatible API)</h3>
+            <div class="row">
+              <input id="aiChatInput" placeholder="Tulis perintah ke AI..." />
+              <button class="btn-primary btn-sm" id="aiChatBtn">Kirim</button>
+            </div>
+            <pre class="out" id="aiChatOut">Konfigurasikan EEAAO_AI_BASE_URL &amp; EEAAO_AI_API_KEY untuk chat LLM nyata. Tool Registry &amp; MCP tetap aktif tanpa LLM eksternal.</pre>
+          </div>
+          <div class="card">
+            <h3>Pending Approvals (Human-in-the-Loop)</h3>
+            <div class="list" id="approvalsList"></div>
+          </div>
+          <div class="card">
+            <h3>Invoke AI Tool &amp; Guardrails Tester</h3>
+            <div class="row">
+              <select id="aiToolSelect"></select>
+              <button class="btn-primary btn-sm" id="aiInvokeBtn">Invoke</button>
+            </div>
+            <textarea id="aiToolArgs" style="margin-top:8px">{}</textarea>
+            <pre class="out" id="aiToolOut">Pilih tool (mis. fmp.send_command untuk menguji pending_approval).</pre>
+          </div>
+          <div class="card">
+            <h3>Reports &amp; MCP Tester</h3>
+            <div class="row">
+              <select id="repType">
+                <option value="daily_digest">daily_digest</option>
+                <option value="security_audit">security_audit</option>
+                <option value="system_health">system_health</option>
+              </select>
+              <button class="btn-primary btn-sm" id="genRepBtn">Generate Report</button>
+              <button class="btn-sm" id="mcpListBtn">MCP tools/list</button>
+            </div>
+            <pre class="out" id="aiRepOut">Laporan &amp; respons MCP tampil di sini.</pre>
+          </div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3>AI Audit Log (Secret Redacted)</h3>
+          <div class="list" id="aiAuditList"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const state = {
+  token: sessionStorage.getItem('eeaao_token') || '',
+  user: sessionStorage.getItem('eeaao_user') || 'admin',
+  activeTab: 'overview',
+  ws: null,
+  tools: []
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[c]));
+
+function toast(msg, kind = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast-msg ${kind}`;
+  el.textContent = msg;
+  $('toast').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+  if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
+  const res = await fetch(path, Object.assign({}, opts, { headers }));
+  if (res.status === 204) return null;
+  let data = null;
+  try { data = await res.json(); } catch (_) { data = { status: res.status }; }
+  if (!res.ok) {
+    if (res.status === 401) showLogin();
+    const errMsg = data?.error?.message || `HTTP ${res.status}`;
+    throw new Error(errMsg);
+  }
+  return data;
+}
+
+function showLogin() {
+  state.token = '';
+  sessionStorage.removeItem('eeaao_token');
+  if (state.ws) { state.ws.close(); state.ws = null; }
+  $('loginOverlay').style.display = 'flex';
+  $('app').style.display = 'none';
+}
+
+function showApp() {
+  $('loginOverlay').style.display = 'none';
+  $('app').style.display = 'block';
+  $('whoami').textContent = state.user;
+  connectWs();
+  refreshActive();
+}
+
+function connectWs() {
+  if (state.ws) state.ws.close();
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ws = new WebSocket(`${proto}//${location.host}/api/v1/ws?token=${encodeURIComponent(state.token)}`);
+  ws.onopen = () => {
+    $('wsDot').classList.add('on');
+    $('wsText').textContent = 'WebSocket connected';
+  };
+  ws.onclose = () => {
+    $('wsDot').classList.remove('on');
+    $('wsText').textContent = 'WebSocket disconnected';
+  };
+  ws.onmessage = (ev) => {
+    const line = `[${new Date().toLocaleTimeString()}] ${ev.data}\n`;
+    const box = $('wsLog');
+    if (box.textContent.startsWith('Menunggu')) box.textContent = '';
+    box.textContent = line + box.textContent;
+    toast('Event real-time diterima via WebSocket', 'ok');
+    if (state.activeTab === 'ai') loadAi();
+  };
+  state.ws = ws;
+}
+
+// Login & Navigation
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('loginErr').textContent = '';
+  try {
+    const data = await api('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: $('loginUser').value.trim(), password: $('loginPass').value })
+    });
+    state.token = data.access_token;
+    state.user = data.subject;
+    sessionStorage.setItem('eeaao_token', state.token);
+    sessionStorage.setItem('eeaao_user', state.user);
+    showApp();
+  } catch (err) {
+    $('loginErr').textContent = err.message;
+  }
+});
+
+$('logoutBtn').onclick = () => showLogin();
+$('clearWsBtn').onclick = () => { $('wsLog').textContent = ''; };
+$('refreshBtn').onclick = () => refreshActive();
+
+document.querySelectorAll('#nav button').forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll('#nav button').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
+    btn.classList.add('active');
+    state.activeTab = btn.dataset.tab;
+    $(`tab-${state.activeTab}`).classList.add('active');
+    $('pageTitle').textContent = btn.childNodes[0].textContent.trim();
+    refreshActive();
+  };
+});
+
+async function refreshActive() {
+  try {
+    if (state.activeTab === 'overview') await loadOverview();
+    if (state.activeTab === 'planner') await loadPlanner();
+    if (state.activeTab === 'notify') await loadNotify();
+    if (state.activeTab === 'telemetry') await loadTelemetry();
+    if (state.activeTab === 'accounts') await loadAccounts();
+    if (state.activeTab === 'ai') await loadAi();
+  } catch (err) {
+    toast(err.message, 'err');
+  }
+}
+
+function updateApprovalBadge(count) {
+  const b = $('approvalBadge');
+  b.textContent = count;
+  b.style.display = count > 0 ? 'inline-flex' : 'none';
+}
+
+// OVERVIEW
+async function loadOverview() {
+  const [m, svc, appr] = await Promise.all([
+    api('/metrics'),
+    api('/api/v1/system/services'),
+    api('/api/v1/ai/approvals').catch(() => [])
+  ]);
+  $('kpiUptime').textContent = `${m.uptime_secs}s`;
+  $('kpiReqs').textContent = m.requests_total;
+  $('kpiWs').textContent = m.ws_clients;
+  const pendingCount = (appr || []).filter((a) => a.status === 'pending').length;
+  $('kpiApprovals').textContent = pendingCount;
+  updateApprovalBadge(pendingCount);
+
+  $('servicesList').innerHTML = Object.entries(svc.services).map(([name, info]) => {
+    const cls = info.status === 'up' ? 'ok' : (info.status === 'degraded' ? 'warn' : 'err');
+    return `<div class="item">
+      <div class="item-main"><div class="item-title">eeaao-${esc(name)}</div><div class="item-sub">${esc(info.bind)}</div></div>
+      <span class="badge ${cls}">${esc(info.status)}</span>
+    </div>`;
+  }).join('');
+}
+
+// PLANNER
+async function loadPlanner() {
+  const [tasks, todos, alarms, goals, notes, holidays] = await Promise.all([
+    api('/api/v1/planner/tasks'),
+    api('/api/v1/planner/todos'),
+    api('/api/v1/planner/alarms'),
+    api('/api/v1/planner/goals'),
+    api('/api/v1/planner/notes'),
+    api('/api/v1/planner/holidays')
+  ]);
+  $('tasksList').innerHTML = tasks.map((t) => `<div class="item">
+    <div class="item-main"><div class="item-title">${esc(t.title)}</div><div class="item-sub">${esc(t.priority)} · ${esc(t.status)}</div></div>
+    <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/tasks/${t.id}', loadPlanner)">Hapus</button>
+  </div>`).join('') || '<div class="muted">Belum ada task.</div>';
+
+  $('todosList').innerHTML = todos.map((t) => `<div class="item">
+    <div class="item-main"><div class="item-title" style="${t.done ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(t.title)}</div></div>
+    <div class="row">
+      <button class="btn-sm ${t.done ? '' : 'btn-ok'}" onclick="toggleTodo('${t.id}', ${!t.done})">${t.done ? 'Undo' : 'Done'}</button>
+      <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/todos/${t.id}', loadPlanner)">×</button>
+    </div>
+  </div>`).join('') || '<div class="muted">Belum ada todo.</div>';
+
+  $('alarmsList').innerHTML = alarms.map((a) => `<div class="item">
+    <div class="item-main"><div class="item-title">${esc(a.title)}</div><div class="item-sub">${esc(a.trigger_at)}</div></div>
+    <div class="row">
+      <span class="badge ${a.enabled ? 'ok' : ''}">${a.enabled ? 'ON' : 'OFF'}</span>
+      <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/alarms/${a.id}', loadPlanner)">×</button>
+    </div>
+  </div>`).join('') || '<div class="muted">Belum ada alarm.</div>';
+
+  $('goalsList').innerHTML = goals.map((g) => `<div class="item" style="flex-direction:column;align-items:stretch">
+    <div style="display:flex;justify-content:space-between;gap:8px">
+      <div class="item-title">${esc(g.title)}</div>
+      <div class="row"><span class="badge info">${g.current_value}/${g.target_value} ${esc(g.unit)}</span>
+      <button class="btn-sm" onclick="bumpGoal('${g.id}', ${g.current_value + 1})">+1</button>
+      <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/goals/${g.id}', loadPlanner)">×</button></div>
+    </div>
+    <div class="progress"><span style="width:${Math.min(100, g.progress_pct || 0)}%"></span></div>
+  </div>`).join('') || '<div class="muted">Belum ada goal.</div>';
+
+  renderNotes(notes);
+
+  $('holidaysList').innerHTML = holidays.map((h) => `<div class="item">
+    <div class="item-main"><div class="item-title">${esc(h.name)}</div><div class="item-sub">${esc(h.date)} · ${esc(h.country)}</div></div>
+    <span class="badge info">${esc(h.source)}</span>
+  </div>`).join('') || '<div class="muted">Belum ada data libur.</div>';
+}
+
+function renderNotes(notes) {
+  $('notesList').innerHTML = notes.map((n) => `<div class="item">
+    <div class="item-main"><div class="item-title">${esc(n.title)}</div><div class="item-sub">${esc(n.body)}</div><div class="muted" style="font-size:11px">${esc(n.tags)}</div></div>
+    <button class="btn-sm btn-danger" onclick="delItem('/api/v1/planner/notes/${n.id}', loadPlanner)">×</button>
+  </div>`).join('') || '<div class="muted">Tidak ada catatan.</div>';
+}
+
+window.delItem = async (url, cb) => { try { await api(url, { method: 'DELETE' }); toast('Terhapus', 'ok'); cb(); } catch (e) { toast(e.message, 'err'); } };
+window.toggleTodo = async (id, done) => { await api(`/api/v1/planner/todos/${id}`, { method: 'PATCH', body: JSON.stringify({ done }) }); loadPlanner(); };
+window.bumpGoal = async (id, current_value) => { await api(`/api/v1/planner/goals/${id}`, { method: 'PATCH', body: JSON.stringify({ current_value }) }); loadPlanner(); };
+
+$('addTaskBtn').onclick = async () => {
+  const title = $('taskTitle').value.trim(); if (!title) return;
+  await api('/api/v1/planner/tasks', { method: 'POST', body: JSON.stringify({ title, priority: $('taskPrio').value }) });
+  $('taskTitle').value = ''; toast('Task ditambahkan', 'ok'); loadPlanner();
+};
+$('addTodoBtn').onclick = async () => {
+  const title = $('todoTitle').value.trim(); if (!title) return;
+  await api('/api/v1/planner/todos', { method: 'POST', body: JSON.stringify({ title }) });
+  $('todoTitle').value = ''; toast('Todo ditambahkan', 'ok'); loadPlanner();
+};
+$('addAlarmBtn').onclick = async () => {
+  const title = $('alarmTitle').value.trim(); const raw = $('alarmAt').value;
+  if (!title || !raw) return toast('Isi judul & waktu alarm', 'err');
+  await api('/api/v1/planner/alarms', { method: 'POST', body: JSON.stringify({ title, trigger_at: new Date(raw).toISOString() }) });
+  $('alarmTitle').value = ''; toast('Alarm dibuat', 'ok'); loadPlanner();
+};
+$('addGoalBtn').onclick = async () => {
+  const title = $('goalTitle').value.trim(); const target_value = Number($('goalTarget').value);
+  if (!title || !target_value) return toast('Isi target > 0', 'err');
+  await api('/api/v1/planner/goals', { method: 'POST', body: JSON.stringify({ title, target_value, unit: $('goalUnit').value }) });
+  $('goalTitle').value = ''; toast('Goal dibuat', 'ok'); loadPlanner();
+};
+$('addNoteBtn').onclick = async () => {
+  const title = $('noteTitle').value.trim(); if (!title) return;
+  await api('/api/v1/planner/notes', { method: 'POST', body: JSON.stringify({ title, body: $('noteBody').value, tags: $('noteTags').value }) });
+  $('noteTitle').value = ''; $('noteBody').value = ''; toast('Catatan disimpan', 'ok'); loadPlanner();
+};
+$('searchNoteBtn').onclick = async () => {
+  const q = $('noteSearch').value.trim();
+  const rows = q ? await api(`/api/v1/planner/notes/search?q=${encodeURIComponent(q)}`) : await api('/api/v1/planner/notes');
+  renderNotes(rows);
+};
+$('resetNoteBtn').onclick = () => { $('noteSearch').value = ''; loadPlanner(); };
+$('addHolBtn').onclick = async () => {
+  const date = $('holDate').value; const name = $('holName').value.trim(); if (!date || !name) return;
+  await api('/api/v1/planner/holidays', { method: 'POST', body: JSON.stringify({ date, name, country: 'ID', is_national: true }) });
+  $('holName').value = ''; toast('Libur ditambahkan', 'ok'); loadPlanner();
+};
+$('syncHolBtn').onclick = async () => { try { const r = await api('/api/v1/planner/holidays/sync', { method: 'POST', body: '{}' }); toast(`Synced ${r.synced} libur`, 'ok'); loadPlanner(); } catch (e) { toast(e.message, 'err'); } };
+$('syncGcalBtn').onclick = async () => { const r = await api('/api/v1/planner/integrations/google-calendar/sync', { method: 'POST' }); toast(`Google Cal: ${r.status}`, 'info'); };
+$('syncNotionBtn').onclick = async () => { const r = await api('/api/v1/planner/integrations/notion/sync', { method: 'POST' }); toast(`Notion: ${r.status}`, 'info'); };
+
+// NOTIFY
+async function loadNotify() {
+  const logs = await api('/api/v1/notify/logs?limit=40');
+  $('notifyLogsList').innerHTML = logs.map((l) => `<div class="item">
+    <div class="item-main"><div class="item-title">[${esc(l.channel)}] ${esc(l.title)}</div><div class="item-sub">${esc(l.body)} · ${esc(l.created_at)}</div></div>
+    <span class="badge ${l.status === 'sent' ? 'ok' : 'err'}">${esc(l.status)}</span>
+  </div>`).join('') || '<div class="muted">Belum ada log.</div>';
+}
+$('sendNotifyBtn').onclick = async () => {
+  try {
+    const out = await api('/api/v1/notify/send', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: $('nTitle').value, body: $('nBody').value,
+        priority: Number($('nPrio').value), channels: $('nChannel').value.split(',')
+      })
+    });
+    $('notifyOut').textContent = JSON.stringify(out, null, 2);
+    toast(out.ok ? 'Notifikasi terkirim' : 'Sebagian channel gagal', out.ok ? 'ok' : 'err');
+    loadNotify();
+  } catch (e) { toast(e.message, 'err'); }
+};
+
+// TELEMETRY & FMP
+async function loadTelemetry() {
+  const dev = $('fmpDevice').value.trim();
+  const [summary, cmds] = await Promise.all([
+    api('/api/v1/telemetry/summary?range=7d'),
+    api(`/api/v1/fmp/${encodeURIComponent(dev)}/commands?status=pending`).catch(() => [])
+  ]);
+  $('telemSummaryList').innerHTML = (summary.items || []).map((it) => `<div class="item">
+    <div class="item-main"><div class="item-title">${esc(it.device_id)} · ${esc(it.app_package)}</div><div class="item-sub">${esc(it.day)} · samples: ${it.sample_count}</div></div>
+    <span class="badge info">${it.total_duration_secs}s</span>
+  </div>`).join('') || '<div class="muted">Belum ada data telemetri.</div>';
+
+  try {
+    const latest = await api(`/api/v1/fmp/${encodeURIComponent(dev)}/latest`);
+    $('fmpOut').textContent = JSON.stringify(latest, null, 2);
+  } catch (_) {
+    $('fmpOut').textContent = 'Belum ada lokasi tercatat untuk perangkat ini.';
+  }
+  $('fmpCmdList').innerHTML = cmds.map((c) => `<div class="item">
+    <div class="item-main"><div class="item-title">${esc(c.command)}</div><div class="item-sub">${esc(c.created_at)}</div></div>
+    <button class="btn-sm btn-ok" onclick="ackFmp('${esc(dev)}','${c.id}')">Ack</button>
+  </div>`).join('') || '<div class="muted">Tidak ada perintah pending.</div>';
+}
+window.ackFmp = async (dev, id) => { await api(`/api/v1/fmp/${encodeURIComponent(dev)}/commands/${id}/ack`, { method: 'POST' }); toast('Command acknowledged', 'ok'); loadTelemetry(); };
+$('sendTelemBtn').onclick = async () => {
+  await api('/api/v1/telemetry/batch', {
+    method: 'POST',
+    body: JSON.stringify({
+      device_id: $('tDevice').value.trim(),
+      samples: [{ metric_type: 'app_usage', app_package: $('tApp').value.trim(), duration_secs: Number($('tSecs').value), battery_pct: 82, recorded_at: new Date().toISOString() }]
+    })
+  });
+  toast('Sample telemetri terkirim', 'ok'); loadTelemetry();
+};
+$('pingFmpBtn').onclick = async () => {
+  const dev = $('fmpDevice').value.trim();
+  await api(`/api/v1/fmp/${encodeURIComponent(dev)}/location`, {
+    method: 'POST',
+    body: JSON.stringify({ latitude: Number($('fmpLat').value), longitude: Number($('fmpLon').value), accuracy_m: 12, battery_pct: 80 })
+  });
+  toast('Lokasi tercatat', 'ok'); loadTelemetry();
+};
+document.querySelectorAll('[data-fmp]').forEach((b) => {
+  b.onclick = async () => {
+    const dev = $('fmpDevice').value.trim();
+    const res = await api(`/api/v1/fmp/${encodeURIComponent(dev)}/command`, { method: 'POST', body: JSON.stringify({ command: b.dataset.fmp }) });
+    toast(`Perintah '${res.command}' dikirim`, 'ok'); loadTelemetry();
+  };
+});
+
+// ACCOUNTS & TOKENS
+async function loadAccounts() {
+  const [tokens, oauth, devs, alerts] = await Promise.all([
+    api('/api/v1/auth/tokens'),
+    api('/api/v1/accounts/oauth'),
+    api('/api/v1/accounts/devices'),
+    api('/api/v1/accounts/alerts')
+  ]);
+  $('tokensList').innerHTML = tokens.map((t) => `<div class="item">
+    <div class="item-main"><div class="item-title">${esc(t.name)}</div><div class="item-sub">${esc((t.scopes||[]).join(', '))}</div></div>
+    ${t.revoked_at ? '<span class="badge err">revoked</span>' : `<button class="btn-sm btn-danger" onclick="delItem('/api/v1/auth/tokens/${t.id}', loadAccounts)">Revoke</button>`}
+  </div>`).join('') || '<div class="muted">Belum ada device token.</div>';
+
+  $('oauthList').innerHTML = oauth.map((o) => `<div class="item">
+    <div class="item-main"><div class="item-title">${esc(o.provider)} (${esc(o.account_label)})</div><div class="item-sub">has_secret: ${o.has_secret} · status: ${esc(o.status)}</div></div>
+    <span class="badge ${o.health === 'healthy' ? 'ok' : 'warn'}">${esc(o.health)}</span>
+  </div>`).join('') || '<div class="muted">Belum ada koneksi OAuth.</div>';
+
+  $('devicesList').innerHTML = devs.map((d) => `<div class="item">
+    <div class="item-main"><div class="item-title">${esc(d.name)}</div><div class="item-sub">${esc(d.platform)} · ${esc(d.device_type)}</div></div>
+    ${d.revoked_at ? '<span class="badge err">revoked</span>' : `<button class="btn-sm btn-danger" onclick="delItem('/api/v1/accounts/devices/${d.id}', loadAccounts)">Revoke</button>`}
+  </div>`).join('') || '<div class="muted">Belum ada perangkat.</div>';
+
+  $('alertsList').innerHTML = alerts.map((a) => `<div class="item">
+    <div class="item-main"><div class="item-title">[${esc(a.provider)}] ${esc(a.title)}</div><div class="item-sub">${esc(a.message)}</div></div>
+    <div class="row">
+      <span class="badge ${a.severity === 'high' || a.severity === 'critical' ? 'err' : 'warn'}">${esc(a.severity)}</span>
+      ${a.acknowledged ? '' : `<button class="btn-sm btn-ok" onclick="ackAlert('${a.id}')">Ack</button>`}
+    </div>
+  </div>`).join('') || '<div class="muted">Belum ada alert keamanan.</div>';
+}
+window.ackAlert = async (id) => { await api(`/api/v1/accounts/alerts/${id}/ack`, { method: 'POST' }); loadAccounts(); };
+
+$('createTokBtn').onclick = async () => {
+  const name = $('tokName').value.trim();
+  const scopes = $('tokScopes').value.split(',').map((s) => s.trim()).filter(Boolean);
+  if (!name || !scopes.length) return;
+  const r = await api('/api/v1/auth/tokens', { method: 'POST', body: JSON.stringify({ name, scopes }) });
+  const box = $('newTokenBox');
+  box.style.display = 'block';
+  box.textContent = `Token (tampil sekali saja): ${r.token}`;
+  $('tokName').value = ''; toast('Token dibuat', 'ok'); loadAccounts();
+};
+$('addOaBtn').onclick = async () => {
+  await api('/api/v1/accounts/oauth', {
+    method: 'POST',
+    body: JSON.stringify({ provider: $('oaProv').value, account_label: $('oaLabel').value, secret_payload: $('oaSecret').value || undefined, scopes: ['basic'] })
+  });
+  $('oaSecret').value = ''; toast('OAuth metadata disimpan (secret terenkripsi)', 'ok'); loadAccounts();
+};
+$('addDevBtn').onclick = async () => {
+  const name = $('devName').value.trim(); if (!name) return;
+  await api('/api/v1/accounts/devices', { method: 'POST', body: JSON.stringify({ name, platform: $('devPlat').value }) });
+  $('devName').value = ''; toast('Perangkat didaftarkan', 'ok'); loadAccounts();
+};
+$('addAlertBtn').onclick = async () => {
+  const title = $('alTitle').value.trim() || 'New sign-in detected';
+  await api('/api/v1/accounts/alerts/ingest', { method: 'POST', body: JSON.stringify({ provider: $('alProv').value, title, message: 'Simulasi dari UI Control Panel' }) });
+  $('alTitle').value = ''; toast('Alert dicatat', 'ok'); loadAccounts();
+};
+
+// AI & MCP
+async function loadAi() {
+  const [toolsData, approvals, audit] = await Promise.all([
+    api('/api/v1/ai/tools'),
+    api('/api/v1/ai/approvals'),
+    api('/api/v1/ai/audit?limit=25')
+  ]);
+  state.tools = toolsData.tools || [];
+  const sel = $('aiToolSelect');
+  const prev = sel.value;
+  sel.innerHTML = state.tools.map((t) => `<option value="${esc(t.name)}">${esc(t.name)} [${esc(t.risk_tier)}]</option>`).join('');
+  if (prev) sel.value = prev;
+
+  const pending = approvals.filter((a) => a.status === 'pending').length;
+  updateApprovalBadge(pending);
+
+  $('approvalsList').innerHTML = approvals.map((a) => `<div class="item">
+    <div class="item-main">
+      <div class="item-title">${esc(a.tool_name)} <span class="badge ${a.risk_tier === 'highrisk' ? 'err' : 'warn'}">${esc(a.risk_tier)}</span></div>
+      <div class="item-sub">${esc(JSON.stringify(a.args))} · status: ${esc(a.status)}</div>
+    </div>
+    ${a.status === 'pending' ? `<div class="row">
+      <button class="btn-sm btn-ok" onclick="decideAppr('${a.id}','approve')">Approve</button>
+      <button class="btn-sm btn-danger" onclick="decideAppr('${a.id}','reject')">Reject</button>
+    </div>` : `<span class="badge">${esc(a.status)}</span>`}
+  </div>`).join('') || '<div class="muted">Tidak ada permintaan approval.</div>';
+
+  $('aiAuditList').innerHTML = audit.map((l) => `<div class="item">
+    <div class="item-main">
+      <div class="item-title">${esc(l.tool_name)} <span class="badge ${l.status === 'executed' || l.status === 'approved_and_executed' ? 'ok' : (l.status === 'pending_approval' ? 'warn' : 'err')}">${esc(l.status)}</span></div>
+      <div class="item-sub">actor: ${esc(l.actor)} · args: ${esc(JSON.stringify(l.args))}</div>
+    </div>
+    <span class="muted" style="font-size:11px">${l.latency_ms}ms</span>
+  </div>`).join('') || '<div class="muted">Belum ada log AI.</div>';
+}
+
+window.decideAppr = async (id, decision) => {
+  try {
+    const r = await api(`/api/v1/ai/approvals/${id}/decision`, { method: 'POST', body: JSON.stringify({ decision }) });
+    toast(`Approval: ${r.status}`, 'ok'); loadAi();
+  } catch (e) { toast(e.message, 'err'); }
+};
+
+$('aiInvokeBtn').onclick = async () => {
+  try {
+    const name = $('aiToolSelect').value;
+    const args = JSON.parse($('aiToolArgs').value || '{}');
+    const r = await api(`/api/v1/ai/tools/${encodeURIComponent(name)}/invoke`, { method: 'POST', body: JSON.stringify({ arguments: args }) });
+    $('aiToolOut').textContent = JSON.stringify(r, null, 2);
+    toast(r.status === 'pending_approval' ? 'Menunggu approval manusia' : 'Tool dieksekusi', r.status === 'pending_approval' ? 'info' : 'ok');
+    loadAi();
+  } catch (e) { $('aiToolOut').textContent = e.message; toast(e.message, 'err'); }
+};
+$('aiChatBtn').onclick = async () => {
+  try {
+    const r = await api('/api/v1/ai/chat', { method: 'POST', body: JSON.stringify({ message: $('aiChatInput').value }) });
+    $('aiChatOut').textContent = JSON.stringify(r, null, 2);
+  } catch (e) { $('aiChatOut').textContent = e.message; toast(e.message, 'err'); }
+};
+$('genRepBtn').onclick = async () => {
+  try {
+    const r = await api('/api/v1/ai/reports/generate', { method: 'POST', body: JSON.stringify({ report_type: $('repType').value, use_ai_summary: false, notify: false }) });
+    $('aiRepOut').textContent = JSON.stringify(r, null, 2);
+    toast('Laporan dibuat', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+};
+$('mcpListBtn').onclick = async () => {
+  try {
+    const r = await api('/api/v1/mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });
+    $('aiRepOut').textContent = JSON.stringify(r, null, 2);
+  } catch (e) { $('aiRepOut').textContent = e.message; toast(e.message, 'err'); }
+};
+
+if (state.token) showApp();
+</script>
+</body>
+</html>
