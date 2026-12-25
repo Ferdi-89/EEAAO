@@ -193,7 +193,7 @@
 
   .card {
     background: var(--panel); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 20px 22px; box-shadow: var(--shadow);
+    border-radius: 18px; padding: 20px 22px; box-shadow: none;
   }
   .card h3 {
     margin: 0 0 14px; font-size: 14px; font-weight: 600; letter-spacing: -0.01em;
@@ -201,14 +201,34 @@
   }
   .kpi-label { font-size: 12px; font-weight: 500; color: var(--muted); }
   .stat {
-    font-size: 28px; font-weight: 700; letter-spacing: -0.03em; margin-top: 6px;
-    font-variant-numeric: tabular-nums;
+    font-size: 28px; font-weight: 600; letter-spacing: -0.03em; margin-top: 8px;
+    font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 10px;
   }
 
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .row > input, .row > select { flex: 1; min-width: 110px; }
 
   .list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; max-height: 295px; overflow-y: auto; }
+  .svc-list { display: flex; flex-direction: column; margin-top: 4px; }
+  .svc-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 11px 2px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 12.5px;
+  }
+  .svc-row:last-child { border-bottom: none; padding-bottom: 2px; }
+  .svc-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .svc-dot { width: 7px; height: 7px; border-radius: 99px; flex-shrink: 0; background: var(--border-strong); }
+  .svc-dot.up { background: var(--ok); }
+  .svc-dot.degraded { background: var(--warn); }
+  .svc-name.muted-svc { color: var(--soft-muted); }
+  .pill-btn { border-radius: 9999px; padding: 7px 16px; }
+  .nav-icon { width: 16px; height: 16px; flex-shrink: 0; stroke: currentColor; stroke-width: 1.7; fill: none; }
+  .nav-label { display: flex; align-items: center; gap: 10px; }
+  .approval-box {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 13px 14px; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; margin-bottom: 14px;
+  }
+  .progress.sage > span { background: var(--ok); }
+  .strip-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 8px; }
   .item {
     background: var(--panel-2); border: 1px solid transparent; border-radius: 12px;
     padding: 11px 13px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
@@ -303,12 +323,12 @@
       </div>
 
       <nav id="nav">
-        <button data-tab="overview" class="active">Overview</button>
-        <button data-tab="planner">Planner &amp; Notes</button>
-        <button data-tab="notify">Notify &amp; Scheduler</button>
-        <button data-tab="telemetry">Telemetry &amp; FMP</button>
-        <button data-tab="accounts">Accounts &amp; Tokens</button>
-        <button data-tab="ai">AI &amp; MCP <span class="badge warn" id="approvalBadge" style="display:none">0</span></button>
+        <button data-tab="overview" class="active"><span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Overview</span></span></button>
+        <button data-tab="planner"><span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>Planner &amp; Notes</span></span></button>
+        <button data-tab="notify"><span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg><span>Notify &amp; Scheduler</span></span></button>
+        <button data-tab="telemetry"><span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Telemetry &amp; FMP</span></span></button>
+        <button data-tab="accounts"><span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 14.5-4 16 0"/></svg><span>Accounts &amp; Tokens</span></span></button>
+        <button data-tab="ai"><span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/></svg><span>AI &amp; MCP</span></span><span class="badge warn" id="approvalBadge" style="display:none">0</span></button>
       </nav>
 
       <div class="aside-footer">
@@ -327,7 +347,7 @@
           <div class="topbar-sub" id="pageSub">Ringkasan status layanan dan aktivitas real-time.</div>
         </div>
         <div class="row">
-          <button id="refreshBtn" class="btn-sm">↻ Muat Ulang</button>
+          <button id="refreshBtn" class="pill-btn btn-sm">↻ Refresh</button>
         </div>
       </div>
 
@@ -337,16 +357,34 @@
           <div class="card"><div class="kpi-label">Gateway Uptime</div><div class="stat" id="kpiUptime">-</div></div>
           <div class="card"><div class="kpi-label">Total Requests</div><div class="stat" id="kpiReqs">-</div></div>
           <div class="card"><div class="kpi-label">WS Clients</div><div class="stat" id="kpiWs">-</div></div>
-          <div class="card"><div class="kpi-label">AI Approvals</div><div class="stat" id="kpiApprovals">-</div></div>
+          <div class="card"><div class="kpi-label">AI Approvals</div><div class="stat"><span id="kpiApprovals">-</span><span class="badge warn" id="kpiApprPill" style="display:none">Pending</span></div></div>
+        </div>
+        <div class="grid cols-2" style="margin-top:18px;grid-template-columns:1.25fr 1fr">
+          <div class="card">
+            <h3><span>Status Microservices</span><span class="muted" id="svcSummaryText" style="font-size:12px;font-weight:500"></span></h3>
+            <div class="svc-list" id="servicesList"></div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:18px">
+            <div class="card">
+              <h3><span>Pending AI Approval</span><span class="badge warn" id="ovApprTier" style="display:none">HighRisk</span></h3>
+              <div id="ovApprovalCard"><div class="empty" style="padding:8px 0">Tidak ada aksi menunggu persetujuan.</div></div>
+            </div>
+            <div class="card" style="flex:1">
+              <h3><span>Live Event Stream</span><span class="row"><span class="svc-dot" id="streamDot"></span><button class="btn-sm btn-ghost" id="clearWsBtn">Clear</button></span></h3>
+              <pre class="out" id="wsLog" style="height:175px;max-height:175px">Menunggu event real-time (alarm, FMP, approval, notify)...</pre>
+            </div>
+          </div>
         </div>
         <div class="grid cols-2" style="margin-top:18px">
           <div class="card">
-            <h3>Status Microservices</h3>
-            <div class="list" id="servicesList"></div>
+            <h3><span>RAM Budget (Arch Linux)</span><span class="muted" style="font-size:12px;font-weight:500">4.8% baseline</span></h3>
+            <div class="progress"><span style="width:4.8%"></span></div>
+            <div class="strip-meta"><span>98.7 MB / 2,048 MB (debug)</span><span>1,949.3 MB free</span></div>
           </div>
           <div class="card">
-            <h3>Live Event Stream <button class="btn-sm btn-ghost" id="clearWsBtn">Bersihkan</button></h3>
-            <pre class="out" id="wsLog" style="height:285px;max-height:285px">Menunggu event real-time (alarm, FMP, approval, notify)...</pre>
+            <h3><span>Today's Planner Snapshot</span><span class="badge info" id="snapHoliday">-</span></h3>
+            <div class="strip-meta" style="margin-top:0;margin-bottom:8px"><span id="snapTasks">- tasks remaining</span><span id="snapGoalText">-</span></div>
+            <div class="progress sage"><span id="snapGoalBar" style="width:0%"></span></div>
           </div>
         </div>
       </section>
@@ -658,11 +696,13 @@ function connectWs() {
   const ws = new WebSocket(`${proto}//${location.host}/api/v1/ws?token=${encodeURIComponent(state.token)}`);
   ws.onopen = () => {
     $('wsDot').classList.add('on');
-    $('wsText').textContent = 'WebSocket terhubung';
+    if ($('streamDot')) $('streamDot').classList.add('up');
+    $('wsText').textContent = 'WebSocket connected';
   };
   ws.onclose = () => {
     $('wsDot').classList.remove('on');
-    $('wsText').textContent = 'WebSocket terputus';
+    if ($('streamDot')) $('streamDot').classList.remove('up');
+    $('wsText').textContent = 'WebSocket disconnected';
   };
   ws.onmessage = (ev) => {
     const line = `[${new Date().toLocaleTimeString()}] ${ev.data}\n`;
@@ -705,7 +745,8 @@ document.querySelectorAll('#nav button').forEach((btn) => {
     btn.classList.add('active');
     state.activeTab = btn.dataset.tab;
     $(`tab-${state.activeTab}`).classList.add('active');
-    $('pageTitle').textContent = btn.childNodes[0].textContent.trim();
+    const label = btn.querySelector('.nav-label span:last-child');
+    $('pageTitle').textContent = label ? label.textContent.trim() : btn.textContent.trim();
     $('pageSub').textContent = tabSubtitles[state.activeTab] || '';
     refreshActive();
   };
@@ -731,27 +772,85 @@ function updateApprovalBadge(count) {
 }
 
 // OVERVIEW
+function fmtUptime(secs) {
+  if (secs < 60) return `${secs}s`;
+  const m = Math.floor(secs / 60), s = secs % 60;
+  return m < 60 ? `${m}m ${s}s` : `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
 async function loadOverview() {
-  const [m, svc, appr] = await Promise.all([
+  const [m, svc, appr, tasks, goals, holidays] = await Promise.all([
     api('/metrics'),
     api('/api/v1/system/services'),
-    api('/api/v1/ai/approvals').catch(() => [])
+    api('/api/v1/ai/approvals').catch(() => []),
+    api('/api/v1/planner/tasks').catch(() => []),
+    api('/api/v1/planner/goals').catch(() => []),
+    api('/api/v1/planner/holidays').catch(() => [])
   ]);
-  $('kpiUptime').textContent = `${m.uptime_secs}s`;
+  $('kpiUptime').textContent = fmtUptime(m.uptime_secs || 0);
   $('kpiReqs').textContent = m.requests_total;
   $('kpiWs').textContent = m.ws_clients;
-  const pendingCount = (appr || []).filter((a) => a.status === 'pending').length;
-  $('kpiApprovals').textContent = pendingCount;
-  updateApprovalBadge(pendingCount);
 
-  $('servicesList').innerHTML = Object.entries(svc.services).map(([name, info]) => {
-    const cls = info.status === 'up' ? 'ok' : (info.status === 'degraded' ? 'warn' : 'err');
-    return `<div class="item">
-      <div class="item-main"><div class="item-title">eeaao-${esc(name)}</div><div class="item-sub">${esc(info.bind)}</div></div>
-      <span class="badge ${cls}">${esc(info.status)}</span>
+  const pendingList = (appr || []).filter((a) => a.status === 'pending');
+  $('kpiApprovals').textContent = pendingList.length;
+  $('kpiApprPill').style.display = pendingList.length > 0 ? 'inline-flex' : 'none';
+  updateApprovalBadge(pendingList.length);
+
+  // Include gateway itself + backend services in Stitch hairline row format
+  const rows = [['gateway', { status: 'up' }]].concat(Object.entries(svc.services || {}));
+  let active = 0, planned = 0;
+  $('servicesList').innerHTML = rows.map(([name, info]) => {
+    const isUp = info.status === 'up';
+    const isDown = info.status === 'down' && ['health','spotify','iot','social'].includes(name);
+    if (isUp) active++; else planned++;
+    const dotCls = isUp ? 'up' : (info.status === 'degraded' ? 'degraded' : '');
+    const pillCls = isUp ? 'ok' : (isDown ? '' : 'err');
+    const pillText = isDown ? 'planned' : info.status;
+    return `<div class="svc-row">
+      <div class="svc-left"><span class="svc-dot ${dotCls}"></span><span class="svc-name ${isDown ? 'muted-svc' : ''}">eeaao-${esc(name)}</span></div>
+      <span class="badge ${pillCls}">${esc(pillText)}</span>
     </div>`;
   }).join('');
+  $('svcSummaryText').textContent = `${active} active · ${planned} planned`;
+
+  // Pending AI approval action card on Overview
+  if (pendingList.length > 0) {
+    const first = pendingList[0];
+    $('ovApprTier').style.display = 'inline-flex';
+    $('ovApprTier').textContent = first.risk_tier === 'highrisk' ? 'HighRisk' : first.risk_tier;
+    const detail = first.args && Object.keys(first.args).length ? JSON.stringify(first.args) : '{}';
+    $('ovApprovalCard').innerHTML = `
+      <div class="approval-box"><strong>${esc(first.tool_name)}</strong><br><span class="muted">${esc(detail)}</span></div>
+      <div class="row">
+        <button class="btn-primary pill-btn btn-sm" onclick="decideApprOv('${first.id}','approve')">Setuju</button>
+        <button class="pill-btn btn-sm" onclick="decideApprOv('${first.id}','reject')">Tolak</button>
+      </div>`;
+  } else {
+    $('ovApprTier').style.display = 'none';
+    $('ovApprovalCard').innerHTML = '<div class="empty" style="padding:10px 0">Tidak ada aksi menunggu persetujuan.</div>';
+  }
+
+  // Planner snapshot strip (live data)
+  const openTasks = (tasks || []).filter((t) => t.status !== 'done').length;
+  $('snapTasks').textContent = `${openTasks} tasks remaining`;
+  if (goals && goals.length > 0) {
+    const pct = Math.round(Math.min(100, goals[0].progress_pct || 0));
+    $('snapGoalText').textContent = `1 goal · ${pct}%`;
+    $('snapGoalBar').style.width = `${pct}%`;
+  } else {
+    $('snapGoalText').textContent = '0 goals active';
+    $('snapGoalBar').style.width = '0%';
+  }
+  $('snapHoliday').textContent = (holidays && holidays.length > 0) ? holidays[0].name : 'No holiday synced';
 }
+
+window.decideApprOv = async (id, decision) => {
+  try {
+    const r = await api(`/api/v1/ai/approvals/${id}/decision`, { method: 'POST', body: JSON.stringify({ decision }) });
+    toast(`Approval: ${r.status}`, 'ok');
+    loadOverview();
+  } catch (e) { toast(e.message, 'err'); }
+};
 
 // PLANNER
 async function loadPlanner() {
