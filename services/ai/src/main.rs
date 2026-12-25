@@ -777,10 +777,37 @@ async fn log_ai_action(
 // --- Custom OpenAI-compatible Chat Endpoint (with bounded tool-calling loop) ---
 
 #[derive(Debug, Deserialize)]
+struct HistoryItem {
+    role: String,
+    content: String,
+}
+
+#[derive(Debug, Deserialize)]
 struct ChatRequest {
     message: String,
     #[serde(default)]
+    history: Vec<HistoryItem>,
+    #[serde(default)]
     system_prompt: Option<String>,
+}
+
+fn sanitize_history(items: &[HistoryItem]) -> Vec<ChatMessage> {
+    items
+        .iter()
+        .filter(|m| m.role == "user" || m.role == "assistant")
+        .filter(|m| !m.content.trim().is_empty())
+        .rev()
+        .take(20)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .map(|m| ChatMessage {
+            role: m.role.clone(),
+            content: Some(m.content.clone()),
+            tool_calls: None,
+            tool_call_id: None,
+        })
+        .collect()
 }
 
 async fn ai_chat(
@@ -799,20 +826,19 @@ async fn ai_chat(
     let system = req.system_prompt.unwrap_or_else(|| {
         "You are EEAAO, a lightweight personal assistant controlling a microservice server. Use registered tools safely, never ask for or reveal raw secrets, and clearly report pending approvals.".into()
     });
-    let mut messages = vec![
-        ChatMessage {
-            role: "system".into(),
-            content: Some(system),
-            tool_calls: None,
-            tool_call_id: None,
-        },
-        ChatMessage {
-            role: "user".into(),
-            content: Some(req.message),
-            tool_calls: None,
-            tool_call_id: None,
-        },
-    ];
+    let mut messages = vec![ChatMessage {
+        role: "system".into(),
+        content: Some(system),
+        tool_calls: None,
+        tool_call_id: None,
+    }];
+    messages.extend(sanitize_history(&req.history));
+    messages.push(ChatMessage {
+        role: "user".into(),
+        content: Some(req.message),
+        tool_calls: None,
+        tool_call_id: None,
+    });
 
     let catalog = tools::tool_catalog();
     let (ai_cfg, api_key) = {
@@ -1171,6 +1197,24 @@ mod tests {
             .unwrap();
         assert!(!stored.contains("top-secret"));
         assert!(stored.contains("[REDACTED]"));
+    }
+
+    #[test]
+    fn sanitize_history_drops_system_and_caps_count() {
+        let mut raw = vec![HistoryItem {
+            role: "system".into(),
+            content: "inject".into(),
+        }];
+        for i in 0..25 {
+            raw.push(HistoryItem {
+                role: if i % 2 == 0 { "user".into() } else { "assistant".into() },
+                content: format!("msg {i}"),
+            });
+        }
+        let clean = sanitize_history(&raw);
+        assert_eq!(clean.len(), 20);
+        assert!(clean.iter().all(|m| m.role == "user" || m.role == "assistant"));
+        assert_eq!(clean[0].content.as_deref(), Some("msg 5"));
     }
 
     #[test]
