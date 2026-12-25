@@ -33,6 +33,26 @@ pub struct ToolCallFunction {
     pub arguments: String,
 }
 
+/// Encodes internal dotted tool names (e.g. `planner.list_tasks`) into
+/// OpenAI-compatible names matching `^[a-zA-Z0-9_-]+$` (e.g. `planner__list_tasks`).
+pub fn encode_llm_tool_name(canonical: &str) -> String {
+    canonical.replace('.', "__")
+}
+
+/// Maps an LLM-returned tool name back to its canonical catalog name.
+pub fn decode_llm_tool_name(encoded: &str, catalog: &[AiToolDescriptor]) -> String {
+    if let Some(exact) = catalog.iter().find(|t| t.name == encoded) {
+        return exact.name.clone();
+    }
+    if let Some(mapped) = catalog
+        .iter()
+        .find(|t| encode_llm_tool_name(&t.name) == encoded)
+    {
+        return mapped.name.clone();
+    }
+    encoded.to_string()
+}
+
 /// Validates and normalizes a custom OpenAI-compatible base URL.
 pub fn normalize_base_url(raw: &str) -> AppResult<String> {
     let trimmed = raw.trim().trim_end_matches('/');
@@ -159,7 +179,7 @@ pub async fn chat_completions(
             json!({
                 "type": "function",
                 "function": {
-                    "name": t.name,
+                    "name": encode_llm_tool_name(&t.name),
                     "description": t.description,
                     "parameters": t.input_schema,
                 }
@@ -240,5 +260,21 @@ mod tests {
             "https://api.openai.com/v1"
         );
         assert!(normalize_base_url("ftp://example.com").is_err());
+    }
+
+    #[test]
+    fn encodes_and_decodes_tool_names_for_openai_pattern() {
+        let catalog = crate::tools::tool_catalog();
+        for t in &catalog {
+            let enc = encode_llm_tool_name(&t.name);
+            assert!(
+                !enc.is_empty()
+                    && enc
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'),
+                "invalid encoded tool name: {enc}"
+            );
+            assert_eq!(decode_llm_tool_name(&enc, &catalog), t.name);
+        }
     }
 }

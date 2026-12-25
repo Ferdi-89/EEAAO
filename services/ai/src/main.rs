@@ -869,11 +869,12 @@ async fn ai_chat(
 
         messages.push(reply);
         for call in calls {
+            let canonical_name = llm::decode_llm_tool_name(&call.function.name, &catalog);
             let args: Value = serde_json::from_str(&call.function.arguments).unwrap_or_else(|_| json!({}));
             let tool_out = match execute_tool_with_guardrails(
                 &state,
                 &auth.subject,
-                &call.function.name,
+                &canonical_name,
                 args,
             )
             .await
@@ -885,7 +886,7 @@ async fn ai_chat(
                     body
                 }
                 Ok((_, body)) => {
-                    executed_tools.push(call.function.name.clone());
+                    executed_tools.push(canonical_name);
                     body
                 }
                 Err(e) => json!({ "status": "error", "message": e.to_string() }),
