@@ -63,8 +63,12 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
   - **Fase 3 source code selesai (`services/ai`)**:
     - `services/ai/src/{main,guardrails,tools,llm}.rs` (32 tool lintas service, policy matrix `off`/`read_only`/`confirm_high_risk`/`full`, secret redaction rekursif, human-in-the-loop approval TTL + `ntfy`, audit log ter-redaksi, Custom OpenAI-compatible tool-calling loop, generator laporan, MCP Server JSON-RPC 2.0 `/mcp`).
     - `Cargo.toml` workspace diperbarui (7 crate members).
+  - **AI Entrypoints**: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`.
   - **GitHub & CI**: repo `https://github.com/Ferdi-89/EEAAO.git`, `.github/workflows/ci.yml`, `docs/TESTING.md`, `tests/smoke_test.sh`.
+  - **Verifikasi Cargo (`2026-12-25`)**: `cargo test --workspace` **29/29 PASSED** (0 error; warning `IntoResponse` di `services/gateway/src/main.rs` sudah dibersihkan).
+    - `eeaao-accounts` (3/3), `eeaao-ai` (7/7), `eeaao-common` (7/7), `eeaao-gateway` (2/2), `eeaao-notify` (2/2), `eeaao-planner` (4/4), `eeaao-telemetry` (4/4).
+    - Catatan Windows MinGW: gunakan `CARGO_TARGET_DIR="$env:USERPROFILE\.eeaao-target"` karena karakter apostrof `'` di `d:\Project's\Cloud\EEAAO` memicu bug quoting argumen `ld.exe` (`--dynamicbase-Wl`).
 - **Blocker / Verification Pending**:
-  - `cargo test --workspace` terblokir Windows *Application Control* (`os error 4551`) saat mengeksekusi `build_script_build` unsigned di mesin Windows ini.
   - `./gradlew testDebugUnitTest` untuk Android menunggu Android SDK/Gradle.
-- **Next Exact Step**: Lanjut menulis **Fase 4** (`services/health` + `EeaaoHealthSyncWorker` Android, dan `services/spotify` dengan **Playlist Builder**). Verifikasi compile/test Cargo dilakukan di server Arch Linux atau setelah kebijakan Windows disesuaikan.
+  - Smoke test end-to-end (`tests/smoke_test.sh`) siap dijalankan di Linux/Arch Linux.
+- **Next Exact Step**: Commit & push perubahan terbaru ke GitHub, lalu lanjut **Fase 4** (`services/health` + `EeaaoHealthSyncWorker` Android, dan `services/spotify` dengan **Playlist Builder**).

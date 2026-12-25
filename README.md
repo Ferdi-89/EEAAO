@@ -2,8 +2,13 @@
 
 **EEAAO** (*Everything Everywhere All At Once*) adalah server asisten pribadi berbasis **native Rust microservices** yang dirancang sangat ringan untuk **Arch Linux (Intel CPU, 2 GB RAM)** tanpa Docker dan diekspos aman melalui **Cloudflare Tunnel**.
 
+## Untuk AI Agent yang Meng-clone Repo Ini
+
+Mulai dari **[AGENTS.md](AGENTS.md)** → lanjut baca **[TODO.md](TODO.md)** (**Current State**) dan **[docs/AI_HANDOFF.md](docs/AI_HANDOFF.md)** sebelum mengubah kode. Centang `[x]` setiap task yang selesai, tambahkan `[ ]` jika ada tugas baru, dan perbarui **Latest Handoff Log** sebelum sesi berakhir.
+
 ## Dokumentasi
 
+- [AGENTS.md](AGENTS.md) — Panduan entrypoint universal untuk semua AI agent (`CLAUDE.md`, `GEMINI.md`, `.cursorrules` mengarah ke sini)
 - [TODO.md](TODO.md) — Checklist pembangunan dinamis & status progres terbaru
 - [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md) — Panduan melanjutkan pekerjaan untuk AI / developer lain
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Arsitektur microservice & budget RAM 2 GB
@@ -11,6 +16,7 @@
 - [docs/AI_MCP.md](docs/AI_MCP.md) — AI Control Plane, Custom API, Guardrails & MCP Server
 - [docs/ANDROID_SERVICE.md](docs/ANDROID_SERVICE.md) — Android Headless Background Service (tanpa UI)
 - [docs/DEPLOY_ARCH.md](docs/DEPLOY_ARCH.md) — Panduan deploy native Arch Linux (`systemd` + `cloudflared`)
+- [docs/TESTING.md](docs/TESTING.md) — Panduan pengujian & smoke test end-to-end
 
 ## Layanan (Microservices)
 

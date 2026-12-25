@@ -15,7 +15,7 @@ use axum::{
         Path, Query, Request, State,
     },
     http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode},
-    response::{IntoResponse, Response},
+    response::Response,
     routing::{delete, get, post},
     Json, Router,
 };

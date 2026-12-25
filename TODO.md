@@ -11,8 +11,8 @@
 ## Current State (AI Handoff Snapshot)
 
 - **Last Updated**: `2026-12-25`
-- **Status**: `IN_PROGRESS` — Fase 0, serta source code **Fase 1**, **Fase 2**, dan **Fase 3 (`eeaao-ai`)** selesai ditulis. Verifikasi `cargo test --workspace` lokal masih terblokir Windows *Application Control* (`os error 4551`).
-- **Workspace**: `d:\Project's\Cloud\EEAAO`
+- **Status**: `IN_PROGRESS` — Fase 0, **Fase 1**, **Fase 2 (Rust backend)**, dan **Fase 3 (`eeaao-ai`)** selesai ditulis & **29/29 unit tests Rust PASS** (`cargo test --workspace` bersih, 0 error, 0 warning setelah perbaikan `IntoResponse`).
+- **Workspace**: `d:\Project's\Cloud\EEAAO` *(catatan Windows MinGW: gunakan `CARGO_TARGET_DIR` tanpa apostrof, mis. `$env:USERPROFILE\.eeaao-target`, agar `ld.exe` tidak gagal parsing path `Project's`)*
 - **Local Toolchain**: `git`, `rustup`, `rustc 1.101.0`, `cargo 1.101.0` (`stable-x86_64-pc-windows-gnu`), dan WinLibs MinGW-w64 `gcc 16.2.0` **sudah terpasang**. Android SDK/Gradle belum dicek. `docker` tidak dipakai.
 - **Locked Decisions**:
   - Bahasa: **Rust** (`axum 0.7.9`, `tokio`, `sqlx 0.8` SQLite WAL, `reqwest` rustls, `rumqttc`)
@@ -40,6 +40,7 @@
 - [x] Buat `.gitignore` & `README.md`
 - [x] Buat `docs/TESTING.md` & `tests/smoke_test.sh` (panduan pengujian & smoke test end-to-end Fase 1–3)
 - [x] Buat `.github/workflows/ci.yml` (CI `cargo test --workspace` + release build di Linux) & hubungkan repo GitHub `https://github.com/Ferdi-89/EEAAO.git`
+- [x] Buat file entrypoint AI universal: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`
 
 ---
 
@@ -58,7 +59,7 @@
 - [x] Crypto vault **AES-256-GCM** (encrypt/decrypt OAuth tokens & API keys)
 - [x] Auth helpers: JWT signing/verification + **Scoped Device API Key** helpers + internal header verification
 - [x] Kontrak event envelope & AI tool descriptor (JSON Schema + risk tier enum)
-- [ ] Verifikasi compile & unit tests `eeaao-common` (`cargo test -p eeaao-common`) *(unit tests sudah ditulis; menunggu toolchain Rust)*
+- [x] Verifikasi compile & unit tests `eeaao-common` (`cargo test -p eeaao-common` — **7 passed**)
 
 ### 1.3 Service: `services/gateway` (`eeaao-gateway`)
 - [x] HTTP router tunggal `/api/v1/*` + `/healthz` + `/metrics` ringkas
@@ -67,7 +68,7 @@
 - [x] Internal reverse proxy ke tiap microservice (loopback HTTP; scope check per service/method)
 - [x] WebSocket hub (`/api/v1/ws`) untuk push event real-time (alarm, FMP, IoT, Spotify)
 - [x] Internal publish endpoint (`/internal/events`) untuk fan-out event ke WS klien
-- [ ] Verifikasi compile & tests routing + auth scope (`cargo test -p eeaao-gateway`) *(tests sudah ditulis; menunggu toolchain Rust)*
+- [x] Verifikasi compile & tests routing + auth scope (`cargo test -p eeaao-gateway` — **2 passed**)
 
 ### 1.4 Service: `services/notify` (`eeaao-notify`)
 - [x] Skema SQLite: `scheduled_jobs`, `notifications_log`
@@ -76,7 +77,7 @@
 - [x] Integrasi **FCM / Web Push** (adapter interface siap isi kredensial)
 - [x] Fan-out event ke `eeaao-gateway` WebSocket hub
 - [x] CRUD API `/jobs`, `/send`, `/logs`, `/internal/notify`
-- [ ] Verifikasi compile & tests scheduler (`cargo test -p eeaao-notify`) *(tests sudah ditulis; menunggu toolchain Rust)*
+- [x] Verifikasi compile & tests scheduler (`cargo test -p eeaao-notify` — **2 passed**)
 
 ### 1.5 Service: `services/planner` (`eeaao-planner`)
 - [x] Skema SQLite: `alarms`, `schedules`, `tasks`, `todos`, `goals`, `notes`, `notes_fts` (FTS5 + triggers), `holidays`, `external_sync_state`
@@ -87,7 +88,7 @@
 - [x] Modul **Data Libur Nasional** (`GET/POST /holidays`, `POST /holidays/sync` dari feed JSON/API)
 - [x] Adaptor sinkronisasi **Google Calendar** (scaffold token-based `EEAAO_GOOGLE_CAL_ACCESS_TOKEN`, siap disambung vault Fase 2)
 - [x] Adaptor sinkronisasi **Notion** (database query API via `EEAAO_NOTION_TOKEN` + `EEAAO_NOTION_DATABASE_ID`)
-- [ ] Verifikasi compile & tests (`cargo test -p eeaao-planner`) *(unit tests RRULE, holidays & FTS5 sudah ditulis; menunggu toolchain Rust)*
+- [x] Verifikasi compile & tests (`cargo test -p eeaao-planner` — **4 passed**)
 
 ---
 
@@ -99,7 +100,7 @@
 - [x] Endpoint agregasi `GET /usage` & `GET /summary?range=7d`
 - [x] Retention job otomatis harian (`raw` telemetry 30 hari, lokasi 90 hari, agregasi harian permanen) + `POST /retention/run`
 - [x] Endpoint **Find My Phone**: `POST /fmp/:device_id/location`, `GET /latest`, `GET /history`, `POST /command` (`locate`, `ring`, `lost_mode`, `clear_lost_mode`), `GET /commands`, `POST /commands/:cmd_id/ack`, geofence Haversine enter/exit alerts
-- [ ] Verifikasi compile & tests (`cargo test -p eeaao-telemetry`) *(tests Haversine/geofence/retention sudah ditulis; menunggu eksekusi Cargo)*
+- [x] Verifikasi compile & tests (`cargo test -p eeaao-telemetry` — **4 passed**)
 
 ### 2.2 Service: `services/accounts` (`eeaao-accounts`)
 - [x] Skema SQLite: `devices`, `sessions`, `oauth_connections` (encrypted secret via AES-256-GCM vault, metadata-only on read!), `login_alerts`
@@ -107,7 +108,7 @@
 - [x] Manajemen sesi aktif perangkat EEAAO (`GET/POST /sessions`, `DELETE /sessions/:id`)
 - [x] Status kesehatan & masa berlaku OAuth token (`GET /oauth`, `GET /health` tanpa expose raw secret)
 - [x] Endpoint `POST /alerts/ingest` (+ inferensi severity otomatis & trigger `ntfy`/WS untuk `high`/`critical`), `GET /alerts`, `POST /alerts/:id/ack`
-- [ ] Verifikasi compile & tests (`cargo test -p eeaao-accounts`) *(tests redaction/health/severity sudah ditulis; menunggu eksekusi Cargo)*
+- [x] Verifikasi compile & tests (`cargo test -p eeaao-accounts` — **3 passed**)
 
 ### 2.3 Client: `clients/android-service` (Kotlin, Tanpa UI)
 - [x] Inisialisasi proyek Gradle Kotlin Android (`minSdk 26`, tanpa launcher Activity / UI)
@@ -129,7 +130,7 @@
 - [x] Antrean **Human-in-the-loop Approval** (TTL default 10 menit, endpoint `/approvals` & `/approvals/:id/decision`, notifikasi via `ntfy`/WS)
 - [x] Built-in **MCP Server** (`POST /mcp` JSON-RPC 2.0: `initialize`, `notifications/initialized`, `tools/list`, `tools/call`)
 - [x] Endpoint `POST /chat`, `POST /reports/generate`, `GET /reports` (daily_digest, security_audit, system_health + optional AI summary & push `ntfy`)
-- [ ] Verifikasi compile & unit tests (`cargo test -p eeaao-ai`) *(tests policy matrix, redaction, expiry, MCP list & audit persistence sudah ditulis; menunggu eksekusi Cargo)*
+- [x] Verifikasi compile & unit tests (`cargo test -p eeaao-ai` — **7 passed**)
 
 ---
 

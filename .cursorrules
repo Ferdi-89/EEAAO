@@ -1,0 +1,3 @@
+Read AGENTS.md, TODO.md, and docs/AI_HANDOFF.md before making any edits.
+Follow all locked decisions: Rust native microservices (NO Docker), Arch Linux 2 GB RAM, SQLite WAL per service, Cloudflare Tunnel, ntfy/FCM/WS notifications (NO Telegram Bot), Custom OpenAI-compatible AI + MCP server (confirm_high_risk default), Android headless Kotlin service (NO UI), and Social Media (eeaao-social) built last (Fase 6).
+Always update TODO.md checkboxes and docs/AI_HANDOFF.md before ending your session.
