@@ -1497,7 +1497,7 @@ mod tests {
         let cfg = EeaaoConfig::default();
         assert_eq!(resolve_target(&cfg, "planner").unwrap().1, "planner");
         assert_eq!(resolve_target(&cfg, "fmp").unwrap().2, true);
-        assert_eq!(resolve_target(&cfg, "mcp").unwrap().0, "127.0.0.1:8085");
+        assert_eq!(resolve_target(&cfg, "mcp").unwrap().0, "127.0.0.1:5560");
         assert!(resolve_target(&cfg, "unknown").is_none());
     }
 

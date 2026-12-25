@@ -21,15 +21,15 @@ registration_invite_code = ""
 
 [services]
 gateway_bind = "127.0.0.1:5555"
-planner_bind = "127.0.0.1:8081"
-notify_bind = "127.0.0.1:8082"
-telemetry_bind = "127.0.0.1:8083"
-accounts_bind = "127.0.0.1:8084"
-ai_bind = "127.0.0.1:8085"
-health_bind = "127.0.0.1:8086"
-spotify_bind = "127.0.0.1:8087"
-iot_bind = "127.0.0.1:8088"
-social_bind = "127.0.0.1:8089"
+planner_bind = "127.0.0.1:5556"
+notify_bind = "127.0.0.1:5557"
+telemetry_bind = "127.0.0.1:5558"
+accounts_bind = "127.0.0.1:5559"
+ai_bind = "127.0.0.1:5560"
+health_bind = "127.0.0.1:5561"
+spotify_bind = "127.0.0.1:5562"
+iot_bind = "127.0.0.1:5563"
+social_bind = "127.0.0.1:5564"
 
 [notify]
 # Konfigurasikan topik privat sebelum mengaktifkan di server.

@@ -36,12 +36,12 @@ Mulai dari **[AGENTS.md](AGENTS.md)** → lanjut baca **[TODO.md](TODO.md)** (**
 ## Layanan (Microservices)
 
 1. `eeaao-gateway` (`:5555`) — Entry point publik tunggal, Auth/JWT/Device Scope, Rate Limit, WebSocket Hub, Proxy
-2. `eeaao-planner` (`:8081`) — Alarm, jadwal (RRULE), tugas, todo, target, catatan (FTS5), libur nasional, Google Calendar, Notion
-3. `eeaao-notify` (`:8082`) — Persistent scheduler, **ntfy**, FCM/Web Push (tanpa Telegram)
-4. `eeaao-telemetry` (`:8083`) — Device telemetry & Find My Phone *(Fase 2)*
-5. `eeaao-accounts` (`:8084`) — Perangkat EEAAO, sesi, kesehatan OAuth, login alerts *(Fase 2)*
-6. `eeaao-ai` (`:8085`) — Custom OpenAI-compatible API, Tool Registry, MCP Server, approval & audit *(Fase 3)*
-7. `eeaao-health` (`:8086`) — Log kesehatan, olahraga, Health Connect / Google Fit *(Fase 4)*
-8. `eeaao-spotify` (`:8087`) — Playback, histori, statistik, **pembuatan playlist** *(Fase 4)*
-9. `eeaao-iot` (`:8088`) — MQTT/HTTP bridge, perintah & rules *(Fase 5)*
-10. `eeaao-social` (`:8089`) — Analitik multi-akun & **scheduling upload konten** *(Fase 6 — terakhir)*
+2. `eeaao-planner` (`:5556`) — Alarm, jadwal (RRULE), tugas, todo, target, catatan (FTS5), libur nasional, Google Calendar, Notion
+3. `eeaao-notify` (`:5557`) — Persistent scheduler, **ntfy**, FCM/Web Push (tanpa Telegram)
+4. `eeaao-telemetry` (`:5558`) — Device telemetry & Find My Phone *(Fase 2)*
+5. `eeaao-accounts` (`:5559`) — Perangkat EEAAO, sesi, kesehatan OAuth, login alerts *(Fase 2)*
+6. `eeaao-ai` (`:5560`) — Custom OpenAI-compatible API, Tool Registry, MCP Server, approval & audit *(Fase 3)*
+7. `eeaao-health` (`:5561`) — Log kesehatan, olahraga, Health Connect / Google Fit *(Fase 4)*
+8. `eeaao-spotify` (`:5562`) — Playback, histori, statistik, **pembuatan playlist** *(Fase 4)*
+9. `eeaao-iot` (`:5563`) — MQTT/HTTP bridge, perintah & rules *(Fase 5)*
+10. `eeaao-social` (`:5564`) — Analitik multi-akun & **scheduling upload konten** *(Fase 6 — terakhir)*

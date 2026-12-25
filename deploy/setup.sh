@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")"
 names=(gateway planner notify telemetry accounts ai)
-ports=(5555 8081 8082 8083 8084 8085)
+ports=(5555 5556 5557 5558 5559 5560)
 root=/opt/eeaao
 etc=/etc/eeaao
 tunnel=/etc/eeaao-tunnel
@@ -99,7 +99,7 @@ install_app() {
     dest="$root/releases/$(sha256sum SHA256SUMS | cut -c1-16)"
     previous=$(readlink "$root/current" || true)
     if [[ -z $previous ]]; then
-        [[ -z $(ss -H -ltn 'sport = :5555 or ( sport >= :8081 and sport <= :8085 )') ]] || fail 'Ports 5555 or 8081–8085 already in use.'
+        [[ -z $(ss -H -ltn 'sport >= :5555 and sport <= :5560') ]] || fail 'Ports 5555–5560 already in use.'
     else
         [[ $previous == "$root/releases/"* && -x $previous/backup.sh ]] || fail 'Unknown previous installation.'
         if [[ $previous == "$dest" ]]; then

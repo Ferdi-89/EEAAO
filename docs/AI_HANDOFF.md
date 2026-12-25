@@ -19,7 +19,7 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
 - **Infrastruktur**: Native **Microservices** di Arch Linux via `systemd` (`eeaao.target`), **DILARANG menggunakan Docker**.
 - **Target Resource**: Arch Linux, Intel CPU, **2 GB RAM**. Total target semua service aktif: `< 460 MB RSS`.
 - **Database**: **SQLite WAL mode per-service** (`sqlx` + `PRAGMA cache_size = -4000;`), tanpa PostgreSQL/Redis/Kafka/RabbitMQ.
-- **Komunikasi Internal**: Loopback HTTP/JSON (`127.0.0.1:808x`) — mendukung migrasi ke Unix Domain Socket (`/run/eeaao/*.sock`) di Arch Linux via config.
+- **Komunikasi Internal**: Loopback HTTP/JSON (`127.0.0.1:5555`–`5564`) — mendukung migrasi ke Unix Domain Socket (`/run/eeaao/*.sock`) di Arch Linux via config.
 - **Jaringan Publik**: **Cloudflare Tunnel (`cloudflared`)** mengarah hanya ke `eeaao-gateway`.
 - **Notifikasi**: **ntfy + FCM / Web Push + WebSocket**. **JANGAN** tambahkan Telegram Bot.
 - **AI Control Plane**: **Custom OpenAI-compatible API** (`base_url`, `api_key`, `model`, `extra_headers`) + built-in **MCP Server** (`POST /mcp`). Mode default: `confirm_high_risk`.
@@ -40,15 +40,15 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
   - Tool AI hanya boleh membaca metadata (`connected`, `scopes`, `expires_at`, `last_error`).
 - **Port Default Internal (Loopback Dev / Arch Linux)**:
   - `eeaao-gateway`: `127.0.0.1:5555` (publik via `cloudflared`)
-  - `eeaao-planner`: `127.0.0.1:8081`
-  - `eeaao-notify`: `127.0.0.1:8082`
-  - `eeaao-telemetry`: `127.0.0.1:8083`
-  - `eeaao-accounts`: `127.0.0.1:8084`
-  - `eeaao-ai`: `127.0.0.1:8085`
-  - `eeaao-health`: `127.0.0.1:8086`
-  - `eeaao-spotify`: `127.0.0.1:8087`
-  - `eeaao-iot`: `127.0.0.1:8088`
-  - `eeaao-social`: `127.0.0.1:8089`
+  - `eeaao-planner`: `127.0.0.1:5556`
+  - `eeaao-notify`: `127.0.0.1:5557`
+  - `eeaao-telemetry`: `127.0.0.1:5558`
+  - `eeaao-accounts`: `127.0.0.1:5559`
+  - `eeaao-ai`: `127.0.0.1:5560`
+  - `eeaao-health`: `127.0.0.1:5561`
+  - `eeaao-spotify`: `127.0.0.1:5562`
+  - `eeaao-iot`: `127.0.0.1:5563`
+  - `eeaao-social`: `127.0.0.1:5564`
 
 ## 4. Latest Handoff Log
 

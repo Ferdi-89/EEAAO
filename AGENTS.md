@@ -32,11 +32,11 @@
 
 - `crates/eeaao-common` — shared config, SQLite WAL pool, AES-256-GCM vault, JWT/device-token auth, errors, events.
 - `services/gateway` (`:5555`) — single public router, auth, rate limit, WS hub, reverse proxy.
-- `services/planner` (`:8081`) — alarms, RRULE schedules, tasks, todos, goals, FTS5 notes, national holidays, Google Calendar & Notion sync.
-- `services/notify` (`:8082`) — persistent scheduler with exponential backoff, ntfy, FCM/WebPush adapters, WS fan-out.
-- `services/telemetry` (`:8083`) — device telemetry batch/summary/retention + Find My Phone + Haversine geofences.
-- `services/accounts` (`:8084`) — devices, sessions, OAuth vault metadata-only health, login alerts.
-- `services/ai` (`:8085`) — Custom OpenAI-compatible LLM client, 32-tool registry, guardrails, approvals, reports, MCP server.
+- `services/planner` (`:5556`) — alarms, RRULE schedules, tasks, todos, goals, FTS5 notes, national holidays, Google Calendar & Notion sync.
+- `services/notify` (`:5557`) — persistent scheduler with exponential backoff, ntfy, FCM/WebPush adapters, WS fan-out.
+- `services/telemetry` (`:5558`) — device telemetry batch/summary/retention + Find My Phone + Haversine geofences.
+- `services/accounts` (`:5559`) — devices, sessions, OAuth vault metadata-only health, login alerts.
+- `services/ai` (`:5560`) — Custom OpenAI-compatible LLM client, 32-tool registry, guardrails, approvals, reports, MCP server.
 - `clients/android-service` — headless Kotlin Android service for FMP & telemetry.
 - `tests/smoke_test.sh` — end-to-end curl/jq verification script for phases 1–3.
 - `.github/workflows/ci.yml` — Linux CI (`cargo test --workspace` + release build + binary sizes).

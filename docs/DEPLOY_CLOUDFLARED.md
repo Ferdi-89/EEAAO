@@ -32,7 +32,7 @@ Pilih hostname huruf kecil tanpa skema, port, garis miring atau path. `plan` mem
 sudo pacman -S --needed curl jq sqlite zstd openssl iproute2 util-linux shadow cloudflared
 ```
 
-Sediakan akses keluar DNS, HTTPS dan TCP/UDP port 7844 sesuai [panduan firewall Cloudflare](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/). Jangan buka inbound 5555 maupun 8081–8089. Pertahankan akses administrasi server.
+Sediakan akses keluar DNS, HTTPS dan TCP/UDP port 7844 sesuai [panduan firewall Cloudflare](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/). Jangan buka inbound 5555–5564. Pertahankan akses administrasi server.
 
 ## 2. Instalasi lokal
 
@@ -49,11 +49,11 @@ systemctl list-timers eeaao-backup.timer
 | Unit | Port lokal | Database |
 |---|---|---|
 | gateway | 5555 | /var/lib/eeaao-gateway/gateway.db |
-| planner | 8081 | /var/lib/eeaao-planner/planner.db |
-| notify | 8082 | /var/lib/eeaao-notify/notify.db |
-| telemetry | 8083 | /var/lib/eeaao-telemetry/telemetry.db |
-| accounts | 8084 | /var/lib/eeaao-accounts/accounts.db |
-| ai | 8085 | /var/lib/eeaao-ai/ai.db |
+| planner | 5556 | /var/lib/eeaao-planner/planner.db |
+| notify | 5557 | /var/lib/eeaao-notify/notify.db |
+| telemetry | 5558 | /var/lib/eeaao-telemetry/telemetry.db |
+| accounts | 5559 | /var/lib/eeaao-accounts/accounts.db |
+| ai | 5560 | /var/lib/eeaao-ai/ai.db |
 
 ### Konfigurasi pertama oleh pemilik
 

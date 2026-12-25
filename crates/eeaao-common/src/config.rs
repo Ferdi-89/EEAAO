@@ -107,15 +107,15 @@ impl Default for ServicesConfig {
     fn default() -> Self {
         Self {
             gateway_bind: "127.0.0.1:5555".to_string(),
-            planner_bind: "127.0.0.1:8081".to_string(),
-            notify_bind: "127.0.0.1:8082".to_string(),
-            telemetry_bind: "127.0.0.1:8083".to_string(),
-            accounts_bind: "127.0.0.1:8084".to_string(),
-            ai_bind: "127.0.0.1:8085".to_string(),
-            health_bind: "127.0.0.1:8086".to_string(),
-            spotify_bind: "127.0.0.1:8087".to_string(),
-            iot_bind: "127.0.0.1:8088".to_string(),
-            social_bind: "127.0.0.1:8089".to_string(),
+            planner_bind: "127.0.0.1:5556".to_string(),
+            notify_bind: "127.0.0.1:5557".to_string(),
+            telemetry_bind: "127.0.0.1:5558".to_string(),
+            accounts_bind: "127.0.0.1:5559".to_string(),
+            ai_bind: "127.0.0.1:5560".to_string(),
+            health_bind: "127.0.0.1:5561".to_string(),
+            spotify_bind: "127.0.0.1:5562".to_string(),
+            iot_bind: "127.0.0.1:5563".to_string(),
+            social_bind: "127.0.0.1:5564".to_string(),
         }
     }
 }

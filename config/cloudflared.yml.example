@@ -9,7 +9,7 @@ tunnel: YOUR-TUNNEL-UUID
 credentials-file: /etc/eeaao-tunnel/YOUR-TUNNEL-UUID.json
 
 ingress:
-  # Hanya expose eeaao-gateway; semua microservice lain (:8081-:8089) tetap loopback/private!
+  # Hanya expose eeaao-gateway; semua microservice lain (:5556-:5564) tetap loopback/private!
   # WebSocket (/api/v1/ws) otomatis diteruskan sebagai wss:// oleh Cloudflare Tunnel.
   - hostname: eeaao.domain-anda.com
     path: ^/(admin|pc|ui|metrics|healthz|assets/.*|api/v1/.*)?$
