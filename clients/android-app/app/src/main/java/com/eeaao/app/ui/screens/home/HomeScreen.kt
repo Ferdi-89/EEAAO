@@ -19,9 +19,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -181,24 +181,37 @@ fun HomeScreen(
                 }
             }
 
-            // Hero Focus Card
+            // Calm Stitch Dark Focus Card (#141926, flat hairline border)
             item(key = "hero") {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF141E3A), Color(0xFF453FB0))))
-                        .clickable { onNavigatePlanner(PlannerSection.Calendar) }
-                        .padding(20.dp)
+                DarkAnchorCard(
+                    modifier = Modifier.clickable { onNavigatePlanner(PlannerSection.Calendar) },
+                    padding = 18.dp,
+                    cornerRadius = 10.dp
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Ringkasan Hari Ini", fontSize = 13.sp, color = Color(0xFFD6DCFA), fontWeight = FontWeight.Medium)
+                            Text(
+                                "RINGKASAN HARI INI",
+                                fontSize = 11.sp,
+                                color = p.onDarkMuted,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.6.sp
+                            )
                             nextAlarm?.let { alm ->
-                                Surface(shape = RoundedCornerShape(999.dp), color = Color(0x33FFFFFF)) {
-                                    Row(Modifier.padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Icon(Icons.Outlined.Alarm, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                        Text(Formatters.shortTime(alm.triggerAt), fontSize = 11.5.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color(0xFF1B2233),
+                                    border = BorderStroke(1.dp, p.darkOutline)
+                                ) {
+                                    Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Icon(Icons.Outlined.Alarm, null, tint = p.onDark, modifier = Modifier.size(13.dp))
+                                        Text(
+                                            Formatters.shortTime(alm.triggerAt),
+                                            fontSize = 11.5.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = p.onDark,
+                                            fontWeight = FontWeight.Medium
+                                        )
                                     }
                                 }
                             }
@@ -206,23 +219,28 @@ fun HomeScreen(
                         Text(
                             if (uiState.tasks.isEmpty()) "Mulai Rencanakan Harimu"
                             else "$doneTasks dari ${uiState.tasks.size} Tugas Selesai",
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = p.onDark
                         )
                         LinearProgressIndicator(
                             progress = {
                                 if (uiState.tasks.isEmpty()) 0f
                                 else (doneTasks.toFloat() / uiState.tasks.size.toFloat()).coerceIn(0f, 1f)
                             },
-                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(99.dp)),
-                            color = Color(0xFF8FF2CE),
-                            trackColor = Color(0x40FFFFFF)
+                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)),
+                            color = Color(0xFF4ADE80),
+                            trackColor = p.darkOutline
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${uiState.schedules.size} jadwal · ${uiState.notes.size} catatan", fontSize = 12.sp, color = Color(0xFFE0E4FB))
+                            Text(
+                                "${uiState.schedules.size} jadwal · ${uiState.notes.size} catatan",
+                                fontSize = 11.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = p.onDarkMuted
+                            )
                             uiState.holidays.firstOrNull()?.let {
-                                Text(it.name, fontSize = 12.sp, color = Color(0xFFFFE09E), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(it.name, fontSize = 11.5.sp, color = Color(0xFFFBBF24), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

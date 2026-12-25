@@ -107,9 +107,12 @@ fun HubScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Column {
-                Text("Pengaturan & Hub", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                Text("Akun, koneksi VPS, layanan pendamping & modul EEAAO.", fontSize = 12.5.sp, color = p.textMuted)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BrandMark(28.dp)
+                Column {
+                    Text("Pengaturan & Hub", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, letterSpacing = (-0.3).sp)
+                    Text("Akun, koneksi VPS, layanan pendamping & modul EEAAO.", fontSize = 12.sp, color = p.textMuted)
+                }
             }
         }
 

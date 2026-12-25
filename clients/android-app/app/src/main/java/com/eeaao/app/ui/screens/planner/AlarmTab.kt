@@ -15,8 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,26 +77,34 @@ fun AlarmTabContent(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Live Digital Clock Hero
+        // Live Digital Clock Anchor (#141926, flat Stitch design)
         item {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF1A223E), Color(0xFF514BD5))))
-                    .padding(20.dp)
-            ) {
+            DarkAnchorCard(padding = 18.dp, cornerRadius = 10.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Jam & Alarm", color = Color(0xFFD7DDFB), fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            "WAKTU SISTEM LOKAL",
+                            color = p.onDarkMuted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.6.sp
+                        )
                         StatusPill(if (isLocalMode) "Lokal" else "Server Sync", if (isLocalMode) PillTone.Warn else PillTone.Ok, showDot = true)
                     }
-                    Text(clockText, fontSize = 38.sp, fontWeight = FontWeight.Bold, color = Color.White, letterSpacing = 1.sp)
+                    Text(
+                        clockText,
+                        fontSize = 34.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold,
+                        color = p.onDark,
+                        letterSpacing = (-0.5).sp
+                    )
                     Text(
                         nextAlarm?.let { "Berikutnya: ${it.title} · ${countdownText(it.triggerAt, nowInstant)}" }
                             ?: "Tidak ada alarm aktif saat ini",
-                        fontSize = 12.5.sp,
-                        color = Color(0xFFE7EBFF)
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = p.onDarkMuted
                     )
                 }
             }

@@ -20,9 +20,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -164,37 +167,84 @@ fun LoginScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Compact hero header
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 460.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF141E3A), Color(0xFF453FB0))))
-                    .padding(22.dp)
+            // Stitch Dark Anchor Header (#101420, flat, monochrome orbital line-art)
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = p.darkPanel,
+                border = BorderStroke(1.dp, p.darkOutline),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BrandMark(38.dp)
-                        Column {
-                            Text("EEAAO", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, letterSpacing = 1.2.sp)
-                            Text("Pusat Asisten Pribadi Anda", fontSize = 12.5.sp, color = Color(0xFFD2D8F6))
-                        }
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))) {
+                    Canvas(Modifier.matchParentSize()) {
+                        val cx = size.width * 0.94f
+                        val cy = size.height * 0.92f
+                        val c = p.onDarkMuted.copy(alpha = 0.14f)
+                        drawCircle(c, radius = size.height * 0.95f, center = Offset(cx, cy), style = Stroke(1.2f))
+                        drawCircle(c, radius = size.height * 0.62f, center = Offset(cx, cy), style = Stroke(1.0f))
+                        drawCircle(c, radius = size.height * 0.34f, center = Offset(cx, cy), style = Stroke(1.0f))
                     }
-                    Text(
-                        "Agenda, alarm, catatan, AI, Find My Phone, dan perangkat dalam satu tempat.",
-                        fontSize = 13.5.sp,
-                        color = Color(0xFFE9ECFC),
-                        lineHeight = 19.sp
-                    )
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                BrandMark(36.dp, onDark = true)
+                                Column {
+                                    Text("EEAAO", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = p.onDark, letterSpacing = (-0.2).sp)
+                                    Text("Pusat Asisten Pribadi Anda", fontSize = 12.sp, color = p.onDarkMuted)
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = p.darkClock,
+                                border = BorderStroke(1.dp, p.darkOutline)
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    val dotColor = when (connState) {
+                                        is ConnCheckState.Online -> Color(0xFF4ADE80)
+                                        is ConnCheckState.Offline -> Color(0xFFF87171)
+                                        ConnCheckState.Checking -> Color(0xFF60A5FA)
+                                        ConnCheckState.Idle -> p.onDarkMuted
+                                    }
+                                    Box(Modifier.size(6.dp).clip(RoundedCornerShape(999.dp)).background(dotColor))
+                                    Text(
+                                        when (val st = connState) {
+                                            is ConnCheckState.Online -> "${st.latencyMs}ms"
+                                            is ConnCheckState.Offline -> "Gagal"
+                                            ConnCheckState.Checking -> "Uji..."
+                                            ConnCheckState.Idle -> "Belum diuji"
+                                        },
+                                        fontSize = 11.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = p.onDarkMuted
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            "Agenda, alarm, todo, catatan FTS5, target relasional, AI, dan perangkat tersinkron real-time.",
+                            fontSize = 12.5.sp,
+                            color = p.onDarkMuted,
+                            lineHeight = 18.sp
+                        )
+                    }
                 }
             }
 
             // Main Auth Card — ALWAYS displays Masuk AND Daftar Akun
             SoftCard(
                 modifier = Modifier.widthIn(max = 460.dp),
-                padding = 20.dp,
-                cornerRadius = 22.dp
+                padding = 18.dp,
+                cornerRadius = 10.dp
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),

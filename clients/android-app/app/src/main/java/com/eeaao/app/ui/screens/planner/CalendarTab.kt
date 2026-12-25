@@ -291,7 +291,7 @@ fun CalendarTabContent(
                         SoftCard(
                             padding = 12.dp,
                             modifier = Modifier
-                                .border(if (isSel) 1.5.dp else 0.dp, if (isSel) p.accent else Color.Transparent, RoundedCornerShape(18.dp))
+                                .border(if (isSel) 1.5.dp else 0.dp, if (isSel) p.accent else Color.Transparent, RoundedCornerShape(10.dp))
                                 .clickable { onSelectDate(d) }
                         ) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {

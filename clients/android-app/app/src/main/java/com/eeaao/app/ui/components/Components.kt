@@ -53,8 +53,8 @@ import org.osmdroid.views.overlay.Polygon
 @Composable
 fun SoftCard(
     modifier: Modifier = Modifier,
-    padding: Dp = 16.dp,
-    cornerRadius: Dp = 18.dp,
+    padding: Dp = 14.dp,
+    cornerRadius: Dp = 10.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val p = EeaaoColors.current
@@ -63,6 +63,26 @@ fun SoftCard(
         shape = RoundedCornerShape(cornerRadius),
         color = p.surface,
         border = BorderStroke(1.dp, p.border),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
+        Column(modifier = Modifier.padding(padding), content = content)
+    }
+}
+
+@Composable
+fun DarkAnchorCard(
+    modifier: Modifier = Modifier,
+    padding: Dp = 18.dp,
+    cornerRadius: Dp = 10.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val p = EeaaoColors.current
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(cornerRadius),
+        color = p.darkClock,
+        border = BorderStroke(1.dp, p.darkOutline),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
@@ -146,16 +166,40 @@ fun EmptyState(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun BrandMark(size: Dp = 32.dp) {
+fun BrandMark(size: Dp = 28.dp, onDark: Boolean = false) {
     val p = EeaaoColors.current
-    Canvas(Modifier.size(size).clip(RoundedCornerShape(size * 0.30f)).background(p.accent)) {
-        val unit = this.size.width / 36f
-        for (i in 0..2) {
-            val start = (11 - i) * unit
-            drawRect(
-                color = p.onAccent,
-                topLeft = androidx.compose.ui.geometry.Offset(start, (9 + 7 * i) * unit),
-                size = Size((if (i == 1) 13f else 18f) * unit, 4 * unit)
+    val bg = if (onDark) p.darkClock else p.darkPanel
+    Surface(
+        shape = RoundedCornerShape(size * 0.24f),
+        color = bg,
+        border = if (onDark) BorderStroke(1.dp, p.darkOutline) else null,
+        modifier = Modifier.size(size)
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = this.size.width
+            val h = this.size.height
+            val stroke = (w * 0.085f).coerceAtLeast(1.8f)
+            val start = w * 0.22f
+            drawLine(
+                color = p.onDark,
+                start = Offset(start, h * 0.30f),
+                end = Offset(w * 0.78f, h * 0.30f),
+                strokeWidth = stroke,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
+            drawLine(
+                color = p.onDark,
+                start = Offset(start, h * 0.50f),
+                end = Offset(w * 0.62f, h * 0.50f),
+                strokeWidth = stroke,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
+            drawLine(
+                color = p.onDark,
+                start = Offset(start, h * 0.70f),
+                end = Offset(w * 0.78f, h * 0.70f),
+                strokeWidth = stroke,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
             )
         }
     }
@@ -347,10 +391,10 @@ fun FloatingBottomNav(
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(10.dp),
             color = p.surface,
             border = BorderStroke(1.dp, p.border),
-            shadowElevation = 2.dp
+            shadowElevation = 0.dp
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
@@ -438,7 +482,7 @@ fun SkeletonCard(height: Dp = 92.dp, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(10.dp))
             .shimmerLoading()
     )
 }
@@ -515,7 +559,7 @@ fun CompactNavigationBar(
     Surface(
         color = p.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 4.dp,
+        shadowElevation = 0.dp,
     ) {
         Column {
             HairlineDivider()
@@ -523,7 +567,7 @@ fun CompactNavigationBar(
                 containerColor = p.surface,
                 tonalElevation = 0.dp,
                 windowInsets = WindowInsets.navigationBars,
-                modifier = Modifier.heightIn(min = 66.dp)
+                modifier = Modifier.heightIn(min = 62.dp)
             ) {
                 AppTab.entries.forEach { tab ->
                     val selected = tab == activeTab

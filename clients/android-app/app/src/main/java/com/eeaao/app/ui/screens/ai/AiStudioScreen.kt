@@ -294,7 +294,7 @@ fun AiStudioScreen(
         // Composer
         Surface(
             modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 12.dp, vertical = 8.dp),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(10.dp),
             color = p.surface,
             border = BorderStroke(1.dp, p.border)
         ) {

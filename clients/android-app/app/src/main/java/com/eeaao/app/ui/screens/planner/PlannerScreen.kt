@@ -179,9 +179,10 @@ fun PlannerScreen(
 
             FloatingActionButton(
                 onClick = { openCreateFor(selectedSection) },
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(10.dp),
                 containerColor = p.accent,
                 contentColor = p.onAccent,
+                elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 14.dp)
             ) {
                 Icon(
@@ -195,16 +196,16 @@ fun PlannerScreen(
             }
         }
 
-        // Docked BOTTOM Sub-Tab Bar (Kalender | Alarm | Todo | Catatan | Target)
+        // Docked BOTTOM Sub-Tab Bar (Kalender | Alarm | Todo | Catatan | Target) — flat Stitch hairline dock
         HairlineDivider()
         Surface(
-            color = p.subtle,
+            color = p.surface,
             tonalElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 PlannerSection.entries.forEach { sec ->
                     val active = sec == selectedSection
@@ -216,9 +217,8 @@ fun PlannerScreen(
                         PlannerSection.Calendar -> uiState.schedules.size
                     }
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (active) p.surface else Color.Transparent,
-                        border = if (active) BorderStroke(1.dp, p.accent.copy(alpha = 0.35f)) else null,
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (active) p.accentSoft else Color.Transparent,
                         modifier = Modifier.weight(1f).clickable { onSelectSection(sec) }
                     ) {
                         Column(

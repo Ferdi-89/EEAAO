@@ -96,17 +96,45 @@ fun MonitorScreen(
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text("Monitor", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                        Text(
-                            if (session.isLocalMode) "Peta demo & geofence lokal"
-                            else "Lokasi, telemetri, keamanan & notifikasi",
-                            fontSize = 12.5.sp,
-                            color = p.textMuted
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        BrandMark(28.dp)
+                        Column {
+                            Text("Monitor", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, letterSpacing = (-0.3).sp)
+                            Text(
+                                if (session.isLocalMode) "Peta demo & geofence lokal"
+                                else "Lokasi, telemetri, keamanan & notifikasi",
+                                fontSize = 12.sp,
+                                color = p.textMuted
+                            )
+                        }
                     }
                     IconButton(onClick = { scope.launch { refresh() } }) {
                         Icon(Icons.Outlined.Refresh, "Perbarui", tint = p.textPrimary)
+                    }
+                }
+            }
+
+            item {
+                DarkAnchorCard(padding = 14.dp, cornerRadius = 10.dp) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("RINGKASAN KONEKSI", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = p.onDarkMuted, letterSpacing = 0.6.sp)
+                            Text(
+                                if (session.isLocalMode) "Mode Lokal"
+                                else if (session.isAdmin && connections.summary.liveWsCount > 0) "Tersinkron · ${connections.summary.liveWsCount} WS"
+                                else "Terhubung ke VPS",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = p.onDark
+                            )
+                        }
+                        StatusPill(
+                            text = if (session.isLocalMode) "Offline"
+                            else if (session.isAdmin) "${connections.summary.activeSessionsCount} sesi"
+                            else "Online",
+                            tone = if (session.isLocalMode) PillTone.Warn else PillTone.Ok,
+                            showDot = true
+                        )
                     }
                 }
             }
