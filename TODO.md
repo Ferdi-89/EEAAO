@@ -10,7 +10,7 @@
 
 ## Current State (AI Handoff Snapshot)
 
-- **Last Updated**: `2026-12-25`
+- **Last Updated**: `2026-12-26`
 - **Status**: `IN_PROGRESS` — Backend Fase 0–3 matang (**46/46 test Rust**, **6 binary release `4.19–4.77 MB`**, **`isolated-smoke.mjs` PASS**), **77 tool AI/MCP CRUD penuh tanpa batas putaran 4-round**, **Target/Goals Relasional bergaya Notion**, **Web `/pc` (v0.5.1)** dan **`clients/android-app` (v0.5.2)** selaras dengan Design System **Google Stitch `EEAAO Workspace PC` (`16229539649837166290`)** (`17.66 MB` debug / `2.19 MB` release R8, **0 warning**, **4/4 unit test**) selesai diverifikasi.
 - **Workspace**: `d:\Project's\Cloud\EEAAO`
 - **Local Toolchain**: `git`, `rustup`, `rustc 1.101.0`, `cargo 1.101.0` (`stable-x86_64-pc-windows-gnu`), WinLibs MinGW-w64 `gcc 16.2.0`, portable Temurin JDK `17.0.21.1+2`, Gradle `8.10.2`, dan Android SDK 35 (`$env:LOCALAPPDATA\eeaao-toolchain` & `$env:LOCALAPPDATA\Android\Sdk`). `docker` tidak dipakai.
@@ -32,9 +32,25 @@
 - [x] Build release Rust dan `tests/isolated-smoke.mjs` lulus di Windows untuk 6 layanan, UI, login, status, notifikasi, planner dan antrean AI.
 - [x] Tambahkan job `publish-release` di `.github/workflows/ci.yml` (`gh release create` saat push tag `v*`, `permissions: contents: write` hanya pada job release) untuk menerbitkan `eeaao-linux-x86_64.tar.gz` + `.sha256` siap unduh di VPS.
 - **Blocker / Verification Pending**: Verifikasi visual browser live `/pc` tertunda (Chrome remote debugging di `chrome://inspect/#remote-debugging` belum aktif). Verifikasi Linux/Arch Linux (`bash tests/deployment.sh`, `tests/smoke_test.sh`, pengukuran RSS cgroup/live, aktivasi `cloudflared`). `com.eeaao.service` belum terpasang di HP fisik (`INSTALL_FAILED_USER_RESTRICTED` sebelumnya).
-- **Next Exact Step**: Opsional poles 2 detail kecil Beranda Android (`drawStopIndicator = {}` pada `LinearProgressIndicator` & greeting ringkas), uji tab `Agenda → Target` setelah terhubung ke server/mode lokal, aktifkan Chrome remote debugging bila ingin inspeksi visual `/pc`, lalu push `main` + tag `v0.1.2` untuk menerbitkan bundle Linux VPS terbaru.
+- **Next Exact Step**: Sambungkan kembali HP `22071219CG` untuk `adb install -r` `app-debug.apk` terbaru (`17.61 MB`, diagnostik error + poles `HomeScreen.kt`) agar penyebab pasti error sinkron langsung tampil (cek Mode Pesawat, URL tunnel, status `eeaao-planner` VPS, atau login ulang jika `HTTP 401`).
 
 ---
+
+### Operator AI 2026-12-26
+
+- [x] Inventaris 77 entri MCP diverifikasi dari registri, termasuk 6 entri fase mendatang serta operasi host yang terpisah.
+
+- [x] Skill lintas runtime dan panduan MCP serta operasi host. Scope operator terpisah dari admin, dengan uji persetujuan manusia.
+- **Blocker / Verification Pending**: Token operator belum dibuat pada instalasi produksi. Uji Arch Linux dan Cloudflare tetap tertunda.
+- **Next Exact Step**: Saat gateway produksi tersedia, pasang skill pada runtime operator dan uji `tools/list` menggunakan token khusus.
+
+### Audit kode 2026-12-26
+
+- [x] Audit perubahan Antigravity (2026-12-26). Tes workspace Rust, build release Windows, smoke terisolasi enam layanan, 2 tes dashboard dan pemeriksaan skrip deployment lulus. Migrasi port 5555–5560 konsisten pada installer dan tunnel.
+- [ ] Tetapkan anggaran jumlah pemanggilan tool, durasi, dan ukuran konteks per permintaan AI. Batas duplikasi saat ini hanya menghentikan pengulangan identik berturut-turut.
+- [ ] Kurangi beban sinkronisasi planner. Gabungkan event WebSocket beruntun, agregasikan hitungan Goals dalam SQL, serta pisahkan status sinkronisasi HTTP dari status koneksi WS.
+- **Blocker / Verification Pending**: Login browser live, pengukuran Atom, systemd dan Cloudflare di server belum diverifikasi pada sesi audit.
+- **Next Exact Step**: Tambahkan batas kerja chat AI dan ukur sinkronisasi workspaces berisi banyak Goals pada server target.
 
 ## Fase 0 — Dokumentasi & Handoff Foundation
 
@@ -71,7 +87,8 @@
   - **Verifikasi**: JS `vm.Script` OK (45 ID, 0 duplikat, 0 emoji, `137521 B`), `dashboard.test.cjs` (**2/2**), `cargo test -p eeaao-gateway` (**4/4 PASSED**), release `eeaao-gateway.exe` (**`4.77 MB`**), `node tests/isolated-smoke.mjs` (**PASS**), HTTP `GET /pc` **`200 text/html; charset=utf-8`**. (Inspeksi visual Chrome tertunda karena `DevToolsActivePort` belum aktif.)
 - [x] **Implementasi Desain Google Stitch `EEAAO Mobile` pada `clients/android-app` (v0.5.2)**: menerapkan token warna, tipografi, radius `10.dp`, pembatas hairline flat, dan `#101420` / `#141926` dark anchors dari 6 layar mobile proyek `16229539649837166290` ke 10 file Compose (`Theme.kt`, `Components.kt`, `LoginScreen.kt`, `HomeScreen.kt`, `AlarmTab.kt`, `PlannerScreen.kt`, `CalendarTab.kt`, `AiStudioScreen.kt`, `MonitorScreen.kt`, `HubScreen.kt`) — menghapus gradien ungu, `shadowElevation`, dan sudut bubbly tanpa menghapus fitur.
   - **Verifikasi Android v0.5.2**: `testDebugUnitTest` **4/4 PASSED** (`0.138s`), `app-debug.apk` **`17.66 MB`**, `app-release-unsigned.apk` **`2.19 MB`** (R8 + `shrinkResources` + `lintVitalRelease`, 0 warning). **Terpasang & terverifikasi live di `22071219CG` (`dy4ljvguuwkzsc8p`)**: `adb install -r` **`Success`**, `mCurrentFocus=com.eeaao.app/com.eeaao.app.MainActivity`, `mWakefulness=Awake`, **0 crash `logcat`**, screenshot Beranda Stitch terverifikasi tajam (`#F6F7FA`, `#141926`, `#3E46C9`, hairline nav bar).
-- [ ] Poles minor `HomeScreen.kt`: set `drawStopIndicator = {}` & `gapSize = 0.dp` pada `LinearProgressIndicator` agar progress `0%` tanpa titik hijau ujung, dan perpendek sapaan bila nama pengguna panjang (`Administrator`).
+- [x] Poles minor `HomeScreen.kt`: set `drawStopIndicator = {}` & `gapSize = 0.dp` pada `LinearProgressIndicator` agar progress `0%` tanpa titik hijau ujung, dan perpendek sapaan bila nama pengguna panjang (`Administrator` → `Admin`).
+- [x] Perbaikan diagnostik `WorkspaceState.kt` (`describeLoadError`): menampilkan penyebab asli saat sinkron gagal (`HTTP 401` sesi kedaluwarsa, host tidak terjangkau / Mode Pesawat / URL, `SSLException`, `HTTP 5xx`, atau `SerializationException`) beserta snackbar saat refresh manual — menggantikan pesan generik `"Sebagian belum termuat"` yang menyembunyikan error. Build ulang `app-debug.apk` **`17.61 MB`** (**4/4 PASSED**, `0.217s`).
 - [ ] Tambahkan unit test JVM untuk rollup lokal `GoalItem` & `LocalWorkspaceStore` (seed/save/load) serta helper `WorkspaceController` di `clients/android-app`.
 - [/] Instal & uji visual **`clients/android-app` (terbaru, `17.44 MB`)** di perangkat fisik Xiaomi `22071219CG` — `adb install -r` **`Success`** & diluncurkan tanpa crash (`mFocusedApp=com.eeaao.app/.MainActivity`); menunggu layar dibuka kuncinya (`mWakefulness=Asleep`) untuk inspeksi visual Login, Beranda 4 kartu pintasan, Agenda `Kalender`/`Alarm`/`Todo`/`Catatan`/`Target`, AI Studio, Monitor, Hub.
 - [ ] Retry instal **`clients/android-service`** di HP fisik (sebelumnya `INSTALL_FAILED_USER_RESTRICTED`, perlu layar terbuka & konfirmasi popup MIUI/HyperOS)

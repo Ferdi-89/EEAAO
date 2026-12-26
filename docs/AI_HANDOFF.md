@@ -52,7 +52,27 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
 
 ## 4. Latest Handoff Log
 
-- **Last Updated**: 2026-12-26 (v0.5.2: Stitch `EEAAO Mobile` Design System Applied to `clients/android-app`)
+- [x] Verifikasi inventaris 77 tool dari registri. Enam entri Health, Spotify, IoT dan Social menunggu implementasi layanan. Inventaris tidak mengubah hak akses atau status deployment.
+
+- **Last Updated**: 2026-12-26
+- [x] Tambah skill dan panduan operator AI. `operator:inspect` dan `operator:request` dapat diberikan lewat token MCP tanpa scope admin. Keputusan persetujuan menolak token perangkat. Tes workspace, build release dan smoke integrasi Windows lulus.
+- **Blocker / Verification Pending**: Runtime dan token operator produksi belum dikonfigurasi. Pengujian Arch Linux dan Cloudflare masih tertunda.
+- **Next Exact Step**: Pasang skill pada runtime tujuan dan verifikasi katalog MCP dengan token operator terpisah pada gateway produksi.
+
+- **Last Updated**: 2026-12-26
+- [x] Audit perubahan Antigravity (2026-12-26). Tes workspace Rust, build release Windows, smoke terisolasi enam layanan, 2 tes dashboard dan pemeriksaan skrip deployment lulus. Migrasi port 5555–5560 konsisten pada installer dan tunnel.
+- [ ] Tetapkan anggaran jumlah pemanggilan tool, durasi, dan ukuran konteks per permintaan AI. Batas duplikasi saat ini hanya menghentikan pengulangan identik berturut-turut.
+- [ ] Kurangi beban sinkronisasi planner. Gabungkan event WebSocket beruntun, agregasikan hitungan Goals dalam SQL, serta pisahkan status sinkronisasi HTTP dari status koneksi WS.
+- **Blocker / Verification Pending**: Login browser live, pengukuran Atom, systemd dan Cloudflare di server belum diverifikasi pada sesi audit.
+- **Next Exact Step**: Tambahkan batas kerja chat AI dan ukur sinkronisasi workspaces berisi banyak Goals pada server target.
+
+### Catatan Antigravity sebelumnya
+
+- **Last Updated**: 2026-12-26 (v0.5.3: Android Sync Error Diagnostics + HomeScreen Visual Polish)
+- [x] **Diagnostik Error Sinkronisasi & Poles `HomeScreen.kt` (`clients/android-app`, v0.5.3)**:
+  - `WorkspaceState.kt`: tambah `describeLoadError` agar pesan error menampilkan penyebab asli (`HTTP 401` sesi kedaluwarsa, host tidak terjangkau/Mode Pesawat/URL, `SSLException`, `IOException`, `HTTP 5xx`, `SerializationException`) + snackbar saat refresh manual.
+  - `HomeScreen.kt`: `drawStopIndicator = {}` & `gapSize = 0.dp` pada `LinearProgressIndicator`, ringkas `Administrator` → `Admin`, `fontSize = 19.sp` SemiBold.
+  - Terverifikasi: `testDebugUnitTest assembleDebug` **`BUILD SUCCESSFUL`** (**4/4 PASSED** `0.217s`, `app-debug.apk` **`17.61 MB`**, 0 error). Skema `Models.kt` dan migrasi `ensure_column` `services/planner` sudah dicek aman/backward-compatible.
 - [x] **Implementasi Desain Google Stitch `EEAAO Mobile` (`projects/16229539649837166290`) di `clients/android-app` (v0.5.2)**:
   - `Theme.kt`: token persis Stitch (`#F6F7FA` / `#FFFFFF` / `#EFF1F6` / `#E4E7EE` / `#111827` / `#5B6472` / `#3E46C9` / `#EEF0FF` / `#15803D` / `#B45309` / `#B91C1C` / `#2563EB`) + dark anchor tokens (`darkPanel #101420`, `darkClock #141926`, `onDark #F8FAFC`, `onDarkMuted #94A3B8`, `darkOutline #232A3B`), Soft Dark selaras, skala tipografi compact.
   - `Components.kt`: `SoftCard` `10.dp` flat hairline, `DarkAnchorCard`, `BrandMark` dark `#101420` 3-bar, `CompactNavigationBar` flat (`0.dp` elevation + hairline divider), `FloatingBottomNav` & `SkeletonCard` `10.dp`.
@@ -116,7 +136,7 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
 - [x] Antarmuka dipisahkan. Dashboard admin di `/admin`, ruang kerja PC di `/pc` dengan alias `/` dan `/ui`, Android native untuk agenda dan perangkat. Login admin dan PC memakai kunci sesi berbeda.
 - [ ] Evaluasi pemisahan data planner per pengguna sebelum membuka pendaftaran untuk pengguna yang tidak saling percaya.
 - **Blocker / Verification Pending**: Verifikasi visual browser live `/pc` tertunda (Chrome remote debugging di `chrome://inspect/#remote-debugging` belum aktif). `com.eeaao.service` belum terpasang (`INSTALL_FAILED_USER_RESTRICTED` sebelumnya). Verifikasi Linux/Arch Linux (`bash tests/deployment.sh`, `tests/smoke_test.sh`, pengukuran RSS live, dan aktivasi tunnel Cloudflare) belum dijalankan di VPS.
-- **Next Exact Step**: Opsional poles minor `HomeScreen.kt` (titik `stopIndicator` M3 + panjang sapaan), uji tab `Agenda → Target` di HP fisik saat online/mode lokal, aktifkan Chrome remote debugging untuk inspeksi `/pc`, lalu push `main` + tag `v0.1.2` agar GitHub Releases menerbitkan bundle Linux VPS terbaru.
+- **Next Exact Step**: Sambungkan kembali HP `22071219CG` untuk `adb install -r` `app-debug.apk` v0.5.3 (`17.61 MB`), lalu baca pesan diagnostik spesifik (periksa Mode Pesawat/URL/status `eeaao-planner` VPS atau login ulang bila `HTTP 401`).
 
 ### Catatan implementasi sebelumnya
 

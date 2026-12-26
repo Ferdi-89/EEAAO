@@ -69,7 +69,9 @@ fun HomeScreen(
     val doneTasks = uiState.tasks.size - openTasks.size
     val pendingApprovals = uiState.approvals.filter { it.status == "pending" }
     val nextAlarm = uiState.alarms.filter { it.enabled }.minByOrNull { it.triggerAt }
-    val displayName = session.displayName.ifBlank { session.username }
+    val displayName = session.displayName.ifBlank { session.username }.let {
+        if (it.equals("Administrator", ignoreCase = true)) "Admin" else it.substringBefore(" ")
+    }
 
     PullToRefreshBox(
         isRefreshing = uiState.isRefreshing,
@@ -91,8 +93,8 @@ fun HomeScreen(
                     Column(Modifier.weight(1f)) {
                         Text(
                             "$greeting, $displayName",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = p.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -230,7 +232,9 @@ fun HomeScreen(
                             },
                             modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)),
                             color = Color(0xFF4ADE80),
-                            trackColor = p.darkOutline
+                            trackColor = p.darkOutline,
+                            gapSize = 0.dp,
+                            drawStopIndicator = {}
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(

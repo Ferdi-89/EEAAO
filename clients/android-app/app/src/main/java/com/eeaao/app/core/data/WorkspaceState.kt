@@ -1,7 +1,15 @@
 package com.eeaao.app.core.data
 
 import com.eeaao.app.AppContainer
+import com.eeaao.app.core.network.ApiException
 import com.eeaao.app.core.util.Formatters
+import kotlinx.serialization.SerializationException
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.URI
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -153,7 +161,7 @@ class WorkspaceController(private val container: AppContainer) {
                     errorMessage = null
                 )
             }
-            val failed = mutableListOf<String>()
+            val failed = mutableListOf<Pair<String, Throwable>>()
             coroutineScope {
                 val tk = async { runCatching { container.api.listTasks() } }
                 val td = async { runCatching { container.api.listTodos() } }
@@ -171,27 +179,61 @@ class WorkspaceController(private val container: AppContainer) {
                 val rHl = hl.await(); val rGf = gf.await(); val rAp = ap.await(); val rTl = tl.await()
 
                 _state.update { cur ->
+                    val nextTasks = rTk.getOrElse { failed.add("tugas" to it); cur.tasks }
+                    val nextTodos = rTd.getOrElse { failed.add("todo" to it); cur.todos }
+                    val nextAlarms = rAl.getOrElse { failed.add("alarm" to it); cur.alarms }
+                    val nextSchedules = rSc.getOrElse { failed.add("jadwal" to it); cur.schedules }
+                    val nextGoals = rGl.getOrElse { failed.add("target" to it); cur.goals }
+                    val nextNotes = rNt.getOrElse { failed.add("catatan" to it); cur.notes }
                     cur.copy(
                         isLoading = false,
                         isRefreshing = false,
                         isLocalMode = false,
-                        lastSyncedLabel = Formatters.shortTime(java.time.Instant.now().toString()),
-                        tasks = rTk.getOrElse { failed.add("tugas"); cur.tasks },
-                        todos = rTd.getOrElse { failed.add("todo"); cur.todos },
-                        alarms = rAl.getOrElse { failed.add("alarm"); cur.alarms },
-                        schedules = rSc.getOrElse { failed.add("jadwal"); cur.schedules },
-                        goals = rGl.getOrElse { failed.add("target"); cur.goals },
-                        notes = rNt.getOrElse { failed.add("catatan"); cur.notes },
+                        lastSyncedLabel = if (failed.size < 6) Formatters.shortTime(java.time.Instant.now().toString()) else cur.lastSyncedLabel,
+                        tasks = nextTasks,
+                        todos = nextTodos,
+                        alarms = nextAlarms,
+                        schedules = nextSchedules,
+                        goals = nextGoals,
+                        notes = nextNotes,
                         holidays = rHl.getOrElse { cur.holidays },
                         geofences = rGf.getOrElse { cur.geofences },
                         approvals = rAp.getOrElse { cur.approvals },
                         tools = rTl.getOrElse { cur.tools },
-                        errorMessage = if (failed.isEmpty()) null else "Sebagian belum termuat: ${failed.joinToString()}",
+                        errorMessage = if (failed.isEmpty()) null else describeLoadError(failed),
                     )
                 }
             }
             persistSnapshot()
-            if (userInitiated && failed.isEmpty()) emitMessage("Tersinkron dengan server")
+            if (userInitiated) {
+                if (failed.isEmpty()) emitMessage("Tersinkron dengan server")
+                else emitMessage(describeLoadError(failed))
+            }
+        }
+    }
+
+    private fun describeLoadError(errors: List<Pair<String, Throwable>>): String {
+        val names = errors.joinToString { it.first }
+        val api401 = errors.firstOrNull { (it.second as? ApiException)?.statusCode == 401 }
+        if (api401 != null) {
+            return "Sesi login kedaluwarsa (HTTP 401). Buka Pengaturan lalu masuk ulang."
+        }
+        val firstErr = errors.first().second
+        val host = runCatching { URI(activeSession.serverUrl).host }.getOrNull()
+            ?.takeIf { it.isNotBlank() } ?: activeSession.serverUrl
+        return when (firstErr) {
+            is UnknownHostException, is ConnectException, is SocketTimeoutException ->
+                "Tidak bisa menghubungi $host. Periksa internet, Mode Pesawat, atau URL di Pengaturan."
+            is SSLException ->
+                "Koneksi HTTPS ke $host gagal (SSL). Periksa URL tunnel Cloudflare."
+            is IOException ->
+                "Jaringan terputus ke $host: ${firstErr.message?.take(60) ?: firstErr.javaClass.simpleName}"
+            is ApiException ->
+                "Gagal memuat ($names): HTTP ${firstErr.statusCode} · ${firstErr.message}"
+            is SerializationException ->
+                "Format data server tidak cocok ($names): ${firstErr.message?.take(70) ?: "JSON error"}"
+            else ->
+                "Sebagian belum termuat ($names): ${firstErr.message?.take(70) ?: firstErr.javaClass.simpleName}"
         }
     }
 
