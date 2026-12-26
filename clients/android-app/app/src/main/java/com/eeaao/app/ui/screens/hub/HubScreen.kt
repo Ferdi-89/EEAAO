@@ -210,39 +210,96 @@ fun HubScreen(
             }
         }
 
-        // Headless Companion Status
+        // Companion & Upcoming Modules (compact human-readable rows; dev details on tap!)
         item {
-            SoftCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Layanan Pendamping Headless", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
-                    StatusPill(if (companionInstalled) "Terpasang" else "Belum Ada", if (companionInstalled) PillTone.Ok else PillTone.Warn, showDot = true)
+            var showCompanionSheet by remember { mutableStateOf(false) }
+            var showRoadmapSheet by remember { mutableStateOf(false) }
+            SoftCard(padding = 0.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { showCompanionSheet = true }.padding(horizontal = 14.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Outlined.PhoneAndroid, null, tint = p.textMuted, modifier = Modifier.size(20.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Layanan Latar Belakang", fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = p.textPrimary)
+                        Text(if (companionInstalled) "Terpasang" else "Belum terpasang", fontSize = 12.sp, color = p.textMuted)
+                    }
+                    Icon(Icons.Outlined.ChevronRight, null, tint = p.textSoft, modifier = Modifier.size(18.dp))
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Telemetri pemakaian & listener Find My Phone berjalan di APK terpisah com.eeaao.service (tanpa UI).",
-                    fontSize = 12.5.sp,
-                    color = p.textMuted
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            val cmd = "adb shell am broadcast -n com.eeaao.service/.ConfigProvisionReceiver -a com.eeaao.service.ACTION_PROVISION --es config_json '{\"server_url\":\"${serverInput.ifBlank { AppDefaults.DEFAULT_SERVER_URL }}\",\"device_id\":\"hp-utama\",\"device_token\":\"GANTI_TOKEN\"}'"
-                            clipboard.setText(AnnotatedString(cmd))
-                            controller.emitMessage("Perintah ADB provision disalin")
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Salin ADB", fontSize = 12.sp) }
-                    if (companionInstalled) {
-                        OutlinedButton(
-                            onClick = {
-                                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:com.eeaao.service"))
-                                context.startActivity(intent)
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Info Aplikasi", fontSize = 12.sp) }
+                HairlineDivider()
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { showRoadmapSheet = true }.padding(horizontal = 14.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Outlined.Widgets, null, tint = p.textMuted, modifier = Modifier.size(20.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Modul Mendatang", fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = p.textPrimary)
+                        Text("Kesehatan, Spotify, IoT, Social", fontSize = 12.sp, color = p.textMuted)
+                    }
+                    Icon(Icons.Outlined.ChevronRight, null, tint = p.textSoft, modifier = Modifier.size(18.dp))
+                }
+            }
+
+            if (showCompanionSheet) {
+                ModalBottomSheet(onDismissRequest = { showCompanionSheet = false }, containerColor = p.surface) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Layanan Latar Belakang", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            StatusPill(if (companionInstalled) "Terpasang" else "Belum Ada", if (companionInstalled) PillTone.Ok else PillTone.Warn, showDot = true)
+                        }
+                        Text(
+                            "Telemetri pemakaian & Find My Phone berjalan di aplikasi latar terpisah com.eeaao.service (tanpa antarmuka).",
+                            fontSize = 13.sp,
+                            color = p.textMuted,
+                            lineHeight = 19.sp
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    val cmd = "adb shell am broadcast -n com.eeaao.service/.ConfigProvisionReceiver -a com.eeaao.service.ACTION_PROVISION --es config_json '{\"server_url\":\"${serverInput.ifBlank { AppDefaults.DEFAULT_SERVER_URL }}\",\"device_id\":\"hp-utama\",\"device_token\":\"GANTI_TOKEN\"}'"
+                                    clipboard.setText(AnnotatedString(cmd))
+                                    controller.emitMessage("Perintah ADB provision disalin")
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Salin ADB", fontSize = 12.5.sp) }
+                            if (companionInstalled) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:com.eeaao.service"))
+                                        context.startActivity(intent)
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Info Aplikasi", fontSize = 12.5.sp) }
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                    }
+                }
+            }
+
+            if (showRoadmapSheet) {
+                ModalBottomSheet(onDismissRequest = { showRoadmapSheet = false }, containerColor = p.surface) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Modul Mendatang", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        modules.forEach { mod ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { showRoadmapSheet = false; selectedModule = mod }.padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(mod.icon, null, tint = p.accent, modifier = Modifier.size(20.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(mod.title, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
+                                    Text(mod.subtitle, fontSize = 12.sp, color = p.textMuted)
+                                }
+                                StatusPill(mod.phase, PillTone.Neutral)
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
                     }
                 }
             }
@@ -250,31 +307,12 @@ fun HubScreen(
 
         // Theme Picker
         item {
-            SoftCard {
-                Text("Tema Tampilan", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
-                Spacer(Modifier.height(10.dp))
+            SoftCard(padding = 14.dp) {
+                Text("Tema Tampilan", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("light" to "Soft Light", "dark" to "Soft Dark", "system" to "Ikuti Sistem").forEach { (k, lbl) ->
+                    listOf("light" to "Terang", "dark" to "Gelap", "system" to "Sistem").forEach { (k, lbl) ->
                         FilterChip(selected = session.themeMode == k, onClick = { onThemeChange(k) }, label = { Text(lbl) })
-                    }
-                }
-            }
-        }
-
-        // Interactive Module Roadmap
-        item { Text("Modul Ekosistem", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = p.textPrimary) }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                modules.forEach { mod ->
-                    SoftCard(padding = 14.dp, modifier = Modifier.clickable { selectedModule = mod }) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(mod.icon, null, tint = p.accent, modifier = Modifier.size(22.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(mod.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = p.textPrimary)
-                                Text(mod.subtitle, fontSize = 12.sp, color = p.textMuted)
-                            }
-                            StatusPill(mod.phase, PillTone.Neutral)
-                        }
                     }
                 }
             }

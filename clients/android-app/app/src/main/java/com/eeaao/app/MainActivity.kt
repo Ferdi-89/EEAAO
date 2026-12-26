@@ -156,6 +156,12 @@ private fun EeaaoRoot(container: AppContainer, session: SessionState) {
                     onNavigateAi = { activeTab = AppTab.AI },
                     onNavigateMonitor = { activeTab = AppTab.Monitor },
                     onNavigateHub = { activeTab = AppTab.Hub },
+                    onReLogin = {
+                        scope.launch {
+                            container.api.logout()
+                            container.settings.clearSession()
+                        }
+                    },
                 )
                 AppTab.Planner -> PlannerScreen(
                     container = container,

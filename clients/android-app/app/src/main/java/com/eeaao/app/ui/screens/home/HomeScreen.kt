@@ -1,14 +1,10 @@
 package com.eeaao.app.ui.screens.home
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,7 +28,19 @@ import com.eeaao.app.core.theme.EeaaoColors
 import com.eeaao.app.core.util.Formatters
 import com.eeaao.app.ui.components.*
 import com.eeaao.app.ui.screens.planner.PlannerSection
+import java.time.LocalDate
 import java.time.LocalTime
+
+private data class HomeAgendaRow(
+    val key: String,
+    val badge: String,
+    val typeLabel: String,
+    val title: String,
+    val tone: PillTone,
+    val onClick: () -> Unit,
+    val toggleDone: Boolean? = null,
+    val onToggle: (() -> Unit)? = null,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,6 +58,7 @@ fun HomeScreen(
     onNavigateAi: () -> Unit,
     onNavigateMonitor: () -> Unit,
     onNavigateHub: () -> Unit,
+    onReLogin: () -> Unit = onNavigateHub,
 ) {
     val p = EeaaoColors.current
     val greeting = remember {
@@ -61,17 +70,84 @@ fun HomeScreen(
         }
     }
     val dateLabel = remember {
-        java.text.SimpleDateFormat("EEEE, d MMMM yyyy", java.util.Locale.forLanguageTag("id-ID"))
+        java.text.SimpleDateFormat("EEE, d MMM yyyy", java.util.Locale.forLanguageTag("id-ID"))
             .format(java.util.Date())
     }
-
-    val openTasks = uiState.tasks.filter { it.status != "done" }
-    val doneTasks = uiState.tasks.size - openTasks.size
-    val pendingApprovals = uiState.approvals.filter { it.status == "pending" }
-    val nextAlarm = uiState.alarms.filter { it.enabled }.minByOrNull { it.triggerAt }
+    val clockText = remember {
+        java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date())
+    }
     val displayName = session.displayName.ifBlank { session.username }.let {
         if (it.equals("Administrator", ignoreCase = true)) "Admin" else it.substringBefore(" ")
     }
+
+    val today = remember { LocalDate.now() }
+    val todaySchedules = uiState.schedules
+        .filter { Formatters.matchesRruleOnDate(it.startAt, it.rrule, today) }
+        .sortedBy { it.startAt }
+    val nextAlarm = uiState.alarms.filter { it.enabled }.minByOrNull { it.triggerAt }
+    val nextSchedule = todaySchedules.firstOrNull()
+    val openTasks = uiState.tasks.filter { it.status != "done" }
+    val pendingApprovals = uiState.approvals.filter { it.status == "pending" }
+    val activeGoals = uiState.goals.filter { it.status != "archived" && it.progressPct < 100.0 }.take(2)
+    val recentNotes = uiState.notes.take(2)
+
+    val agendaRows = buildList {
+        todaySchedules.take(3).forEach { s ->
+            add(
+                HomeAgendaRow(
+                    key = "sch-${s.id}",
+                    badge = Formatters.shortTime(s.startAt),
+                    typeLabel = "Jadwal",
+                    title = s.title,
+                    tone = PillTone.Info,
+                    onClick = { onNavigatePlanner(PlannerSection.Calendar) }
+                )
+            )
+        }
+        nextAlarm?.let { a ->
+            add(
+                HomeAgendaRow(
+                    key = "alm-${a.id}",
+                    badge = Formatters.shortTime(a.triggerAt),
+                    typeLabel = "Alarm",
+                    title = a.title,
+                    tone = PillTone.Warn,
+                    onClick = { onNavigatePlanner(PlannerSection.Alarm) }
+                )
+            )
+        }
+        openTasks.take(3).forEach { t ->
+            add(
+                HomeAgendaRow(
+                    key = "tsk-${t.id}",
+                    badge = "",
+                    typeLabel = when (t.priority) { "high" -> "Tinggi"; "low" -> "Rendah"; else -> "Tugas" },
+                    title = t.title,
+                    tone = if (t.priority == "high") PillTone.Error else PillTone.Ok,
+                    onClick = { onNavigatePlanner(PlannerSection.Todo) },
+                    toggleDone = false,
+                    onToggle = { onToggleTask(t) }
+                )
+            )
+        }
+        if (isEmpty()) {
+            uiState.todos.filter { !it.done }.take(3).forEach { td ->
+                add(
+                    HomeAgendaRow(
+                        key = "td-${td.id}",
+                        badge = "",
+                        typeLabel = "Todo",
+                        title = td.title,
+                        tone = PillTone.Accent,
+                        onClick = { onNavigatePlanner(PlannerSection.Todo) },
+                        toggleDone = false,
+                        onToggle = { onToggleTodo(td) }
+                    )
+                )
+            }
+        }
+    }.take(5)
 
     PullToRefreshBox(
         isRefreshing = uiState.isRefreshing,
@@ -80,10 +156,10 @@ fun HomeScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // Header with greeting + tappable connection pill
+            // 1. Calm Greeting Header
             item(key = "header") {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -99,7 +175,7 @@ fun HomeScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(1.dp))
                         Text(dateLabel, fontSize = 12.5.sp, color = p.textMuted)
                     }
                     Surface(
@@ -113,12 +189,12 @@ fun HomeScreen(
                         modifier = Modifier.clickable(onClick = onNavigateHub)
                     ) {
                         Row(
-                            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Box(
-                                Modifier.size(7.dp).clip(CircleShape).background(
+                                Modifier.size(6.dp).clip(CircleShape).background(
                                     when {
                                         uiState.isLocalMode -> p.warn
                                         wsConnected -> p.ok
@@ -128,12 +204,12 @@ fun HomeScreen(
                             )
                             Text(
                                 when {
-                                    uiState.isLocalMode -> "Mode Lokal"
-                                    wsConnected -> "Terhubung"
+                                    uiState.isLocalMode -> "Lokal"
+                                    wsConnected -> "Online"
                                     else -> "Luring"
                                 },
                                 fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Medium,
                                 color = when {
                                     uiState.isLocalMode -> p.warn
                                     wsConnected -> p.ok
@@ -145,320 +221,273 @@ fun HomeScreen(
                 }
             }
 
-            // Skeleton state on initial cold server fetch
             if (uiState.isLoading) {
-                item(key = "skel1") { SkeletonCard(156.dp) }
-                item(key = "skel2") { SkeletonCard(88.dp) }
-                item(key = "skel3") { SkeletonCard(140.dp) }
+                item(key = "skel1") { SkeletonCard(104.dp) }
+                item(key = "skel2") { SkeletonCard(140.dp) }
                 return@LazyColumn
             }
 
-            // Error banner if partial sync failed
+            // Conditional Error Banner (with 1-tap Masuk ulang on HTTP 401)
             uiState.errorMessage?.let { msg ->
-                item(key = "err") { ErrorBanner(msg, onRetry = onRefresh) }
-            }
-
-            // Offline upgrade callout
-            if (uiState.isLocalMode) {
-                item(key = "local-banner") {
+                val isAuthErr = msg.contains("401")
+                item(key = "err") {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = p.accentSoft,
-                        border = BorderStroke(1.dp, p.accent.copy(alpha = 0.25f)),
-                        modifier = Modifier.fillMaxWidth().clickable(onClick = onNavigateHub)
+                        shape = RoundedCornerShape(10.dp),
+                        color = p.errSoft,
+                        border = BorderStroke(1.dp, p.err.copy(alpha = 0.25f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            Modifier.padding(14.dp),
+                            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Outlined.CloudUpload, null, tint = p.accent, modifier = Modifier.size(22.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("Mode Lokal Aktif", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = p.accent)
-                                Text("Data tersimpan di HP. Ketuk untuk login / hubungkan VPS Cloudflare Tunnel.", fontSize = 12.sp, color = p.textMuted)
-                            }
-                            Icon(Icons.Outlined.ChevronRight, null, tint = p.accent)
+                            Icon(Icons.Outlined.ErrorOutline, null, tint = p.err, modifier = Modifier.size(18.dp))
+                            Text(msg, fontSize = 12.sp, color = p.err, modifier = Modifier.weight(1f), lineHeight = 16.sp)
+                            Text(
+                                if (isAuthErr) "Masuk ulang" else "Coba lagi",
+                                color = p.err,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clickable { if (isAuthErr) onReLogin() else onRefresh() }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                            )
                         }
                     }
                 }
             }
 
-            // Calm Stitch Dark Focus Card (#141926, flat hairline border)
+            // 2. Calm Dark Time & Next Focus Card (mirrors Stitch home.html)
             item(key = "hero") {
+                val focusLabel = when {
+                    nextSchedule != null -> "BERIKUTNYA · ${Formatters.shortTime(nextSchedule.startAt)}"
+                    nextAlarm != null -> "ALARM · ${Formatters.shortTime(nextAlarm.triggerAt)}"
+                    else -> "HARI INI"
+                }
+                val focusTitle = when {
+                    nextSchedule != null -> nextSchedule.title
+                    nextAlarm != null -> nextAlarm.title
+                    openTasks.isNotEmpty() -> openTasks.first().title
+                    else -> "Tidak ada agenda mendesak"
+                }
                 DarkAnchorCard(
-                    modifier = Modifier.clickable { onNavigatePlanner(PlannerSection.Calendar) },
+                    modifier = Modifier.clickable {
+                        onNavigatePlanner(
+                            when {
+                                nextSchedule != null -> PlannerSection.Calendar
+                                nextAlarm != null -> PlannerSection.Alarm
+                                else -> PlannerSection.Todo
+                            }
+                        )
+                    },
                     padding = 18.dp,
                     cornerRadius = 10.dp
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "RINGKASAN HARI INI",
-                                fontSize = 11.sp,
-                                color = p.onDarkMuted,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.6.sp
-                            )
-                            nextAlarm?.let { alm ->
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = Color(0xFF1B2233),
-                                    border = BorderStroke(1.dp, p.darkOutline)
-                                ) {
-                                    Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Icon(Icons.Outlined.Alarm, null, tint = p.onDark, modifier = Modifier.size(13.dp))
-                                        Text(
-                                            Formatters.shortTime(alm.triggerAt),
-                                            fontSize = 11.5.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = p.onDark,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
                         Text(
-                            if (uiState.tasks.isEmpty()) "Mulai Rencanakan Harimu"
-                            else "$doneTasks dari ${uiState.tasks.size} Tugas Selesai",
-                            fontSize = 20.sp,
+                            clockText,
+                            fontSize = 32.sp,
+                            fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.SemiBold,
-                            color = p.onDark
+                            color = p.onDark,
+                            letterSpacing = (-0.8).sp
                         )
-                        LinearProgressIndicator(
-                            progress = {
-                                if (uiState.tasks.isEmpty()) 0f
-                                else (doneTasks.toFloat() / uiState.tasks.size.toFloat()).coerceIn(0f, 1f)
-                            },
-                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)),
-                            color = Color(0xFF4ADE80),
-                            trackColor = p.darkOutline,
-                            gapSize = 0.dp,
-                            drawStopIndicator = {}
-                        )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                             Text(
-                                "${uiState.schedules.size} jadwal · ${uiState.notes.size} catatan",
-                                fontSize = 11.5.sp,
+                                focusLabel,
+                                fontSize = 10.5.sp,
                                 fontFamily = FontFamily.Monospace,
-                                color = p.onDarkMuted
+                                color = p.onDarkMuted,
+                                letterSpacing = 0.5.sp,
+                                maxLines = 1
                             )
-                            uiState.holidays.firstOrNull()?.let {
-                                Text(it.name, fontSize = 11.5.sp, color = Color(0xFFFBBF24), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Core Modules Grid: Kalender, Alarm, Todo, Catatan (always 1-tap visible)
-            item(key = "modules") {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ModuleShortcutTile(Icons.Outlined.CalendarMonth, "Kalender", "${uiState.schedules.size}", p.info, Modifier.weight(1f)) {
-                        onNavigatePlanner(PlannerSection.Calendar)
-                    }
-                    ModuleShortcutTile(Icons.Outlined.Alarm, "Alarm", "${uiState.alarms.count { it.enabled }}", p.warn, Modifier.weight(1f)) {
-                        onNavigatePlanner(PlannerSection.Alarm)
-                    }
-                    ModuleShortcutTile(Icons.Outlined.CheckBox, "Todo", "${uiState.todos.count { !it.done } + openTasks.size}", p.accent, Modifier.weight(1f)) {
-                        onNavigatePlanner(PlannerSection.Todo)
-                    }
-                    ModuleShortcutTile(Icons.Outlined.Description, "Catatan", "${uiState.notes.size}", p.ok, Modifier.weight(1f)) {
-                        onNavigatePlanner(PlannerSection.Notes)
-                    }
-                }
-            }
-
-            // Quick Actions Carousel (1-tap command center)
-            item(key = "actions") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    item { QuickActionChip(Icons.Outlined.AddTask, "+ Tugas", p.accent) { onQuickCapture("task") } }
-                    item { QuickActionChip(Icons.Outlined.AlarmAdd, "+ Alarm", p.warn) { onQuickCapture("alarm") } }
-                    item { QuickActionChip(Icons.Outlined.EditNote, "+ Catatan", p.ok) { onQuickCapture("note") } }
-                    item { QuickActionChip(Icons.Outlined.CheckBox, "+ Todo", p.info) { onQuickCapture("todo") } }
-                    item { QuickActionChip(Icons.Outlined.AutoAwesome, "Tanya AI", p.accent, onNavigateAi) }
-                    item { QuickActionChip(Icons.Outlined.LocationOn, "Cari HP", p.err, onNavigateMonitor) }
-                }
-            }
-
-            // KPI Strip (clickable)
-            item(key = "kpis") {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MiniKpiCard("Tugas Terbuka", openTasks.size.toString(), Icons.Outlined.TaskAlt, p.accent, Modifier.weight(1f).clickable { onNavigatePlanner(PlannerSection.Todo) })
-                    MiniKpiCard("Alarm Aktif", uiState.alarms.count { it.enabled }.toString(), Icons.Outlined.Alarm, p.warn, Modifier.weight(1f).clickable { onNavigatePlanner(PlannerSection.Alarm) })
-                    MiniKpiCard(
-                        "Approval AI",
-                        pendingApprovals.size.toString(),
-                        Icons.Outlined.AutoAwesome,
-                        if (pendingApprovals.isNotEmpty()) p.warn else p.ok,
-                        Modifier.weight(1f).clickable(onClick = onNavigateAi)
-                    )
-                }
-            }
-
-            // Pending AI Approval Card (only when present)
-            if (pendingApprovals.isNotEmpty()) {
-                val first = pendingApprovals.first()
-                item(key = "approval") {
-                    AnimatedVisibility(visible = true, enter = fadeIn()) {
-                        SoftCard {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Icon(Icons.Outlined.Security, null, tint = p.warn, modifier = Modifier.size(18.dp))
-                                    Text("Persetujuan AI Menunggu", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
-                                }
-                                StatusPill(first.riskTier, PillTone.Warn)
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Text(first.toolName, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.textPrimary)
+                            Spacer(Modifier.height(2.dp))
                             Text(
-                                first.args?.toString() ?: "{}",
-                                fontSize = 12.sp,
-                                color = p.textMuted,
-                                maxLines = 2,
+                                focusTitle,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = p.onDark,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(Modifier.height(10.dp))
-                            if (session.isAdmin) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(
-                                        onClick = { onDecideApproval(first.id, "approve") },
-                                        shape = RoundedCornerShape(999.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = p.onAccent),
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("Setujui") }
-                                    OutlinedButton(
-                                        onClick = { onDecideApproval(first.id, "reject") },
-                                        shape = RoundedCornerShape(999.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("Tolak") }
-                                }
-                            } else {
-                                StatusPill("Menunggu persetujuan administrator", PillTone.Info)
-                            }
                         }
                     }
                 }
             }
 
-            // Interactive Tasks Card
-            item(key = "tasks") {
-                SoftCard {
-                    SectionHeader("Fokus Tugas", "Lihat semua", onAction = { onNavigatePlanner(PlannerSection.Todo) })
-                    Spacer(Modifier.height(8.dp))
-                    if (uiState.tasks.isEmpty()) {
-                        EmptyState("Belum ada tugas. Ketuk chip + Tugas di atas.")
-                    } else {
-                        val preview = (openTasks + uiState.tasks.filter { it.status == "done" }).take(4)
-                        preview.forEachIndexed { idx, task ->
-                            if (idx > 0) HairlineDivider(Modifier.padding(vertical = 8.dp))
-                            val done = task.status == "done"
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onToggleTask(task) }
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    if (done) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                                    contentDescription = if (done) "Buka ulang" else "Selesaikan",
-                                    tint = if (done) p.ok else p.accent,
-                                    modifier = Modifier.size(21.dp)
-                                )
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        task.title,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = if (done) FontWeight.Normal else FontWeight.Medium,
-                                        color = if (done) p.textMuted else p.textPrimary,
-                                        textDecoration = if (done) TextDecoration.LineThrough else null,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (!task.dueAt.isNullOrBlank()) {
-                                        Text(Formatters.shortTime(task.dueAt), fontSize = 11.5.sp, color = p.textSoft)
-                                    }
-                                }
-                                StatusPill(
-                                    when (task.priority) { "high" -> "Tinggi"; "low" -> "Rendah"; else -> "Sedang" },
-                                    when (task.priority) { "high" -> PillTone.Error; "low" -> PillTone.Ok; else -> PillTone.Neutral }
-                                )
-                            }
-                        }
+            // 3. Clean 4-Action Quick Capture Row (no duplicate counts!)
+            item(key = "quick") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "AKSI CEPAT",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = p.textMuted,
+                        letterSpacing = 0.6.sp
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        QuickCaptureTile(Icons.Outlined.CheckCircleOutline, "Tugas", Modifier.weight(1f)) { onQuickCapture("task") }
+                        QuickCaptureTile(Icons.Outlined.AlarmAdd, "Alarm", Modifier.weight(1f)) { onQuickCapture("alarm") }
+                        QuickCaptureTile(Icons.Outlined.CheckBox, "Todo", Modifier.weight(1f)) { onQuickCapture("todo") }
+                        QuickCaptureTile(Icons.Outlined.EditNote, "Catatan", Modifier.weight(1f)) { onQuickCapture("note") }
                     }
                 }
             }
 
-            // Interactive Todos Glance
-            if (uiState.todos.isNotEmpty()) {
-                item(key = "todos") {
-                    SoftCard {
-                        SectionHeader("Checklist Cepat", "Tambah", { onQuickCapture("todo") })
-                        Spacer(Modifier.height(6.dp))
-                        uiState.todos.take(4).forEachIndexed { i, td ->
-                            if (i > 0) HairlineDivider(Modifier.padding(vertical = 6.dp))
-                            Row(
-                                Modifier.fillMaxWidth().clickable { onToggleTodo(td) }.padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    if (td.done) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
-                                    null,
-                                    tint = if (td.done) p.ok else p.textMuted,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    td.title,
-                                    fontSize = 13.5.sp,
-                                    textDecoration = if (td.done) TextDecoration.LineThrough else null,
-                                    color = if (td.done) p.textMuted else p.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Active Goal Glance with live +1 bump
-            uiState.goals.firstOrNull()?.let { g ->
-                item(key = "goal") {
-                    SoftCard(modifier = Modifier.clickable { onNavigatePlanner(PlannerSection.Goals) }) {
+            // Conditional AI Approvals (ONLY shown when something actually waits for action!)
+            if (pendingApprovals.isNotEmpty()) {
+                item(key = "approvals") {
+                    SoftCard(padding = 14.dp) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Target Aktif", fontSize = 11.5.sp, color = p.textMuted, fontWeight = FontWeight.Medium)
-                                Text(g.title, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                                Text("${g.currentValue.toInt()} / ${g.targetValue.toInt()} ${g.unit} · ${g.progressPct.toInt()}%", fontSize = 12.sp, color = p.textMuted)
-                            }
-                            FilledTonalButton(
-                                onClick = { onBumpGoal(g, g.currentValue + 1.0) },
-                                shape = RoundedCornerShape(999.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                            ) { Text("+1") }
+                            Text("Butuh Persetujuan AI", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                            StatusPill("${pendingApprovals.size}", PillTone.Warn)
                         }
-                        Spacer(Modifier.height(10.dp))
-                        ThinProgressBar((g.progressPct / 100.0).toFloat(), p.accent, height = 7.dp)
+                        Spacer(Modifier.height(8.dp))
+                        val a = pendingApprovals.first()
+                        Text(a.toolName, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = p.textMuted)
+                        if (session.isAdmin) {
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = { onDecideApproval(a.id, "approve") },
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    modifier = Modifier.height(34.dp)
+                                ) { Text("Setujui", fontSize = 12.5.sp) }
+                                OutlinedButton(
+                                    onClick = { onDecideApproval(a.id, "reject") },
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    modifier = Modifier.height(34.dp)
+                                ) { Text("Tolak", fontSize = 12.5.sp) }
+                            }
+                        } else {
+                            Spacer(Modifier.height(4.dp))
+                            Text("Menunggu konfirmasi administrator.", fontSize = 11.5.sp, color = p.textSoft)
+                        }
                     }
                 }
             }
 
-            // Recent Notes Glance
-            if (uiState.notes.isNotEmpty()) {
+            // 4. Unified Agenda Hari Ini List
+            item(key = "agenda") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionHeader("Agenda Hari Ini", "Lihat semua", onAction = { onNavigatePlanner(PlannerSection.Calendar) })
+                    SoftCard(padding = 0.dp) {
+                        if (agendaRows.isEmpty()) {
+                            Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
+                                Text("Tidak ada agenda terbuka hari ini.", fontSize = 12.5.sp, color = p.textMuted)
+                            }
+                        } else {
+                            agendaRows.forEachIndexed { idx, row ->
+                                if (idx > 0) HairlineDivider()
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(onClick = row.onClick)
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    if (row.onToggle != null) {
+                                        Icon(
+                                            if (row.toggleDone == true) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
+                                            contentDescription = "Selesai",
+                                            tint = p.textMuted,
+                                            modifier = Modifier.size(20.dp).clickable { row.onToggle.invoke() }
+                                        )
+                                    } else {
+                                        Text(
+                                            row.badge,
+                                            fontSize = 12.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.Medium,
+                                            color = p.textMuted,
+                                            modifier = Modifier.width(44.dp)
+                                        )
+                                    }
+                                    Text(
+                                        row.title,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = p.textPrimary,
+                                        textDecoration = if (row.toggleDone == true) TextDecoration.LineThrough else null,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    StatusPill(row.typeLabel, row.tone)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 5. Compact Active Targets (only if any exist, max 2)
+            if (activeGoals.isNotEmpty()) {
+                item(key = "goals") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionHeader("Target Aktif", "Semua", onAction = { onNavigatePlanner(PlannerSection.Goals) })
+                        SoftCard(padding = 14.dp) {
+                            activeGoals.forEachIndexed { idx, g ->
+                                if (idx > 0) {
+                                    Spacer(Modifier.height(10.dp))
+                                    HairlineDivider()
+                                    Spacer(Modifier.height(10.dp))
+                                }
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().clickable { onNavigatePlanner(PlannerSection.Goals) },
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text(g.title, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("${g.progressPct.toInt()}%", fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, color = p.accent)
+                                    }
+                                    ThinProgressBar((g.progressPct / 100.0).toFloat(), p.accent, height = 5.dp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 6. Compact Recent Notes (only if any exist, max 2)
+            if (recentNotes.isNotEmpty()) {
                 item(key = "notes") {
-                    SoftCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SectionHeader("Catatan Terbaru", "Lihat semua", onAction = { onNavigatePlanner(PlannerSection.Notes) })
-                        Spacer(Modifier.height(6.dp))
-                        uiState.notes.take(2).forEachIndexed { idx, n ->
-                            if (idx > 0) HairlineDivider(Modifier.padding(vertical = 8.dp))
-                            Column(Modifier.fillMaxWidth().clickable { onNavigatePlanner(PlannerSection.Notes) }) {
-                                Text(n.title, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (n.body.isNotBlank()) {
-                                    Text(n.body, fontSize = 12.sp, color = p.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        SoftCard(padding = 0.dp) {
+                            recentNotes.forEachIndexed { idx, n ->
+                                if (idx > 0) HairlineDivider()
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onNavigatePlanner(PlannerSection.Notes) }
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Description, null, tint = p.textMuted, modifier = Modifier.size(17.dp))
+                                    Text(
+                                        n.title,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = p.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (n.pinned) {
+                                        Icon(Icons.Outlined.PushPin, null, tint = p.accent, modifier = Modifier.size(14.dp))
+                                    }
                                 }
                             }
                         }
@@ -470,63 +499,26 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ModuleShortcutTile(
+private fun QuickCaptureTile(
     icon: ImageVector,
     label: String,
-    count: String,
-    tint: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val p = EeaaoColors.current
-    SoftCard(modifier = modifier.clickable(onClick = onClick), padding = 10.dp, cornerRadius = 15.dp) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-            Box(
-                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(tint.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, maxLines = 1)
-            Text(count, fontSize = 10.5.sp, color = p.textMuted, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun QuickActionChip(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
-    val p = EeaaoColors.current
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(10.dp),
         color = p.surface,
         border = BorderStroke(1.dp, p.border),
-        modifier = Modifier.clickable(onClick = onClick)
+        modifier = modifier.clickable(onClick = onClick)
     ) {
-        Row(
-            Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        Column(
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
-            Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+            Icon(icon, null, tint = p.accent, modifier = Modifier.size(20.dp))
+            Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = p.textPrimary, maxLines = 1)
         }
-    }
-}
-
-@Composable
-private fun MiniKpiCard(
-    label: String,
-    value: String,
-    icon: ImageVector,
-    tint: Color,
-    modifier: Modifier = Modifier,
-) {
-    val p = EeaaoColors.current
-    SoftCard(modifier = modifier, padding = 12.dp, cornerRadius = 16.dp) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.height(6.dp))
-        Text(value, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-        Text(label, fontSize = 11.sp, color = p.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -184,36 +184,37 @@ private fun NoteCardItem(
     onDelete: () -> Unit,
 ) {
     val p = EeaaoColors.current
-    val words = remember(n.body) { n.body.trim().split(Regex("\\s+")).count { it.isNotBlank() } }
-    SoftCard(padding = if (compact) 12.dp else 15.dp, modifier = modifier.clickable(onClick = onOpen)) {
+    var showMenu by remember(n.id) { mutableStateOf(false) }
+    SoftCard(padding = if (compact) 12.dp else 14.dp, modifier = modifier.clickable(onClick = onOpen)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Text(n.title, fontSize = if (compact) 13.5.sp else 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(n.title, fontSize = if (compact) 13.5.sp else 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             IconButton(onClick = onPin, modifier = Modifier.size(26.dp)) {
-                Icon(Icons.Outlined.PushPin, "Pin", tint = if (n.pinned) p.accent else p.textSoft, modifier = Modifier.size(16.dp))
+                Icon(Icons.Outlined.PushPin, "Pin", tint = if (n.pinned) p.accent else p.textSoft, modifier = Modifier.size(15.dp))
+            }
+            if (!compact) {
+                Box {
+                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(26.dp)) {
+                        Icon(Icons.Outlined.MoreVert, "Menu", tint = p.textMuted, modifier = Modifier.size(16.dp))
+                    }
+                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                        DropdownMenuItem(text = { Text("Edit") }, onClick = { showMenu = false; onOpen() })
+                        DropdownMenuItem(text = { Text("Salin") }, onClick = { showMenu = false; onCopy() })
+                        DropdownMenuItem(text = { Text("Bagikan") }, onClick = { showMenu = false; onShare() })
+                        DropdownMenuItem(text = { Text("Duplikat") }, onClick = { showMenu = false; onDuplicate() })
+                        DropdownMenuItem(text = { Text("Hapus", color = p.err) }, onClick = { showMenu = false; onDelete() })
+                    }
+                }
             }
         }
         if (n.body.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
-            Text(n.body, fontSize = 12.5.sp, color = p.textMuted, maxLines = if (compact) 5 else 4, overflow = TextOverflow.Ellipsis)
+            Text(n.body, fontSize = 12.5.sp, color = p.textMuted, maxLines = if (compact) 4 else 3, overflow = TextOverflow.Ellipsis)
         }
         if (n.tags.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(7.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                n.tags.split(",").map { it.trim() }.filter { it.isNotBlank() }.take(if (compact) 2 else 4).forEach {
-                    StatusPill("#$it", PillTone.Info)
-                }
-            }
-        }
-        if (!compact) {
-            Spacer(Modifier.height(8.dp))
-            HairlineDivider()
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("$words kata", fontSize = 11.sp, color = p.textSoft)
-                Row {
-                    IconButton(onClick = onCopy, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.ContentCopy, "Salin", tint = p.textMuted, modifier = Modifier.size(15.dp)) }
-                    IconButton(onClick = onShare, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.Share, "Bagikan", tint = p.textMuted, modifier = Modifier.size(15.dp)) }
-                    IconButton(onClick = onDuplicate, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.LibraryAdd, "Duplikat", tint = p.textMuted, modifier = Modifier.size(15.dp)) }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.DeleteOutline, "Hapus", tint = p.err, modifier = Modifier.size(16.dp)) }
+                n.tags.split(",").map { it.trim() }.filter { it.isNotBlank() }.take(if (compact) 2 else 3).forEach {
+                    StatusPill("#$it", PillTone.Neutral)
                 }
             }
         }

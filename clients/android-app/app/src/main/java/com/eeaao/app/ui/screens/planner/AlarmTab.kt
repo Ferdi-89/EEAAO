@@ -77,20 +77,17 @@ fun AlarmTabContent(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Live Digital Clock Anchor (#141926, flat Stitch design)
+        // Live Digital Clock Anchor (#141926, calm Stitch design)
         item {
             DarkAnchorCard(padding = 18.dp, cornerRadius = 10.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "WAKTU SISTEM LOKAL",
-                            color = p.onDarkMuted,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.6.sp
-                        )
-                        StatusPill(if (isLocalMode) "Lokal" else "Server Sync", if (isLocalMode) PillTone.Warn else PillTone.Ok, showDot = true)
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "WAKTU LOKAL",
+                        color = p.onDarkMuted,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.6.sp
+                    )
                     Text(
                         clockText,
                         fontSize = 34.sp,
@@ -101,9 +98,8 @@ fun AlarmTabContent(
                     )
                     Text(
                         nextAlarm?.let { "Berikutnya: ${it.title} · ${countdownText(it.triggerAt, nowInstant)}" }
-                            ?: "Tidak ada alarm aktif saat ini",
+                            ?: "Tidak ada alarm aktif",
                         fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
                         color = p.onDarkMuted
                     )
                 }
@@ -168,49 +164,46 @@ fun AlarmTabContent(
             }
         } else {
             items(filtered, key = { it.id }) { a ->
-                SoftCard(padding = 15.dp, modifier = Modifier.clickable { onEditAlarm(a) }) {
+                var showMenu by remember(a.id) { mutableStateOf(false) }
+                SoftCard(padding = 14.dp, modifier = Modifier.clickable { onEditAlarm(a) }) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 Formatters.shortTime(a.triggerAt),
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 28.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold,
                                 color = if (a.enabled) p.textPrimary else p.textSoft
                             )
-                            Text(a.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (a.enabled) p.textPrimary else p.textMuted)
-                            Spacer(Modifier.height(4.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                StatusPill(Formatters.rruleLabelId(a.rrule), if (a.enabled) PillTone.Accent else PillTone.Neutral)
-                                if (a.enabled) {
-                                    Text(countdownText(a.triggerAt, nowInstant), fontSize = 11.sp, color = p.textMuted)
+                            Text(
+                                a.title,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (a.enabled) p.textPrimary else p.textMuted
+                            )
+                            Text(
+                                buildString {
+                                    append(Formatters.rruleLabelId(a.rrule))
+                                    if (a.enabled) append(" · ${countdownText(a.triggerAt, nowInstant)}")
+                                },
+                                fontSize = 11.5.sp,
+                                color = p.textMuted
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(checked = a.enabled, onCheckedChange = { onToggleAlarm(a, it) })
+                            Box {
+                                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Outlined.MoreVert, "Menu", tint = p.textMuted, modifier = Modifier.size(18.dp))
                                 }
-                            }
-                        }
-                        Switch(checked = a.enabled, onCheckedChange = { onToggleAlarm(a, it) })
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    HairlineDivider()
-                    Spacer(Modifier.height(6.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(onClick = { onSnoozeAlarm(a, 5) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-                                Text("+5m", fontSize = 12.sp)
-                            }
-                            TextButton(onClick = { onSnoozeAlarm(a, 10) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-                                Text("+10m", fontSize = 12.sp)
-                            }
-                            TextButton(onClick = { onRingAlarm(a) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-                                Icon(Icons.Outlined.NotificationsActive, null, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Tes", fontSize = 12.sp)
-                            }
-                        }
-                        Row {
-                            IconButton(onClick = { onDuplicateAlarm(a) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Outlined.ContentCopy, "Duplikat", tint = p.textMuted, modifier = Modifier.size(17.dp))
-                            }
-                            IconButton(onClick = { onDeleteAlarm(a.id) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Outlined.DeleteOutline, "Hapus", tint = p.err, modifier = Modifier.size(18.dp))
+                                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                    DropdownMenuItem(text = { Text("Tunda +5 mnt") }, onClick = { showMenu = false; onSnoozeAlarm(a, 5) })
+                                    DropdownMenuItem(text = { Text("Tunda +10 mnt") }, onClick = { showMenu = false; onSnoozeAlarm(a, 10) })
+                                    DropdownMenuItem(text = { Text("Tes dering") }, onClick = { showMenu = false; onRingAlarm(a) })
+                                    DropdownMenuItem(text = { Text("Duplikat") }, onClick = { showMenu = false; onDuplicateAlarm(a) })
+                                    DropdownMenuItem(text = { Text("Edit") }, onClick = { showMenu = false; onEditAlarm(a) })
+                                    DropdownMenuItem(text = { Text("Hapus", color = p.err) }, onClick = { showMenu = false; onDeleteAlarm(a.id) })
+                                }
                             }
                         }
                     }

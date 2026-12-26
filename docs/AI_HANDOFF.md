@@ -68,7 +68,11 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
 
 ### Catatan Antigravity sebelumnya
 
-- **Last Updated**: 2026-12-26 (v0.5.3: Android Sync Error Diagnostics + HomeScreen Visual Polish)
+- **Last Updated**: 2026-12-26 (v0.6: Decluttered, Calm Android UI Verified Live Online on `22071219CG`)
+- [x] **Declutter & Penyederhanaan UX `clients/android-app` (v0.6)**:
+  - `HomeScreen.kt` + `MainActivity.kt`: dirombak mengikuti kesederhanaan Stitch `home.html` (hapus duplikasi KPI & count tiles, fokus 1 kartu gelap `#141926` jam + agenda terdekat, `AKSI CEPAT` 4 ikon, `Agenda Hari Ini` terpadu, `Target Aktif` maks 2, `Catatan Terbaru` maks 2, conditional AI approval card, dan 1-tap `Masuk ulang` pada `HTTP 401`).
+  - `AlarmTab.kt` (hapus `Server Sync` redundan, menu `⋯`), `TodoTab.kt` (hapus 4 `StatChip` → 1 baris ringkas), `NotesTab.kt` (menu `⋯`), `HubScreen.kt` (detail ADB `com.eeaao.service` & modul Fase 4–6 dipindah ke sheet klik-untuk-buka).
+  - **Verifikasi v0.6**: `testDebugUnitTest assembleDebug` **`BUILD SUCCESSFUL`** (**4/4 PASSED** `0.333s`, **`17.71 MB`**, 0 warning). Terpasang live di `22071219CG` (`mWakefulness=Awake`, 0 crash, status **`● Online`** memuat data VPS asli: `05:00 jadwal`, `Menurunkan berat badan`, `Target diet`).
 - [x] **Diagnostik Error Sinkronisasi & Poles `HomeScreen.kt` (`clients/android-app`, v0.5.3)**:
   - `WorkspaceState.kt`: tambah `describeLoadError` agar pesan error menampilkan penyebab asli (`HTTP 401` sesi kedaluwarsa, host tidak terjangkau/Mode Pesawat/URL, `SSLException`, `IOException`, `HTTP 5xx`, `SerializationException`) + snackbar saat refresh manual.
   - `HomeScreen.kt`: `drawStopIndicator = {}` & `gapSize = 0.dp` pada `LinearProgressIndicator`, ringkas `Administrator` → `Admin`, `fontSize = 19.sp` SemiBold.
@@ -136,7 +140,7 @@ Dokumen ini dibuat agar **AI agent atau developer mana pun** dapat langsung mela
 - [x] Antarmuka dipisahkan. Dashboard admin di `/admin`, ruang kerja PC di `/pc` dengan alias `/` dan `/ui`, Android native untuk agenda dan perangkat. Login admin dan PC memakai kunci sesi berbeda.
 - [ ] Evaluasi pemisahan data planner per pengguna sebelum membuka pendaftaran untuk pengguna yang tidak saling percaya.
 - **Blocker / Verification Pending**: Verifikasi visual browser live `/pc` tertunda (Chrome remote debugging di `chrome://inspect/#remote-debugging` belum aktif). `com.eeaao.service` belum terpasang (`INSTALL_FAILED_USER_RESTRICTED` sebelumnya). Verifikasi Linux/Arch Linux (`bash tests/deployment.sh`, `tests/smoke_test.sh`, pengukuran RSS live, dan aktivasi tunnel Cloudflare) belum dijalankan di VPS.
-- **Next Exact Step**: Sambungkan kembali HP `22071219CG` untuk `adb install -r` `app-debug.apk` v0.5.3 (`17.61 MB`), lalu baca pesan diagnostik spesifik (periksa Mode Pesawat/URL/status `eeaao-planner` VPS atau login ulang bila `HTTP 401`).
+- **Next Exact Step**: Uji tab `Agenda` (`Kalender`/`Alarm`/`Todo`/`Catatan`/`Target`) dan `Pengaturan` v0.6 di HP fisik `22071219CG`, aktifkan Chrome remote debugging untuk inspeksi `/pc`, lalu tinjau perubahan lain yang belum di-commit di repo bila siap.
 
 ### Catatan implementasi sebelumnya
 

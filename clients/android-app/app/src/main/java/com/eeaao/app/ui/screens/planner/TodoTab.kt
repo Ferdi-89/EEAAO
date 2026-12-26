@@ -70,8 +70,6 @@ fun TodoTabContent(
     val totalItems = tasks.size + todos.size
     val doneItems = tasks.count { it.status == "done" } + todos.count { it.done }
     val pct = if (totalItems == 0) 0f else doneItems.toFloat() / totalItems.toFloat()
-    val inProgCount = tasks.count { it.status == "in_progress" }
-    val highCount = tasks.count { it.priority == "high" && it.status != "done" }
 
     val allTags = remember(tasks) {
         tasks.flatMap { it.tags.split(",") }.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(12)
@@ -120,22 +118,14 @@ fun TodoTabContent(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Productivity Stats Card
+        // Calm Summary Header (replaces noisy 4-box StatChip row)
         item {
-            SoftCard(padding = 14.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 2.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Todo & Tugas", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    StatusPill("${(pct * 100).toInt()}% selesai", if (pct >= 0.8f) PillTone.Ok else PillTone.Accent)
+                    Text("Todo & Tugas", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${totalItems - doneItems} aktif · $doneItems selesai", fontSize = 12.sp, color = p.textMuted)
                 }
-                Spacer(Modifier.height(8.dp))
-                ThinProgressBar(pct, p.accent, height = 7.dp)
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatChip("Total", "$totalItems", PillTone.Neutral, Modifier.weight(1f))
-                    StatChip("Aktif", "${totalItems - doneItems}", PillTone.Info, Modifier.weight(1f))
-                    StatChip("Proses", "$inProgCount", PillTone.Warn, Modifier.weight(1f))
-                    StatChip("Tinggi", "$highCount", PillTone.Error, Modifier.weight(1f))
-                }
+                ThinProgressBar(pct, p.accent, height = 5.dp)
             }
         }
 
@@ -305,13 +295,5 @@ fun TodoTabContent(
             },
             dismissButton = { TextButton(onClick = { renamingTodo = null }) { Text("Batal") } }
         )
-    }
-}
-
-@Composable
-private fun StatChip(label: String, value: String, tone: PillTone, modifier: Modifier = Modifier) {
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = EeaaoColors.current.textPrimary)
-        StatusPill(label, tone)
     }
 }
